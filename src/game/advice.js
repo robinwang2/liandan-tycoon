@@ -5,6 +5,7 @@
 //   go    要切过去的页签 { ltab, rtab }；hl = 要闪一下的按钮（data-a 的值）
 // 文字（连同图标）在 文本.xlsx「参谋」里，参谋自己的门槛在 平衡参数.xlsx 里（advice. 开头）；
 // 和引擎规则对应的线（离职线、逼宫线、经侦线……）直接读引擎的参数，两边不会对不上。
+import { selectFocus } from './monthly-focus.js';
 import * as G from './engine.js';
 import { ACT } from './actions.js';
 import { IDEO_LEN, hasHeat } from './ideology.js';
@@ -226,4 +227,9 @@ export function muteHint(S, h) {
   const m = (S.hintMute ??= {});
   for (const k in m) if (m[k] <= S.t) delete m[k];
   m[h.id] = S.t + muteMonths(h);
+}
+
+// Keep the full adviser list available for legacy simulations and replay fingerprints.
+export function monthlyFocus(S) {
+  return S && !S.over ? selectFocus(S, advise(S)) : null;
 }

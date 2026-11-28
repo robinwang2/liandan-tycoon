@@ -100,7 +100,8 @@ async function run() {
     if (bilingual) {
       for (const page of ['title','main','event','end']) required.push(page+'-zh', page+'-en');
     } else {
-      required.push('01-title','02-wizard','03-month-1','04-event','05-result','menu','settings','theme-default','theme-soviet','theme-rose','theme-cold','tutorial-tip','illustrated-event');
+      required.push('01-title','02-wizard','03-month-1','04-event','05-result','menu','settings','theme-default','theme-soviet','theme-rose','theme-cold','tutorial-tip','illustrated-event',
+        'focus-tutorial','focus-target','focus-empty','focus-reminder-prompt');
       for (const kind of ['burn','frost','bloom']) {
         required.push(...[1,2,3].map(index=>`theme-fx-${kind}-${index}`));
         if (!new RegExp(`^Liandan theme fx ${kind}: worst frame [0-9]+\\.[0-9] ms over [1-9][0-9]* frames`, 'm').test(output))

@@ -1,0 +1,18 @@
+#ui .focus-stack {
+  position: absolute;
+  top: 84px;
+  left: 328px;
+  right: 346px;
+  z-index: 5;
+  display: grid;
+  gap: 6px;
+  pointer-events: none;
+}
+#ui.soviet .focus-stack { top: 160px; }
+#ui.rose .focus-stack { top: 186px; }
+#ui .focus-stack .tutor { position: static; transform: none; width: auto; max-width: none; }
+#ui .focus-stack > * { pointer-events: auto; }
+#ui .focus-card { display: grid; gap: 4px; padding: 10px 14px; border-color: var(--gold-line); background: var(--glass); }
+#ui .focus-card small { color: var(--gold); }
+#ui .focus-card p { margin: 0; color: var(--ink-1); }
+#ui .focus-card button + button { margin-inline-start: 6px; }

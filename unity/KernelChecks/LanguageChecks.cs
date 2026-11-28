@@ -107,7 +107,7 @@ namespace Liandan.Verification
                 var view = lang.View(state);
                 view.MonthHeading(); view.Leaderboard(); view.Advise();
                 var menu = view.ViewMenu();
-                if (english) { CheckFields(menu); CheckFields(view.Advise()); CheckFields(view.Snapshot["log"]); }
+                if (english) { CheckFields(menu); CheckFields(view.Advise()); CheckFields(view.MonthlyFocus()); Check(view.MonthlyFocus()?["target"]?.ToString() == state.MonthlyFocus()?["target"]?.ToString(), "focus target changed with language"); CheckFields(view.Snapshot["log"]); }
                 var baseline = state.ViewMenu();
                 Check(menu.Select(r=>(r!["id"]!.ToString(),r["name"]!=null,r["why"]!=null)).SequenceEqual(
                     baseline.Select(r=>(r!["id"]!.ToString(),r["name"]!=null,r["why"]!=null))), "action identity/availability");
