@@ -26,7 +26,7 @@ namespace Liandan.Shell
             Chip("equity",Fixed(equity,0)+"%",()=>game.Text(equity<game.DisplayTables.Parameter("coup.equity")?"ui.top.equity.warn":"ui.top.equity.ok"));
             Chip("val",state.Currency(state.Valuation()),()=>game.Text("ui.top.perf",("业绩",Fixed(state.Performance(),2))));
             if(game.Open("model"))Label(bar,data["model"] is JsonObject model?game.Text("ui.top.rankN",("名次",state.Rank))+"\n"+game.Text("ui.top.bench",("模型",model["name"]!), ("跑分",Liandan.Kernel.GameState.DisplayFixed(Number(model["bench"]!),1))):game.Text("ui.top.model")+"\n"+game.Text("ui.top.wrapper"));
-            Label(bar,game.Text("ui.top.ap") + "\n" + data["ap"]); game.Button(bar,"month",game.Text("ui.top.next"),()=> { game.State.EndMonth(); if(game.State.Snapshot["over"]==null)game.Cue("toast"); game.Pump(); });
+            Label(bar,game.Text("ui.top.ap") + "\n" + data["ap"]); game.Button(bar,"month",game.Text("ui.top.next"),game.NextCeoMonth);
             game.Button(bar,"menu",game.Language.Tr("菜单"),game.OpenMenu); game.DrawFps(bar);
         }
     }

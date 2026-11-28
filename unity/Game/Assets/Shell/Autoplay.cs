@@ -149,6 +149,49 @@ namespace Liandan.Shell
             }
             return false;
         }
+        private bool TickCeo()
+        {
+            switch(game.ScreenId)
+            {
+                case "title": Click("menu"); break;
+                case "menu": Click(captured.Contains("ai-settings")?"new":"settings"); break;
+                case "settings": Click(captured.Contains("ai-settings")?"back":"ai-settings"); break;
+                case "ai-settings": Shot("ai-settings"); Click("back"); break;
+                case "wizard": game.Wizard.Tutorial=false; Click("forward"); break;
+                case "event": Click(game.Controls.Keys.FirstOrDefault(k=>k.StartsWith("option:"))??"close"); break;
+                case "result": Click("advance"); break;
+                case "ceo-wait": break;
+                case "local":
+                    if(game.LocalId=="ceo:openbi"){Click("talk:openbi");break;}
+                    if(game.LocalId=="talk:openbi")
+                    {
+                        if(game.State.CurrentCeoMonth!["ceos"]!["openbi"]!["talks"]!.AsArray().Count==0)
+                        {
+                            game.Root.Q<TextField>("ceo-input").value="这月一起开发布会？"; Click("send:openbi"); break;
+                        }
+                        if(game.Controls.ContainsKey("accept:0")) {Click("accept:0");break;}
+                        int rounds=game.State.CurrentCeoMonth!["ceos"]!["openbi"]!["talks"]!.AsArray().Count;
+                        if(rounds<3)
+                        {
+                            game.Root.Q<TextField>("ceo-input").value=rounds==1?"你可以拒绝这个条件。":"今天只闲聊。";
+                            Click("send:openbi"); break;
+                        }
+                        Shot("ceo-negotiation"); Click("back"); break;
+                    }
+                    Shot("ceo-report"); Click("back"); break;
+                case "main":
+                    int month=(int)GameShell.Number(game.State.Snapshot["t"]!);
+                    if(month==1 && !captured.Contains("ceo-negotiation"))
+                    { if(game.Side!="board") Click("side:board"); else Click("ceo:openbi"); break; }
+                    if(month>1 && !captured.Contains("ceo-report"))
+                    { if(game.Side!="log") Click("side:log"); else Click("ceo-report"); break; }
+                    if(month>limit) return true;
+                    Click("month"); break;
+                case "end": case "prelude": throw new InvalidOperationException("CEO autoplay ended before its month limit");
+                default: throw new InvalidOperationException(game.ScreenId);
+            }
+            return false;
+        }
         private bool Tick()
         {
             if(fxFixture!=null){if(fxFixture.MoveNext())return false;fxFixture=null;}
@@ -231,12 +274,12 @@ namespace Liandan.Shell
             for(int tick=0;tick<30000;tick++)
             {
                 yield return null; yield return new WaitForEndOfFrame();
-                try { if(failed) break; if(LanguageShots ? TickLanguageShots() : Tick()) { exit=failed?1:0; break; } }
+                try { if(failed) break; if(game.MockCeos ? TickCeo() : LanguageShots ? TickLanguageShots() : Tick()) { exit=failed?1:0; break; } }
                 catch(Exception error) { Debug.LogException(error); break; }
             }
             // 留出一个前瞻窗口，让最后一次界面操作产生的声部开始发声。
             yield return new WaitForSecondsRealtime(.4f);
-            try { if (!LanguageShots) game.FinishRecording(); } catch(Exception error) { Debug.LogException(error); exit=1; }
+            try { if (!LanguageShots && !game.MockCeos) game.FinishRecording(); } catch(Exception error) { Debug.LogException(error); exit=1; }
             if (failed) exit = 1;
             if(exit==0) Debug.Log("Liandan autoplay OK: "+game.ScreenId); Application.Quit(exit);
         }

@@ -111,6 +111,12 @@ namespace Liandan.Kernel
             var furnace = Snapshot["furnace"];
             if (furnace.On("on") && furnace.Str("data") == "buy") g *= P("furnace.buyMult");
             double api = UsesOwn ? 0 : users * Track.N("infer") * P("cost.apiPerUser") * apiIdx * Mod("apiCostMult") * (Flag("bci_ok") ? P("bci.apiMult") : 1);
+            if (Snapshot["ceoContracts"] is JsonArray)
+            {
+                g += ActiveContracts("lease").Sum(c => c.N("quantity") * ReadBotValue("gpuPrice") * c.N("value") / 100);
+                var supply = ActiveContracts("api").LastOrDefault(c => c.Str("ceo") == Snapshot.Str("upstream"));
+                if (supply != null) api *= 1 - supply.N("value") / 100;
+            }
             double misc = P("cost.misc") + List("staff").Count * P("cost.miscStaff") + users * P("cost.miscUser");
             double k = Mod("costMult") * (reg >= P("reg.high") ? P("reg.costMult") : 1);
             return Obj(("salary", salary * k), ("rent", rent * k), ("gpu", g * k), ("api", api * k), ("misc", misc * k), ("total", (salary + rent + g + api + misc) * k));

@@ -24,7 +24,7 @@ namespace Liandan.Kernel
                 case "code":
                     quality = Js.Clamp(quality + CodeGain(p), 0, 100);
                     if (OwnModel && Snapshot["furnace"].On("on"))
-                        E += Max(p.N("丹炉最少"), Max(0, gpu - InferNeed) * ResearchEff * D("DATA_SOURCES")[Snapshot["furnace"].Str("data")].N("mult") * p.N("丹炉月份"));
+                        E += Max(p.N("丹炉最少"), Max(0, gpu + LeaseCapacity - InferNeed) * ResearchEff * D("DATA_SOURCES")[Snapshot["furnace"].Str("data")].N("mult") * p.N("丹炉月份"));
                     break;
                 case "selfdev":
                     Snapshot["ownModel"] = true; E = 0; Snapshot["furnace"] = Obj(("on", true), ("data", "open"), ("months", 0));
@@ -126,6 +126,7 @@ namespace Liandan.Kernel
             string? err = HireBlock(c);
             if (err != null) return Obj(("err", ButtonText(err)));
             var before = ChipValues();
+            (CurrentCeoMonth?["playerActions"] as JsonArray)?.Add("hire:"+uid);
             ap--; cash -= fee; List("cands").Remove(c); c["since"] = t; List("staff").Add(c);
             return Obj(("text", ActionText("hire.done", ("名字",c.Str("name")), ("岗位",D("ROLES")[c.Str("role")].Str("name")), ("能力",c.N("skill")))), ("chips", Chips(before)));
         }
@@ -135,14 +136,20 @@ namespace Liandan.Kernel
             if (e == null) return null;
             if (Ideo.On("on")) Ideo!["fired"] = Ideo.N("fired") + 1;
             var before = ChipValues();
+            (CurrentCeoMonth?["playerActions"] as JsonArray)?.Add("fire:"+uid);
             cash -= Severance(e); List("staff").Remove(e);
             ApplyEffects(Obj(("morale", P(e.N("skill") >= P("fire.starSkill") ? "fire.starMorale" : "fire.morale"))), new JsonObject());
             return Obj(("text", ActionText("fire.done", ("名字", e.Str("name")))), ("chips", Chips(before)));
         }
-        public void SetGpu(double n) => gpu = double.IsNaN(n) ? 0 : Max(0, RoundJs(n));
+        public void SetGpu(double n)
+        {
+            gpu = double.IsNaN(n) ? 0 : Max(0, RoundJs(n));
+            (CurrentCeoMonth?["playerActions"] as JsonArray)?.Add(Obj(("gpu",gpu)));
+        }
         public void SetPolicy(string key, JsonNode value)
         {
             if (Map("policies").Str(key) == value.ToString()) return;
+            (CurrentCeoMonth?["playerActions"] as JsonArray)?.Add(Obj(("policy",key),("value",value)));
             Map("policies")[key] = value.DeepClone();
             if (key == "work") ApplyEffects(Obj(("morale", P(value.ToString() == "996" ? "policy.work996Morale" : "policy.work965Morale"))), new JsonObject());
         }
@@ -152,6 +159,7 @@ namespace Liandan.Kernel
             if (p == null || ap < 1) return null;
             var before = ChipValues();
             double k = p.Str("kind") switch { "res" or "eng" or "gpu" => A.N("tech"), "ops" => A.N("cha"), "biz" => A.N("biz"), "legal" => A.N("net"), "ap" => (A.N("cha") + A.N("net")) / 2, _ => 5 };
+            (CurrentCeoMonth?["playerActions"] as JsonArray)?.Add("project:"+uid);
             ap--; p["done"] = p.N("done") + (1 + (k - 5) * P("proj.pushK"));
             return Obj(("text", Tx(p.N("done") >= p.N("need") ? "project.push.ready" : "project.push", ("项目",p.Str("name")))), ("chips", Chips(before)));
         }

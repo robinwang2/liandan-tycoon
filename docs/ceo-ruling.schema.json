@@ -1,0 +1,107 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "CEO monthly ruling",
+  "description": "The kernel additionally checks the current month, accepted agreement references, one-time settlement and table-driven limits for memory and effects.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "id",
+    "items",
+    "memory",
+    "summary"
+  ],
+  "properties": {
+    "id": {
+      "type": "string",
+      "pattern": "^month-[1-9][0-9]*$"
+    },
+    "items": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "agreement",
+          "status",
+          "reason"
+        ],
+        "properties": {
+          "agreement": {
+            "type": "string",
+            "pattern": "^month-[1-9][0-9]*/[a-z]+/[1-9][0-9]*$"
+          },
+          "status": {
+            "enum": [
+              "applied",
+              "breach"
+            ]
+          },
+          "reason": {
+            "type": "string",
+            "maxLength": 240
+          }
+        }
+      }
+    },
+    "memory": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "ceo",
+          "target",
+          "rel",
+          "trust",
+          "tag",
+          "text"
+        ],
+        "properties": {
+          "ceo": {
+            "enum": [
+              "openbi",
+              "misan",
+              "goggle",
+              "xai",
+              "deepsleep",
+              "bytejump"
+            ]
+          },
+          "target": {
+            "enum": [
+              "player",
+              "openbi",
+              "misan",
+              "goggle",
+              "xai",
+              "deepsleep",
+              "bytejump"
+            ]
+          },
+          "rel": {
+            "type": "integer"
+          },
+          "trust": {
+            "type": "integer"
+          },
+          "tag": {
+            "enum": [
+              "event",
+              "grudge",
+              "favor"
+            ]
+          },
+          "text": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 240
+          }
+        }
+      }
+    },
+    "summary": {
+      "type": "string",
+      "maxLength": 240
+    }
+  }
+}

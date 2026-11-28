@@ -79,8 +79,11 @@ namespace Liandan.Shell
                 Root = doc.rootVisualElement;
                 Transition = new ThemeFx(doc);
                 SuppressThemeFx = auto;
-                captureDirectory=driver?.LanguageShots==true ? null : driver?.Shots;
+                captureDirectory=driver?.LanguageShots==true || args.Contains("-ceo-mock") ? null : driver?.Shots;
                 InitSettings(auto || eggShots != null, driver?.LanguageShots == true ? driver.SaveDirectory : null);
+#if !LIANDAN_TRIAL
+                InitCeos(auto,args.Contains("-ceo-mock"));
+#endif
                 Root.styleSheets.Add(Required<StyleSheet>("Shell")); Root.AddToClassList("shell");
                 Root.style.unityFontDefinition = FontDefinition.FromSDFFont(Required<UnityEngine.TextCore.Text.FontAsset>("ShellFont"));
                 Draw(); if (eggShots != null) StartCoroutine(RunEggTest(eggShots, saveDirectory));
@@ -152,6 +155,7 @@ namespace Liandan.Shell
                 if (Summary == null) { Summary = Store.SettleOnce(State, Meta); Cue(GoodEnding?"good":"bad"); }
                 ScreenId = State.EndingPhase; Draw(); return;
             }
+            EnsureCeoTurn();
             if (next == null) turn = new TurnView(State, Tables, s => (s.NextDialog(), null));
             Dialog = next ?? turn!.Original.dialog;
             ConsumeFx();
@@ -191,7 +195,7 @@ namespace Liandan.Shell
             if (result["chips"] is JsonArray chips && chips.Any(c=>c!["k"]?.ToString()=="cash" && (bool?)c["good"]==false)) Cue("spend");
             Result = result; ScreenId = "result"; Draw();
         }
-        internal void Title() { ScreenId = "title"; State = null!; Summary = null!; Dialog = null; turn = null; Draw(); }
+        internal void Title() { ceoTurn?.Dispose(); ceoTurn=null; ceoOwner=null; ScreenId = "title"; State = null!; Summary = null!; Dialog = null; turn = null; Draw(); }
         private void SyncOffice()
         {
             if(!office)return;
@@ -267,6 +271,8 @@ namespace Liandan.Shell
                 case "focus-prompt": DrawFocusPrompt(panel); break;
                 case "menu": DrawMenu(panel); break;
                 case "settings": DrawSettings(panel); break;
+                case "ai-settings": DrawAiSettings(panel); break;
+                case "ceo-wait": Label(panel,Ai("waiting"),"heading"); break;
                 case "ach": AddEggCounter(panel); DrawCatalogue(panel); break;
                 case "ends": DrawCatalogue(panel); break;
                 case "wizard": Wizard.Draw(panel); break;

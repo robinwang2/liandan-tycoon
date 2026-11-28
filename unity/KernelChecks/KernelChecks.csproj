@@ -5,6 +5,7 @@
     <Nullable>enable</Nullable>
   </PropertyGroup>
   <ItemGroup>
+    <Compile Include="../Game/Assets/CeoRuntime/*.cs" />
     <ProjectReference Include="../Kernel/Kernel.csproj" />
   </ItemGroup>
 </Project>

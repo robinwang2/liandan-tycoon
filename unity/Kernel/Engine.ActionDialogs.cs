@@ -41,6 +41,7 @@ namespace Liandan.Kernel
             void Commit()
             {
                 if (paid) return;
+                if (CurrentCeoMonth?["playerActions"] is JsonArray actions) actions.Add(id);
                 paid = true; ap -= a.N("ap"); cash -= cost;
                 if (a.On("cd")) Map("cd")[id] = t + a.N("cd");
             }

@@ -9,10 +9,15 @@ namespace Liandan.Kernel
 {
     public sealed partial class GameState
     {
-        public void EndMonth()
+        public void EndMonth() => AdvanceMonth(false);
+
+        private void AdvanceMonth(bool replayCeoActions)
         {
             if (Snapshot.On("over")) return;
-            RunRivalTurn();
+            var record = CurrentCeoMonth;
+            if (replayCeoActions) ReplayRivalActions(record!);
+            else RunRivalTurn(record);
+            if (record != null) ApplyCeoRuling(record);
             SettleCompute();
             DevelopFeatures();
             var completed = AdvanceProjects();
@@ -35,7 +40,7 @@ namespace Liandan.Kernel
 
         private void SettleCompute()
         {
-            double need = InferNeed, have = gpu + BrainGpu, free = Max(0, have - need);
+            double need = InferNeed, have = gpu + BrainGpu + LeaseCapacity, free = Max(0, have - need);
             outage = need > have ? 1 - have / need : 0;
             if (outage > P("gpu.outageNews")) News(Tx("news.outage", ("缺口", RoundJs(outage * 100))));
             var furnace = Snapshot["furnace"];
@@ -80,7 +85,7 @@ namespace Liandan.Kernel
         public double ProjectRate(string kind)
         {
             if (kind == "ap") return 0;
-            double rate = kind == "gpu" ? Js.Clamp(Max(0, gpu - InferNeed) / Max(P("proj.gpuMin"), P("proj.gpuShare") * Quota), 0, P("proj.max"))
+            double rate = kind == "gpu" ? Js.Clamp(Max(0, gpu + LeaseCapacity - InferNeed) / Max(P("proj.gpuMin"), P("proj.gpuShare") * Quota), 0, P("proj.max"))
                 : Js.Clamp(Power(kind) / (P("proj.need0") + P("proj.needStage") * stage), P("proj.min"), P("proj.max"));
             return rate / Max(1, Rows("projects").Count(p => p.Str("kind") == kind));
         }

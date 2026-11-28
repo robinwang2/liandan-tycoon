@@ -70,7 +70,7 @@ namespace Liandan.Shell
             // 使用当前 URP 实例的渲染比例，不改变窗口和 UI 的分辨率。
             var pipeline=GraphicsSettings.currentRenderPipeline; if(pipeline!=null)pipeline.GetType().GetProperty("renderScale")?.SetValue(pipeline,Mathf.Clamp(Pref("scale",100),50,150)/100f);
         }
-        private void Update(){PumpRecording();if(Root==null)return;Transition.Tick();if(Input.anyKeyDown)UnlockSound();if(Time.unscaledTimeAsDouble>=sceneAt)UpdateSoundScene();HandleKeys();elapsed+=Time.unscaledDeltaTime;frames++;if(elapsed<1)return;float fps=frames/elapsed;
+        private void Update(){PumpRecording();if(Root==null)return;CaptureCeo();Transition.Tick();if(Input.anyKeyDown)UnlockSound();if(Time.unscaledTimeAsDouble>=sceneAt)UpdateSoundScene();HandleKeys();elapsed+=Time.unscaledDeltaTime;frames++;if(elapsed<1)return;float fps=frames/elapsed;
             if(fpsLabel?.panel!=null)fpsLabel.text=Mathf.RoundToInt(fps)+" FPS";
             if(ScreenId=="main" && Pref("auto",1)!=0 && fps<23)slowTime+=elapsed;else slowTime=0;
             if(slowTime>=5 && effectiveTier>0){ApplyGraphics(effectiveTier-1);slowTime=0;}frames=0;elapsed=0;
@@ -78,7 +78,7 @@ namespace Liandan.Shell
         internal void DrawFps(VisualElement bar){fpsLabel=Pref("fps",0)!=0?Label(bar,"— FPS"):null;}
         private void Page(string page){ScreenId=page;Draw();}
         internal void OpenMenu()=>Page("menu");
-        private void Resume(GameState save){State=save;if(State.Snapshot["endingJournal"]==null){State.BeginEndingJournal();Store.SaveGame(State);}Tab="rd";Side="board";floorOffice=-1;lastTip=null;heardHints=null;crisis=0;quietTheme=true;Summary=null!;Pump();}
+        private void Resume(GameState save){restoredTurn=true; State=save;if(State.Snapshot["endingJournal"]==null){State.BeginEndingJournal();Store.SaveGame(State);}Tab="rd";Side="board";floorOffice=-1;lastTip=null;heardHints=null;crisis=0;quietTheme=true;Summary=null!;Pump();}
         private string settingsReturn = "menu";
         private void OpenSettings() { settingsReturn = ScreenId; Page("settings"); }
         private void CloseSettings() => Page(settingsReturn);
@@ -97,6 +97,9 @@ namespace Liandan.Shell
                 Label(body,ends&&!unlocked?Text("ui.meta.unknown"):(unlocked?row["icon"]?.ToString():"🔒")+"  "+row["name"]+"   "+(ends?Text("ui.meta.endCount",("次数",known[pair.Key]!)):row["desc"]?.ToString()));}
             Button(panel,"back",Text("ui.back"),OpenMenu);}
         private void DrawSettings(VisualElement panel){Picture(panel,"icon-settings",28,28);Label(panel,Text("ui.set.h"),"heading");var body=Scroll(panel);
+#if !LIANDAN_TRIAL
+            Button(body,"ai-settings",Ai("settings"),()=>Page("ai-settings"));
+#endif
             void TogglePref(string key,string title,int fallback,Action? apply=null){var field=new Toggle(title){value=Pref(key,fallback)!=0};body.Add(field);field.RegisterValueChangedCallback(change=>{SetPref(key,change.newValue?1:0);apply?.Invoke();});}
             void SliderPref(string key,string title,int min,int max,int value,Action apply,int step=1){var field=new SliderInt(title,min,max){value=value,showInputField=true};body.Add(field);field.RegisterValueChangedCallback(change=>{int next=Mathf.Clamp(Mathf.RoundToInt(change.newValue/(float)step)*step,min,max);field.SetValueWithoutNotify(next);SetPref(key,next);apply();});}
             Label(body,Language.Tr("语言"),"section");
@@ -136,9 +139,9 @@ namespace Liandan.Shell
             theme=next;Root.AddToClassList("theme-"+next);ThemeChanged?.Invoke(next);
             if(audible)Cue(next=="cold"?"freeze":FxKind(next));
         }
-        private void OnDestroy(){Transition?.Stop();audit?.Dispose();if(soundSource!=null)soundSource.Stop();if(soundClip!=null)Destroy(soundClip);foreach(var texture in textures.Values)Destroy(texture);}
+        private void OnDestroy(){ceoTurn?.Dispose();ceoTurn=null;Transition?.Stop();audit?.Dispose();if(soundSource!=null)soundSource.Stop();if(soundClip!=null)Destroy(soundClip);foreach(var texture in textures.Values)Destroy(texture);}
         private void HandleKeys(){
-            if(Input.GetKeyDown(KeyCode.Escape)){if(ScreenId=="settings")CloseSettings();else if(ScreenId=="main" || ScreenId=="ach" || ScreenId=="ends" || ScreenId=="meta")OpenMenu();else if(ScreenId=="menu")Page(State==null?"title":"main");else if(ScreenId=="local")CloseLocal();return;}
+            if(Input.GetKeyDown(KeyCode.Escape)){if(ScreenId=="ai-settings")Page("settings");else if(ScreenId=="settings")CloseSettings();else if(ScreenId=="main" || ScreenId=="ach" || ScreenId=="ends" || ScreenId=="meta")OpenMenu();else if(ScreenId=="menu")Page(State==null?"title":"main");else if(ScreenId=="local")CloseLocal();return;}
             if(ScreenId!="main")return;bool up=Input.GetKeyDown(KeyCode.UpArrow)||Input.GetKeyDown(KeyCode.PageUp),down=Input.GetKeyDown(KeyCode.DownArrow)||Input.GetKeyDown(KeyCode.PageDown),all=Input.GetKeyDown(KeyCode.Home);
             if(!(up||down||all) || Tables.Definition("FLOOR_PLANS")[floorOffice.ToString()] is not JsonArray plan)return;
             int next=all?plan.Count:Mathf.Clamp((floor<0?plan.Count:floor)+(up?1:-1),0,plan.Count);MoveFloor(next==plan.Count?-1:next,plan.Count);Draw();}

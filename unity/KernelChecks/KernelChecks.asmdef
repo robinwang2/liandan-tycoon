@@ -1,1 +1,1 @@
-{ "name": "KernelChecks", "references": ["Kernel"], "noEngineReferences": true }
+{ "name": "KernelChecks", "references": ["Kernel", "CeoRuntime"], "noEngineReferences": true }

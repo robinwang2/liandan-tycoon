@@ -33,6 +33,23 @@ try {
     users:users.map(game.fmtUsers),board,impact:impacts.map(i=>[...i.lines,i.quirk].filter(Boolean).join('\n')),salaries:impacts.map(i=>game.money(state,i.salary))});
   assert.deepEqual(JSON.parse(readFileSync(join(output,'ldt_save_v1.json'),'utf8')),JSON.parse(JSON.stringify(state)),'展示不能改档');
   console.log('展示比对通过：用户数边界、榜单、五个岗位的贡献说明和工资。');
+  const ceoDir=join(dir,'ceo');
+  const check=spawnSync('dotnet',['unity/.build/KernelCli/bin/Release/net8.0/KernelCli.dll','ceo-check',ceoDir],{stdio:'inherit'});
+  if(check.error) throw check.error;
+  assert.equal(check.status,0);
+  active=ceoDir;
+  const withCeos=game.loadGame();
+  const extensions=Object.fromEntries(Object.entries(withCeos).filter(([key])=>key.startsWith('ceo')).map(([key,value])=>[key,structuredClone(value)]));
+  assert.ok(extensions.ceoMonths['1'].receipt && extensions.ceoMemory.openbi && extensions.ceoSettled);
+  drain(withCeos);
+  const webMonth=withCeos.t;
+  game.endMonth(withCeos); game.saveGame(withCeos);
+  const continued=game.loadGame();
+  assert.equal(continued.t,webMonth+1);
+  assert.ok(continued.rivals.every(r=>r.moves[webMonth]));
+  for(const [key,original] of Object.entries(extensions)) assert.deepEqual(continued[key],original,key);
+  active=input;
+  console.log('Unity 假模型存档在网页读入、决策树推进和再次保存后，CEO 扩展字段逐项一致。');
   // Simulate an old save and proposals from a decision provider outside the tree.
   const legacy = structuredClone(state), [rival] = legacy.rivals;
   for (const r of legacy.rivals) { delete r.budget; delete r.trust; delete r.moves; }

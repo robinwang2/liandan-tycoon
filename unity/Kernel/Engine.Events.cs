@@ -149,6 +149,7 @@ namespace Liandan.Kernel
             }
             if (supplied is JsonObject o && !o.ContainsKey("$js"))
                 foreach (var p in o) ctx[p.Key] = p.Value?.DeepClone();
+            if (id == "poach_100m" && NoPoach(ctx.Str("rival"))) return;
             Map("seen")[id] = t;
             Map("stats")["events"] = Map("stats").N("events") + 1;
             List("q").Add(Obj(("type", "event"), ("id", id), ("ctx", ctx)));

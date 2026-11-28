@@ -32,7 +32,7 @@ namespace Liandan.Shell
                 case "chain": Projects(); break;
                 case "safe": Safe(); break;
                 case "perks": Cards(); break;
-                case "log": foreach(var entry in Data["log"]!.AsArray()) {var card=Box(list,"card"); Label(card,Date(entry!),"section"); Label(card,entry!["msg"]!.ToString());} break;
+                case "log": game.CeoReports(list); foreach(var entry in Data["log"]!.AsArray()) {var card=Box(list,"card"); Label(card,Date(entry!),"section"); Label(card,entry!["msg"]!.ToString());} break;
             }
         }
         void Finance()
@@ -54,7 +54,7 @@ namespace Liandan.Shell
             foreach(var row in rows){
                 var card=Box(list,"card"); Label(card,++rank+"   "+row!["name"]+"   "+Fixed(Num(row,"bench"),1),Flag(row,"me")?"good":"copy");
                 Label(card,row["model"]!.ToString()); Meter(card,Math.Max(4,(Num(row,"bench")-min)/(max-min)*100));
-                if(row["ceo"] is JsonObject ceo){Label(card,ceo["style"]+" · "+ceo["opinion"]); Label(card,ceo["recent"]!.ToString());}
+                if(row["ceo"] is JsonObject ceo){Label(card,ceo["style"]+" · "+ceo["opinion"]); Label(card,ceo["recent"]!.ToString()); game.CeoDetail(card,(string)ceo["id"]!);}
             }
             Label(list,Text(Flag(Data,"ownModel")?"ui.board.note.own":"ui.board.note",("前沿",Fixed(State.Frontier(Num(Data,"t")),1)),("火候",Fixed(State.MyCap,1))));
         }
