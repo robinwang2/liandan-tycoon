@@ -1,0 +1,21 @@
+{
+  "扩建算力集群": "Expand the compute cluster",
+  "{对手}又租下一排机柜，新集群开始训练。": "{对手} leases another row of racks and starts a training run.",
+  "挖走骨干": "Poach a key employee",
+  "{对手}趁团队士气低迷，挖走了你的一名骨干。": "{对手} takes advantage of low morale to poach a key member of your team.",
+  "下调 API 价格": "Cut API prices",
+  "{对手}下调 API 报价，吸走了一批客户。": "{对手} cuts API prices and wins over some of your customers.",
+  "点名拉踩": "Call out your product",
+  "{对手}在发布会上点名质疑你的产品，抢走了话题。": "{对手} calls out your product at a press conference and steals the spotlight.",
+  "开源工具链": "Open-source the toolkit",
+  "{对手}开源了评测工具，你的团队用它改进了产品。": "{对手} releases its evaluation toolkit as open source. Your team puts it to work.",
+  "游说监管机构": "Lobby regulators",
+  "{对手}游说监管机构收紧行业审查。": "{对手} lobbies regulators for tighter scrutiny of the industry.",
+  "放出黑料": "Leak a scandal",
+  "{对手}把你公司的一桩旧事捅给了媒体，口碑受损。": "{对手} tips off the press about an incident at your company. Your reputation takes a hit.",
+  "承接企业订单": "Land an enterprise contract",
+  "{对手}签下一笔企业订单，留出预算准备下个月再战。": "{对手} lands an enterprise contract and saves its budget for next month.",
+  "尚未行动": "No moves yet",
+  "第{月份}月 · {行动}": "Month {月份} · {行动}",
+  "好感 {好感} · 信任 {信任}": "Affinity {好感} · Trust {信任}"
+}

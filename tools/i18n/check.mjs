@@ -6,7 +6,7 @@ import { displayFields } from '../../src/i18n/fields.js';
 
 const read = path => readFileSync(new URL('../../' + path, import.meta.url), 'utf8');
 const sources = new Map();
-for (const book of ['text', 'events', 'actions', 'defs', 'chains', 'ideology_cn', 'ideology_us']) {
+for (const book of ['text', 'events', 'actions', 'defs', 'chains', 'ideology_cn', 'ideology_us', 'rival_ceo']) {
   sources.set(book, new Set(displayFields(book, JSON.parse(read(`src/data/tables/${book}.json`))).map(row => row[2])));
 }
 const ui = new Set();

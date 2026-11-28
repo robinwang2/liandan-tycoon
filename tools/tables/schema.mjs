@@ -554,4 +554,19 @@ const ART = {
   ],
 };
 
-export const BOOKS = [DEFS, PARAMS, EVENTS, CHAINS, ACTS, TEXTS, ideoBook('cn', '深圳'), ideoBook('us', '湾区'), AUDIO, ART];
+const RIVAL_CEO = {
+  file: '对手行动.xlsx', out: 'rival_ceo',
+  about: ['行动预算按公司分别结算，冷却为行动后需要跳过的完整月份。性格名称沿用设定表。'],
+  sheets: [
+    { name: '行动', cols: C([ID, NAME, ['新闻', 'text', '文本', { w: 60 }], ['取向', 'stance', '标识'],
+      ['前提', 'when', '条件'], ['预算花费', 'cost', '整数'], ['冷却(月)', 'cd', '整数'],
+      ['结算效果', 'fx', '效果'], ['身为玩家上游时', 'upstreamFx', '效果'], ['信任变化', 'trust', '整数']]), ...map('MOVES', true) },
+    { name: '性格权重', cols: C([ID, ['初始信任', 'trust', '整数'],
+      ...Object.entries({compute:'加算力', poach:'挖人', discount:'降价', callout:'点名拉踩', open:'开源',
+        lobby:'游说', leak:'放黑料', contract:'接企业订单'}).map(([key, title]) => [title, key, '整数'])]), ...map('PROFILES') },
+    { name: '决策参数', cols: C([ID, ['值', 'value', '整数']]), ...map('RULES') },
+    { name: '面板', cols: C([ID, ['文字', 'text', '文本', { w: 60 }]]), ...map('LABELS') },
+  ],
+};
+
+export const BOOKS = [DEFS, PARAMS, EVENTS, CHAINS, ACTS, TEXTS, ideoBook('cn', '深圳'), ideoBook('us', '湾区'), AUDIO, ART, RIVAL_CEO];

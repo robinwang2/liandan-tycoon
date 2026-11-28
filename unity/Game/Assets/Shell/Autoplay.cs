@@ -183,6 +183,10 @@ namespace Liandan.Shell
                     var state=game.State; int month=int.Parse(state.Snapshot["t"]!.ToString());
                     if(month>limit) return true;
                     if(month==1) Shot("03-month-1");
+                    if(month>1 && !captured.Contains("rival-ceos") && game.Controls.ContainsKey("side:board")){
+                        if(game.Side!="board"){Click("side:board");break;}
+                        Shot("rival-ceos");
+                    }
                     if(hiredVisible){Shot("staff-hover");hiredVisible=false;}
                     if(game.Controls.Keys.Any(key=>key.StartsWith("hint:")))Shot("advice");
                     Shot("side-"+game.Side);Shot("action-"+game.Tab);

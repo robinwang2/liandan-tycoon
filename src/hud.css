@@ -227,6 +227,7 @@ html, body { background: var(--base); color: var(--ink-1); font-family: var(--fo
 #ui .lb .rk { color: var(--ink-2); background: var(--recess); border: 1px solid var(--line); border-radius: 5px; }
 #ui .lb .me .rk, #ui .lb .me .sc { color: var(--gold); }
 #ui .lb .nm { min-width: 0; }
+#ui .lb .rival-detail { padding: 2px 3px 8px 29px; color: var(--ink-2); font-size: 11px; line-height: 1.45; }
 #ui .lb .nm b { font-weight: 500; }
 #ui .lb .sc { color: var(--ink-1); font-size: 12px; }
 #ui .dirt, #ui .perk, #ui .proj { background: var(--recess); color: var(--ink-1); border: 1px solid var(--line); border-radius: 10px; box-shadow: none; }
