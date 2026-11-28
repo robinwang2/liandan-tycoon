@@ -1,4 +1,6 @@
 import { getLang, setLang, onLanguage, tr } from '../i18n/index.js';
+import './ending-show.css';
+import { beginEndingJournal, endingCard, endingPhase } from '../game/ending-show.js';
 import { dialogView } from './dialog-view.js';
 // 《炼丹大亨》界面层：DOM 浮层，负责渲染、接收点击、调度引擎和 3D 场景。
 import * as G from '../game/engine.js';
@@ -335,6 +337,14 @@ function modal() {
     : `<button class="opt" data-a="dlg:${i}" ${o.disabled ? 'disabled' : ''}><span class="ol"><b>${o.side ? `<i class="side ${o.side}">${IDEO.sideTag(S)[o.side]}</i>` : ''}${esc(o.label)}</b>${o.hint || o.why ? `<small>${esc(o.disabled && o.why ? o.why : o.hint)}</small>` : ''}</span>${o.chk ? `<i class="chk">${o.chk}</i>` : ''}${o.disabled ? '' : tipHTML(o.tip)}</button>`)).join('');
   return `<div class="veil"><div class="pdx ${d.kind === 'cards' ? 'wide' : ''}">${head}<div class="pdx-text">${nl(d.text)}</div><div class="${d.kind === 'cards' ? 'pcards' : 'pdx-opts'}">${opts}</div></div></div>`;
 }
+function endingPrelude() {
+  const card = endingCard(S);
+  return `<section class="endc panel ending-prelude"><small>${esc(playerName(S, 'coName'))} · ${esc(G.dateStr(Math.min(S.t, MONTHS)))}</small>
+    <h1>${esc(card.title)}</h1><p class="etext">${esc(card.intro)}</p>
+    ${card.choice ? `<p><b>${esc(card.choice)}</b></p>` : ''}
+    <ul>${card.history.map(line => '<li>'+esc(line)+'</li>').join('')}</ul>
+    <div class="tbtns row">${langButton()}<button class="btn big go" data-a="finishEnding">${uh('ui.dlg.continue')}</button></div></section>`;
+}
 function endScreen() {
   const o = S.over, E = ENDINGS[o.id], R = V.summary, t = Math.min(o.t, MONTHS), img = artURL(ENDING_ART[o.id]);
   const stats = [['alive', uh('ui.end.months', { 月数: t })], ['val', G.money(S, o.val)], ['equity', S.equity.toFixed(0) + '%'], ['users', G.fmtUsers(S.stats.maxUsers)], ['raised', G.money(S, S.stats.raised)], ['events', S.stats.events], ['perks', S.perks.length], ['exposed', Math.round(S.exposed)]].map(([k, v]) => [uh('ui.end.' + k), v]);
@@ -424,7 +434,7 @@ function moodOf() {
 // 环境声：城市底噪、办公室人声、炉火、机房风扇、雨……跟着画面里的昼夜和天气走
 function sceneAudio() {
   const env = office?.env || {}, night = env.night ?? 0, rain = env.rain ?? 0;
-  if (S && (V.screen === 'play' || V.screen === 'end')) {
+  if (S && ['play', 'prelude', 'end'].includes(V.screen)) {
     const free = Math.max(0, S.gpu - G.inferNeed(S));
     return { mode: V.screen, region: S.co.region, night, rain, staff: S.staff.length, month: ((S.t - 1) % 12 + 12) % 12, alert: crisisNow() >= 2,
       heat: S.ownModel && S.furnace?.on && free > 0 ? G.clamp(0.25 + free / Math.max(1, G.quota(S)) * 0.75, 0, 1) : 0, racks: S.ownModel ? G.clamp(Math.ceil(Math.log2(S.gpu / 8 + 1)), 0, 12) : 0 };
@@ -512,8 +522,9 @@ function render() {
   if (lv >= 2 && (V.crisis || 0) < 2) sfx('alarm');
   V.crisis = lv;
   ui.innerHTML = V.screen === 'title' ? title() : V.screen === 'wizard' ? wizard() : V.screen === 'meta' ? metaScreen()
+    : V.screen === 'settlementError' ? `<section class="endc panel"><h1>${esc(ENDINGS[S.over.id].name)}</h1><p>${esc(V.settlementError)}</p><button class="btn" data-a="retryEnding">${uh('ui.dlg.continue')}</button></section>`
     : V.screen === 'play' ? topbar() + emblemHTML() + leftPanel() + rightPanel() + bottom() + liftHTML() + alertsHTML() + tutorHTML() + toastHTML() + popHTML() + modal()
-      : topbar() + '<div class="dim"></div>' + endScreen();
+      : topbar() + '<div class="dim"></div>' + (V.screen === 'prelude' ? endingPrelude() : endScreen());
   if (V.settings) ui.insertAdjacentHTML('beforeend', settingsHTML());
   if (V.fps && V.screen === 'play') ui.insertAdjacentHTML('beforeend', `<div class="fps">${fpsText()}</div>`);
   audio.setMusic(moodOf());
@@ -529,7 +540,7 @@ function render() {
 function syncScene() {
   if (!office) return;
   const rect = s => ui.querySelector(s)?.getBoundingClientRect();
-  if (S && (V.screen === 'play' || V.screen === 'end')) {
+  if (S && ['play', 'prelude', 'end'].includes(V.screen)) {
     const free = Math.max(0, S.gpu - G.inferNeed(S));
     office.sync({
       mode: V.screen === 'end' ? 'end' : 'play', t: S.t, region: S.co.region, level: S.co.office, sign: playerName(S, 'coName'),
@@ -623,16 +634,31 @@ function openDialog(d) {
 }
 // 把引擎里排队的对话框一个个放出来；放完就存档
 function pump() {
-  V.dialogView = S.q.length && !S.over ? dialogView(S, G.nextDialog) : null;
+  if (S.over) {
+    V.dialogView = V.dlg = V.res = null;
+    return enterEnding();
+  }
+  V.dialogView = S.q.length ? dialogView(S, G.nextDialog) : null;
   const d = V.dialogView ? V.dialogView.original : G.nextDialog(S);
   playFx();
   if (d) return openDialog(d);
   V.dlg = null; V.res = null;
-  if (S.over) {
-    if (!V.summary) { V.summary = G.finalize(S, meta); office?.play(ENDINGS[S.over.id].good ? 'confetti' : 'alarm'); sfx(ENDINGS[S.over.id].good ? 'good' : 'bad'); }
-    V.screen = 'end'; V.toast = null;
-  } else G.saveGame(S);
+  G.saveGame(S);
   render();
+}
+const withMetaLock = fn => navigator.locks ? navigator.locks.request('ldt-meta', fn) : fn();
+async function enterEnding() {
+  const run = S;
+  const settle = () => G.finalize(run, meta);
+  try {
+    V.summary = await withMetaLock(settle);
+  } catch (error) {
+    // Storage can become writable again (for example after freeing quota).
+    V.screen = 'settlementError'; V.settlementError = error.message;
+    render(); return;
+  }
+  V.screen = endingPhase(run);
+  V.toast = null; sfx(ENDINGS[run.over.id].good ? 'good' : 'bad'); render();
 }
 function localDialog(title, text, icon, options) { V.res = null; V.dlg = { kind: 'event', cat: 'sys', icon, title, text, options, closable: true, local: true }; render(); }
 function nextMonth() {
@@ -643,15 +669,17 @@ function nextMonth() {
   pump();
 }
 const resetView = () => { sceneSession++; previewRacks = null; V.theme = undefined; V.crisis = 0; V.summary = null; V.toast = null; V.pop = null; V.tipKey = null; V.hintSeen = {}; V.floorLv = null; V.hintsReady = false; V.hintsAll = false; V.flash = null; };
-function startGame(setup) { S = G.newGame(setup, meta); V.screen = 'play'; V.ltab = 'rd'; V.rtab = 'board'; resetView(); pump(); }
+function startGame(setup) { S = G.newGame(setup, meta); beginEndingJournal(S); G.saveGame(S); V.screen = 'play'; V.ltab = 'rd'; V.rtab = 'board'; resetView(); pump(); }
 
 const CMD = {
+  retryEnding: enterEnding,
+  finishEnding() { G.finishEnding(S); V.screen = endingPhase(S); render(); },
   lang() { setLang(getLang() === 'zh' ? 'en' : 'zh'); if (V.dlg?.local) { const reopen = V.reopen; V.dlg = null; reopen(); } else render(); },
   new() { V.W = newWizard(); V.screen = 'wizard'; V.dlg = null; render(); },
-  continue() { const s = G.loadGame(); if (!s) return render(); S = s; V.screen = 'play'; resetView(); pump(); },
+  continue() { const s = G.loadGame(); if (!s) return render(); S = s; if (!S.endingJournal) { beginEndingJournal(S); G.saveGame(S); } V.screen = 'play'; resetView(); pump(); },
   meta() { V.screen = 'meta'; render(); },
   back() { V.screen = 'title'; V.dlg = null; render(); },
-  buy(id) { G.buyMeta(meta, id); render(); },
+  async buy(id) { await withMetaLock(() => G.buyMeta(meta, id)); render(); },
   w(k, a, b) {
     const W = V.W;
     if (k === 'step') W.step = G.clamp(W.step + +a, 0, 4);
@@ -728,6 +756,7 @@ const CMD = {
     const view = dialogView(S, state => { const action = A.perform(state, id); if (state === S) r = action; return action?.dialog; });
     if (r?.dialog) V.dialogView = view;
     if (!r) return;
+    if (S.over) return pump();
     if (id === 'code') sfx('type');
     playFx();
     if (r.dialog) return openDialog(r.dialog);
@@ -763,6 +792,7 @@ const CMD = {
     if (d.local) { V.dlg = null; return d.options[+i]?.fn(); }
     const r = G.choose(S, d, +i);
     if (!r) return;
+    if (S.over) return pump();
     V.dialogView?.selected(+i, r);
     playFx();
     if (r.dialog) return openDialog(r.dialog);

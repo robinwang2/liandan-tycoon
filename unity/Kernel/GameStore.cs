@@ -36,20 +36,51 @@ namespace Liandan.Kernel
         public void SaveMeta(JsonObject meta) => Write(MetaKey, meta.ToJsonString());
         public GameState? LoadGame() => GameState.Restore(Read(SaveKey), tables);
         public void SaveGame(GameState state) => Write(SaveKey, state.SaveJson());
-        public void ClearSave() => File.Delete(PathOf(SaveKey));
-        public bool Buy(JsonObject meta, JsonNode item)
+        // A shop purchase or egg discovery in another player window must also
+        // preserve receipts credited since that window last read the wallet.
+        public T UpdateMeta<T>(JsonObject meta, Func<JsonObject, T> edit)
         {
-            var own = meta["own"]!; string id = item.Str("id");
-            if (own.On(id) || meta.N("points") < item.N("cost") || item.On("need") && !own.On(item.Str("need"))) return false;
-            own[id] = 1; meta["points"] = meta.N("points") - item.N("cost"); SaveMeta(meta); return true;
+            using var gate = new System.Threading.Mutex(false, "LiandanEndingSettlement");
+            try { gate.WaitOne(); } catch (System.Threading.AbandonedMutexException) { }
+            try
+            {
+                var current = LoadMeta();
+                var result = edit(current);
+                SaveMeta(current);
+                foreach (var pair in current) meta[pair.Key] = pair.Value?.DeepClone();
+                return result;
+            }
+            finally { gate.ReleaseMutex(); }
         }
+        public JsonObject SettleOnce(GameState state, JsonObject meta) => UpdateMeta(meta, current =>
+        {
+            if (!state.Snapshot.On("settled"))
+            {
+                state.PrepareSettlement(current);
+                try { SaveGame(state); }
+                catch { state.Snapshot.Remove("settled"); throw; }
+            }
+            return state.Settle(current);
+        });
+        public void FinishEnding(GameState state)
+        {
+            state.Snapshot["endingComplete"] = true;
+            SaveGame(state);
+        }
+        public void ClearSave() => File.Delete(PathOf(SaveKey));
+        public bool Buy(JsonObject meta, JsonNode item) => UpdateMeta(meta, current =>
+        {
+            var own = current["own"]!; string id = item.Str("id");
+            if (own.On(id) || current.N("points") < item.N("cost") || item.On("need") && !own.On(item.Str("need"))) return false;
+            own[id] = 1; current["points"] = current.N("points") - item.N("cost"); return true;
+        });
     }
 
     public sealed partial class GameState
     {
         internal static GameState? Restore(JsonObject? data, Tables tables)
         {
-            if (data == null || data.N("v") != 1 || data.On("over") || !(data["co"] is JsonObject company)) return null;
+            if (data == null || data.N("v") != 1 || (data.On("over") && !data.On("settled")) || !(data["co"] is JsonObject company)) return null;
             var state = new GameState(data, tables);
             data["projects"] ??= new JsonArray(); data["chains"] ??= new JsonObject(); data["quotaAdd"] ??= 0;
             company["office"] = Clamp((int)company.N("office"), 1, state.MaxOffice);
@@ -83,18 +114,37 @@ namespace Liandan.Kernel
         public double Severance(JsonNode person) => P("fire.payMonths") * person.N("salary") * Mod("salaryMult");
         public string MonthHeading() => Tx("ui.top.when", ("日期", DateText(t)), ("月", t), ("总", P("MONTHS")), ("地区", D("REGIONS")[Region].Str("name")), ("办公室", (tables.English ? " · " : "") + OfficeName()));
         public string EndingText() => FormatNews(D("ENDINGS")[Snapshot["over"].Str("id")].Str("text")).Replace("{pay}", Money(Snapshot["over"].N("pay")));
-        public JsonObject Settle(JsonObject meta)
+        internal JsonNode PrepareSettlement(JsonObject meta)
         {
+            string run = (Snapshot["runId"] ??= Guid.NewGuid().ToString()).ToString();
+            if (Snapshot["settled"] is JsonObject saved) return saved;
+            if (meta["receipts"]?[run] is JsonObject credited) return Snapshot["settled"] = credited.DeepClone();
             var over = Snapshot["over"]!; string id = over.Str("id"); var ending = D("ENDINGS")[id]!;
             double score = RoundJs(ending.N("base") + JsMath.Log10(Math.Max(10, over.N("val") * equity / 100)) * P("score.valK") + Math.Min(t, P("MONTHS")) / P("score.monthDiv") + List("perks").Count - exposed / P("score.exposedDiv") + (id == "acquired" ? P("score.acquired") : 0));
             var ach = meta["ach"]!; var ends = meta["ends"]!; bool fresh = !ends.On(id);
             var unlocked = new JsonArray();
-            foreach (var item in List("ach")) { var key = item!.ToString(); if (!ach.On(key)) unlocked.Add(key); ach[key] = 1; }
-            ends[id] = ends.N(id) + 1;
-            if (ends.AsObject().Count >= P("ach.allend") && !ach.On("allend")) { ach["allend"] = 1; unlocked.Add("allend"); }
+            foreach (var item in List("ach")) { var key = item!.ToString(); if (!ach.On(key)) unlocked.Add(key); }
+            if (ends.AsObject().Count + (fresh ? 1 : 0) >= P("ach.allend") && !ach.On("allend")) unlocked.Add("allend");
             double points = Math.Max(1, RoundJs(score / P("meta.pointDiv"))) + unlocked.Count * P("meta.achPoints") + (fresh ? P("meta.endPoints") : 0);
-            meta["points"] = meta.N("points") + points; meta["runs"] = meta.N("runs") + 1; meta["best"] = Math.Max(meta.N("best"), score);
-            return Obj(("ending", ending), ("score", score), ("points", points), ("newAch", unlocked), ("newEnd", fresh), ("text", EndingText()));
+            return Snapshot["settled"] = Obj(("score", score), ("points", points), ("newAch", unlocked), ("newEnd", fresh));
+        }
+        public JsonObject Settle(JsonObject meta)
+        {
+            var receipt = PrepareSettlement(meta);
+            string run = Snapshot.Str("runId"), id = Snapshot["over"].Str("id");
+            var receipts = meta["receipts"] ??= new JsonObject();
+            if (receipts[run] == null)
+            {
+                receipts[run] = receipt.DeepClone();
+                meta["ends"]![id] = meta["ends"].N(id) + 1;
+                foreach (var key in receipt["newAch"]!.AsArray()) meta["ach"]![key!.ToString()] = 1;
+                meta["points"] = meta.N("points") + receipt.N("points");
+                meta["runs"] = meta.N("runs") + 1;
+                meta["best"] = Math.Max(meta.N("best"), receipt.N("score"));
+            }
+            var summary = receipt.DeepClone().AsObject();
+            summary["ending"] = D("ENDINGS")[id]!.DeepClone(); summary["text"] = EndingText();
+            return summary;
         }
     }
 }

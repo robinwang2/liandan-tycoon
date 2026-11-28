@@ -18,6 +18,8 @@ catch (Exception error)
 
 static int Run(string[] args)
 {
+    if (args.Length == 3 && args[0] == "ending-check")
+        return EndingChecks.Run(args[1], args[2], Console.Out);
     if (args.Length == 2 && args[0] == "i18n-parity")
         return LanguageChecks.Run("src/data/tables", args[1], Console.Out);
     if ((args.Length == 3 || args.Length == 4) && args[0] == "save-roundtrip")
@@ -45,7 +47,8 @@ static int Run(string[] args)
             else if (args[3] == "settle")
             {
                 state.Snapshot["over"] = JsonNode.Parse(File.ReadAllText(Path.Combine(args[1], "ending.json")));
-                File.WriteAllText(Path.Combine(args[2], "result.json"), state.Settle(meta).ToJsonString()); state = null;
+                output.SaveMeta(meta);
+                File.WriteAllText(Path.Combine(args[2], "result.json"), output.SettleOnce(state,meta).ToJsonString());
             }
             else throw new ArgumentException("未知存档操作");
         }

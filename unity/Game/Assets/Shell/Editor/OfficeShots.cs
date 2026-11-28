@@ -7,7 +7,7 @@ using UnityEngine;
 
 namespace Liandan.EditorTools
 {
-    public static class OfficeShots
+    public static partial class OfficeShots
     {
         public static void CaptureMotion()
         {

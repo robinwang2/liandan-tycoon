@@ -142,6 +142,7 @@ namespace Liandan.Shell
                 case "main": Click("month"); break;
                 case "event": Click(game.Controls.Keys.FirstOrDefault(id=>id.StartsWith("option:")) ?? "close"); break;
                 case "result": Click("advance"); break;
+                case "prelude": case "endingMovie": Click("advance"); break;
                 case "end": return true;
                 default: throw new InvalidOperationException(screen);
             }
@@ -176,6 +177,8 @@ namespace Liandan.Shell
                     }
                     Click("back");break;
                 case "result": Shot("05-result"); Click("advance"); break;
+                case "prelude": Shot("06-ending-prelude"); Click("advance"); break;
+                case "endingMovie": Click("advance"); break;
                 case "end": Shot("07-ending"); return true;
                 case "main":
                     try { CheckHudLayout(); } catch { Shot("layout-failure"); throw; }

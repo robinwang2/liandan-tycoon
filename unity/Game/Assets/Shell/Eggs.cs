@@ -147,16 +147,17 @@ namespace Liandan.Shell
             if (target != null && target != eggFooter && eggFooter.Contains(target)) return;
             var egg = PickEgg(screen, target);
             if (egg == null) { HideEggCard(); return; }
-            var found = Meta["eggs"] ??= new JsonObject();
-            bool fresh = (int?)found[egg.Id] != 1;
-            bool award = false;
-            if (fresh)
+            bool fresh = false;
+            bool award = Store.UpdateMeta(Meta, current =>
             {
+                var found = current["eggs"] ??= new JsonObject();
+                fresh = (int?)found[egg.Id] != 1;
+                if (!fresh) return false;
                 found[egg.Id] = 1;
-                award = EggCount == EggRows.Count && (int?)Meta["ach"]!["egg_master"] != 1;
-                if (award) Meta["ach"]!["egg_master"] = 1;
-                Store.SaveMeta(Meta);
-            }
+                if (!EggRows.All(row => (int?)found[row!["id"]!.ToString()] == 1) || (int?)current["ach"]!["egg_master"] == 1) return false;
+                current["ach"]!["egg_master"] = 1;
+                return true;
+            });
             UnlockSound(); Cue(award ? "good" : "card");
             egg.BounceAt = Time.unscaledTime;
             string progress = $"{EggCount}/{EggRows.Count}";

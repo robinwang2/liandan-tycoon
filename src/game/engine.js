@@ -1,3 +1,4 @@
+import { newRunId, recordEndingChoice } from './ending-show.js';
 import { getLang, compact, tr, units } from '../i18n/index.js';
 import { sourceField } from '../i18n/tables.js';
 import { playerName, playerModel } from '../data/player-names.js';
@@ -335,6 +336,7 @@ function instEvent(S, ev, ctx) {
 function scandalDialog(S, d) {
   const D = DIRT[d.type] || {}, sev = d.sev, sm = mod(S, 'scandalMult'), fee = unit(S) * sev / P['scandal.feeDiv'];
   const hit = k => {
+    S.endingJournal?.scandals.push({ t: S.t, type: d.type, sev });
     S.exposed += sev * k; if (D.crime) S.exposedCrime += sev * k;
     if ((d.type === 'bench_fake' || d.type === 'bench_overfit') && S.model) { S.model.bench = S.model.cap; S.model.infl = 0; }
     if (d.type === 'fake_users') S.fake = 0;
@@ -419,7 +421,9 @@ export function measure(S, fn) {
 export function choose(S, dlg, i) {
   const o = dlg.options[i];
   if (!o || o.disabled) return null;
-  return measure(S, () => o.go(S));
+  const result = measure(S, () => o.go(S));
+  recordEndingChoice(S, dlg, o);
+  return result;
 }
 
 // ───────── 开局 ─────────
@@ -598,6 +602,7 @@ export function endMonth(S) {
   // 3. 用户与钱
   growUsers(S);
   const rv = revenue(S), cs = costs(S);
+  S.endingJournal?.expenses.push({ t: S.t, cs });
   S.cash += rv.total - cs.total;
   S.last = { rev: rv.total, cost: cs.total, net: rv.total - cs.total, rv, cs };
   S.streak.profit = rv.total > cs.total ? S.streak.profit + 1 : 0;
@@ -692,31 +697,52 @@ export const loadMeta = () => ({ points: 0, own: {}, ach: {}, ends: {}, runs: 0,
 export const saveMeta = m => store.set(META_KEY, m);
 export const saveGame = S => store.set(SAVE_KEY, S);
 export const loadGame = () => {                                      // 兼容旧存档
-  const S = store.get(SAVE_KEY); if (!S || S.v !== 1 || S.over) return null;
+  const S = store.get(SAVE_KEY); if (!S || S.v !== 1 || (S.over && !S.settled)) return null;
   S.projects ??= []; S.chains ??= {}; S.quotaAdd ??= 0; S.co.office = clamp(S.co.office | 0, 1, OFFICES.length - 1);
   if (S.ideoAt == null && !S.ideo) S.ideoAt = Math.max(S.t + 2, 30);
   if (S.quotaEarn == null) S.quotaEarn = Math.max(0, S.quotaBase * (OLD_QUOTA_MULT[S.stage] ?? 1) - quotaFloor(S));   // 老存档的配额按轮次算：差额记成「长约」，别让玩家一读档就被现货价坑
   return S;
 };
+export function finishEnding(S) {
+  S.endingComplete = true;
+  localStorage.setItem(SAVE_KEY, JSON.stringify(S));
+}
 export const clearSave = () => store.del(SAVE_KEY);
 export const traitLocked = (meta, t) => !!t.cost && !meta.own['t_' + t.id];
 export function buyMeta(meta, id) {
+  Object.assign(meta, loadMeta());
   const it = META_SHOP.find(x => x.id === id);
   if (!it || meta.own[id] || meta.points < it.cost || (it.need && !meta.own[it.need])) return false;
   meta.points -= it.cost; meta.own[id] = 1; saveMeta(meta); return true;
 }
-// 结算：算分、发人脉点、记图鉴。每局只调用一次。
-export function finalize(S, meta) {
+function reward(S, meta) {
   const o = S.over, E = ENDINGS[o.id];
   const score = Math.round(E.base + Math.log10(Math.max(10, o.val * S.equity / 100)) * P['score.valK'] + Math.min(S.t, MONTHS) / P['score.monthDiv'] + S.perks.length - S.exposed / P['score.exposedDiv'] + (o.id === 'acquired' ? P['score.acquired'] : 0));
   const newAch = S.ach.filter(a => !meta.ach[a]), newEnd = !meta.ends[o.id];
-  for (const a of S.ach) meta.ach[a] = 1;
-  meta.ends[o.id] = (meta.ends[o.id] || 0) + 1;
-  if (Object.keys(meta.ends).length >= P['ach.allend'] && !meta.ach.allend) { meta.ach.allend = 1; newAch.push('allend'); }
+  if (Object.keys(meta.ends).length + Number(newEnd) >= P['ach.allend'] && !meta.ach.allend) newAch.push('allend');
   const points = Math.max(1, Math.round(score / P['meta.pointDiv'])) + newAch.length * P['meta.achPoints'] + (newEnd ? P['meta.endPoints'] : 0);
-  meta.points += points; meta.runs++; meta.best = Math.max(meta.best, score);
-  saveMeta(meta); clearSave();
-  return { score, points, newAch, newEnd, ending: E, text: fmt(S, E.text).replace('{pay}', money(S, o.pay || 0)) };
+  return { score, points, newAch, newEnd };
+}
+
+// Write the run receipt before crediting the separate meta file. A retry between
+// writes finishes the pending credit, while the meta ledger rejects a replay.
+export function finalize(S, meta) {
+  S.runId ??= newRunId();
+  const current = loadMeta();
+  const r = S.settled ?? current.receipts?.[S.runId] ?? reward(S, current);
+  if (!S.settled) {
+    localStorage.setItem(SAVE_KEY, JSON.stringify({ ...S, settled: r }));
+    S.settled = r;
+  }
+  if (!current.receipts?.[S.runId]) {
+    (current.receipts ??= {})[S.runId] = r;
+    current.ends[S.over.id] = (current.ends[S.over.id] || 0) + 1;
+    for (const id of r.newAch) current.ach[id] = 1;
+    current.points += r.points; current.runs++; current.best = Math.max(current.best, r.score);
+    localStorage.setItem(META_KEY, JSON.stringify(current));
+  }
+  Object.assign(meta, current);
+  return { ...r, ending: ENDINGS[S.over.id], text: fmt(S, ENDINGS[S.over.id].text).replace('{pay}', money(S, S.over.pay || 0)) };
 }
 
 // 给核心事件里的函数用的工具箱

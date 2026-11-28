@@ -15,6 +15,7 @@ namespace Liandan.Kernel
             string Say(string k, params (string, object)[] v) => Tx("scandal." + k, v);
             void Hit(double k)
             {
+                EndingFacts("scandals")?.Add(Obj(("t", t), ("type", type), ("sev", sev)));
                 exposed += sev * k;
                 if (def.On("crime")) Snapshot["exposedCrime"] = Snapshot.N("exposedCrime") + sev * k;
                 if ((type == "bench_fake" || type == "bench_overfit") && Model != null) { Model["bench"] = Model.N("cap"); Model["infl"] = 0; }

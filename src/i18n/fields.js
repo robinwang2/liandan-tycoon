@@ -1,4 +1,4 @@
-const display = new Set('name desc tagline sub short boss model style blurb title intro label hint text textBay descBay bay us ui anchor credit'.split(' '));
+const display = new Set('name desc tagline sub short boss model style blurb title intro label hint text textBay descBay bay us ui anchor credit historyText skipLabel'.split(' '));
 const dictionaries = new Set('MOD_NAME START_OFFICE KIND_NAME INVESTORS INVESTORS_EAST INVESTORS_PROGRESSIVE NAMES NEWS ACT_TEXT'.split(' '));
 export function displayFields(book, data) {
   const rows = [];

@@ -149,6 +149,7 @@ namespace Liandan.Shell
                 foreach(var lamp in lamps)lamp.Step(motionTime,block);
                 lampElapsed=0;
             }
+            endingFilm?.Advance(dt);
         }
 
         void ClearMotion()

@@ -78,7 +78,7 @@ namespace Liandan.Shell
         internal void DrawFps(VisualElement bar){fpsLabel=Pref("fps",0)!=0?Label(bar,"— FPS"):null;}
         private void Page(string page){ScreenId=page;Draw();}
         internal void OpenMenu()=>Page("menu");
-        private void Resume(GameState save){State=save;Tab="rd";Side="board";floorOffice=-1;lastTip=null;heardHints=null;crisis=0;quietTheme=true;AllHints=false;Summary=null!;Pump();}
+        private void Resume(GameState save){State=save;if(State.Snapshot["endingJournal"]==null){State.BeginEndingJournal();Store.SaveGame(State);}Tab="rd";Side="board";floorOffice=-1;lastTip=null;heardHints=null;crisis=0;quietTheme=true;AllHints=false;Summary=null!;Pump();}
         private string settingsReturn = "menu";
         private void OpenSettings() { settingsReturn = ScreenId; Page("settings"); }
         private void CloseSettings() => Page(settingsReturn);

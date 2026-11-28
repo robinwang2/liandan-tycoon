@@ -125,6 +125,7 @@ namespace Liandan.Verification
             }
             Check(state.Snapshot["over"]!=null,"no ending");
             if (english) CheckEnglish(lang.View(state).EndingText());
+            state.Snapshot["runId"] = $"{region}/{route}/{seed}";
             state.Settle(meta);
             yield return meta.ToJsonString();
         }

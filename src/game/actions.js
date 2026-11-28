@@ -88,6 +88,7 @@ function closeRound(x, val, share, who) {
   const cash = val * share;
   (S.stats.rounds ??= []).push(S.t);
   S.cash += cash; S.equity *= 1 - share; S.stage++; S.lastRaiseT = S.t; S.raiseBoost = 0; S.stats.raised += cash;
+  S.endingJournal?.rounds.push({ t: S.t, stage: S.stage, val, equity: S.equity });
   x.fx();
   S.q.push({ type: 'draft' }); S.fxq.push(['money']);
   news(S, T('raise.news', { 公司: playerName(S, 'coName'), 轮次: STAGES[S.stage].name, 机构: who, 金额: money(S, cash), 估值: money(S, val) }));

@@ -24,7 +24,7 @@ try {
   Math.random = seeded(2026);
   const meta = {...game.loadMeta(), points: 12, runs: 2, best: 50, own: {m_cash:1}, ach:{demo:1}, ends:{small:1}, extra:{keep:true}};
   game.saveMeta(meta);
-  const state = game.newGame({...mkSetup({region:'bay',route:'model',track:'chat'},'clean'),name:'叉AI',coName:'第一性原理',modelName:'太上',autoNames:6},meta); drain(state); game.saveGame(state);
+  const state = game.newGame({...mkSetup({region:'bay',route:'model',track:'chat'},'clean'),name:'叉AI',coName:'第一性原理',modelName:'太上',autoNames:6},meta); state.runId='roundtrip'; drain(state); game.saveGame(state);
   const users=[0,0.29999999999999999,19.610832183283492,1.25,99.99,100,100.5,9999.9,10000,12034.56];
   const people=['res','eng','ops','biz','legal'].map(role=>({...state.cands[0],role})).concat(state.staff);
   writeFileSync(join(input,'sample.json'),JSON.stringify({users,people})); run('dashboard');
@@ -50,7 +50,7 @@ try {
     if(mode==='settle') {const over={id:'acquired',val:1234,pay:567}; writeFileSync(join(input,'ending.json'),JSON.stringify(over)); expected.over=over; summary=game.finalize(expected,game.loadMeta()); game.saveGame(state);}
     const expectedMeta=game.loadMeta(); if(mode==='settle')game.saveMeta(meta);
     run(...(['month','settle'].includes(mode)?[mode]:[])); active=output;
-    assert.deepEqual(game.loadGame(),mode==='settle'?null:JSON.parse(JSON.stringify(expected)),mode);
+    assert.deepEqual(game.loadGame(),JSON.parse(JSON.stringify(expected)),mode);
     if(expected && mode!=='settle')assert.deepEqual(JSON.parse(localStorage.getItem('ldt_save_v1')),JSON.parse(JSON.stringify(expected)),mode+'：原始字段');
     assert.deepEqual(game.loadMeta(),expectedMeta,mode+'：局外进度');
     if(summary)assert.deepEqual(JSON.parse(readFileSync(join(output,'result.json'),'utf8')),summary);
