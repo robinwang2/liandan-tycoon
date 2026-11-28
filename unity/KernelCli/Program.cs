@@ -20,6 +20,8 @@ static int Run(string[] args)
 {
     if (args.Length == 3 && args[0] == "ending-check")
         return EndingChecks.Run(args[1], args[2], Console.Out);
+    if (args.Length == 2 && args[0] == "focus-check")
+        return MonthlyFocusChecks.Run(new Tables("src/data/tables"), args[1], Console.Out);
     if (args.Length == 2 && args[0] == "i18n-parity")
         return LanguageChecks.Run("src/data/tables", args[1], Console.Out);
     if ((args.Length == 3 || args.Length == 4) && args[0] == "save-roundtrip")

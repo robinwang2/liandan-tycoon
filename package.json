@@ -8,7 +8,7 @@
   },
   "scripts": {
     "dev": "vite --host 127.0.0.1 --port 5173 --strictPort",
-    "build": "node tools/tables/export.mjs && vite build && node tools/pack.mjs",
+    "build": "node tools/tables/export.mjs && vite build --configLoader native && node tools/pack.mjs",
     "sim": "node tools/sim.mjs",
     "check": "node tools/validate.mjs",
     "build:classic": "vite build classic && node tools/pack.mjs classic",

@@ -10,7 +10,7 @@ using Liandan.Kernel;
 
 namespace Liandan.Shell
 {
-    internal sealed class Autoplay
+    internal sealed partial class Autoplay
     {
         private readonly GameShell game;
         private readonly string shots;
@@ -40,6 +40,7 @@ namespace Liandan.Shell
         }
         // 每次 MoveNext 都由 Run 在帧末调用；yield 后才截，避免读到 Pin 前的画面。
         private IEnumerator ThemeFxFixtures(){
+            var focus = FocusFixtures(); while(focus.MoveNext()) yield return focus.Current;
             var root=game.Root;var fx=game.Transition;var original=root.GetClasses().Single(name=>name.StartsWith("theme-"));
             foreach(var (kind,target) in new[]{("burn","theme-soviet"),("frost","theme-cold"),("bloom","theme-rose")}){
                 try {

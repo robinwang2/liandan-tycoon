@@ -82,5 +82,6 @@ function trace(region, route, track, style = 'clean') {
   console.log('结局:', S.over?.id, '股权', S.equity.toFixed(0) + '%');
 }
 const ti = process.argv.indexOf('--trace');
-if (ti > 0) trace(process.argv[ti + 1] || 'bay', process.argv[ti + 2] || 'model', process.argv[ti + 3] || 'chat', process.argv[ti + 4]);
+if (process.argv.includes('--focus')) await import('./focus-compare.mjs');
+else if (ti > 0) trace(process.argv[ti + 1] || 'bay', process.argv[ti + 2] || 'model', process.argv[ti + 3] || 'chat', process.argv[ti + 4]);
 else if (process.argv.includes('--smoke')) smoke(); else { smoke(); run(); }

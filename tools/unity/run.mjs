@@ -102,7 +102,8 @@ async function run() {
     if (bilingual) {
       for (const page of ['title','main','event','end']) required.push(page+'-zh', page+'-en');
     } else {
-      required.push('01-title','02-wizard','03-month-1','04-event','05-result','menu','settings','theme-default','theme-soviet','theme-rose','theme-cold','tutorial-tip','illustrated-event');
+      required.push('01-title','02-wizard','03-month-1','04-event','05-result','menu','settings','theme-default','theme-soviet','theme-rose','theme-cold','tutorial-tip','illustrated-event',
+        'focus-tutorial','focus-target','focus-empty','focus-reminder-prompt');
       for (const kind of ['burn','frost','bloom']) {
         required.push(...[1,2,3].map(index=>`theme-fx-${kind}-${index}`));
         if (!new RegExp(`^Liandan theme fx ${kind}: worst frame [0-9]+\\.[0-9] ms over [1-9][0-9]* frames`, 'm').test(output))
@@ -110,6 +111,7 @@ async function run() {
       }
       required.push(...['board','chain','team','safe','perks','fin','log'].map(key=>'side-'+key),
         ...['rd','team','cap','pr','ops','ideo'].map(key=>'action-'+key),'dialog-recruit','dialog-policy-work','employee-hover');
+      if (!months || Number(months) >= 2) required.push('rival-ceos');
       if (!months) required.push('07-ending');
     }
     if (proc.error || proc.status !== 0 || (!bilingual && !output.includes('Liandan audio coverage:')) || !output.includes('Liandan autoplay OK:') || required.some(name => !images.includes(name + '.png')))

@@ -7,12 +7,22 @@ namespace Liandan.Kernel
     {
         private static readonly string[] TutorialSteps = "start team product pr model cap dirt policy chain perks done".Split(' ');
         public bool TutorialOpen(string key) => !Snapshot["tut"].On("on") || Snapshot["tut"]!["open"].On(key);
+        public bool TutorialAllows(string group,string id)=>TutorialOpen((group,id) switch {
+            ("left","rd") or ("act","code") or ("chip","cash")=>"start",
+            ("left","ideo") or ("left","cap") or ("chip","val" or "equity") or ("gauge","bubble") or ("act","raise" or "roadshow" or "ipo" or "selfdev" or "subsidy")=>"cap",
+            ("left","ops") or ("right","board") or ("act","release" or "furnace" or "paper" or "beg" or "sweep")=>"model",
+            ("chip","users") or ("right","fin") or ("act","sprint")=>"product",
+            ("right","team" or "log") or ("left","team") or ("gauge","morale") or ("act","headhunt" or "teambuild" or "pie" or "office")=>"team",
+            ("left","pr") or ("gauge","hype" or "rep") or ("act","hype" or "ads" or "goodpr" or "sellcourse")=>"pr",
+            ("right","safe") or ("gauge","dirt") or ("act","navy" or "fakeusers" or "wash" or "digdirt")=>"dirt",
+            ("act","lobby") or ("gauge","reg")=>"policy", ("right","chain" or "perks")=>id, _=>"start" });
         public void AdvanceTutorial()
         {
             var tutorial = Snapshot["tut"];
             if (!tutorial.On("on")) return;
             var open = tutorial!["open"]!.AsObject(); var queue = tutorial["queue"]!.AsArray();
             foreach (var key in TutorialSteps) {
+                if (open.On("done")) break;
                 if (open.On(key)) continue;
                 bool ready = key switch {
                     "start" => true, "chain" => List("projects").Count > 0 || Map("chains").Count > 0,
@@ -27,7 +37,8 @@ namespace Liandan.Kernel
         public string? TutorialTip => (Snapshot["tut"]?["queue"] as JsonArray)?.FirstOrDefault()?.ToString();
         public void DismissTutorial() {
             var tutorial = Snapshot["tut"]; if (tutorial?["queue"] is not JsonArray queue || queue.Count == 0) return;
-            queue.RemoveAt(0); if (tutorial["open"].On("done") && queue.Count == 0) tutorial["on"] = false;
+            if (TutorialTip == "done") queue.Clear(); else queue.RemoveAt(0);
+            if (tutorial["open"].On("done") && queue.Count == 0) tutorial["on"] = false;
         }
     }
 }

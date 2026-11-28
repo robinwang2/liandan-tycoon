@@ -6,7 +6,9 @@ import { dialogView } from './dialog-view.js';
 import * as G from '../game/engine.js';
 import { rivalCeoView, rivalLogText } from '../game/rival-ceo.js';
 import * as A from '../game/actions.js';
-import { advise, muteHint, muteMonths } from '../game/advice.js';
+import './monthly-focus.css';
+import { finishFocus } from '../game/monthly-focus.js';
+import { monthlyFocus } from '../game/advice.js';
 import { ATTRS, REGIONS, ROUTES, TRACKS, TRAITS, TRAIT, OUTFITS, officeName, ROLES, STAFF_QUIRKS, POLICIES, PERK, FEAT, STAGES, DATA_SOURCES, DIRT, ENDINGS, ACHIEVEMENTS, META_SHOP, CAT, MONTHS, START_YEAR, MOD_NAME, KIND_NAME, floorsOf, DEPTS, IDEO_FLAG_MODS, P } from '../data/defs.js';
 import { CHAINS } from '../data/events_chains.js';
 import * as IDEO from '../game/ideology.js';
@@ -378,7 +380,7 @@ function settingsHTML() {
   return `<div class="veil"><section class="settings panel"><h2>${icon('settings', 20)} ${uh('ui.set.h')}</h2><div class="set-row"><span>${tr('语言')}</span>${langButton()}</div>${gfx}
   <h4>${uh('ui.set.sound')}</h4>${row('master', uh('ui.set.vol.master'))}${row('music', uh('ui.set.vol.music'))}${row('sfx', uh('ui.set.vol.sfx'))}${row('amb', uh('ui.set.vol.amb'))}
   <label class="chk"><input type="checkbox" data-s="mute" ${muted ? 'checked' : ''}> ${uh('ui.set.mute')}</label>
-  <h4>${uh('ui.set.display')}</h4><label class="chk"><input type="checkbox" data-s="hints" ${V.hintsOff ? '' : 'checked'}> ${uh('ui.set.hints')}</label><label class="chk"><input type="checkbox" data-s="fps" ${V.fps ? 'checked' : ''}> ${uh('ui.set.showFps')}</label>
+  <h4>${uh('ui.set.display')}</h4><label class="chk"><input type="checkbox" data-s="hints" ${V.hintsOff ? '' : 'checked'}> ${uh('focus.setting')}</label><label class="chk"><input type="checkbox" data-s="fps" ${V.fps ? 'checked' : ''}> ${uh('ui.set.showFps')}</label>
   <label class="chk"><input type="checkbox" data-s="themefx" ${V.themeFxOff ? '' : 'checked'}> ${uh('ui.set.themefx')}</label>
   <div class="row"><button class="btn go" data-a="settings:close">${uh('ui.set.done')}</button></div></section></div>`;
 }
@@ -389,7 +391,7 @@ function setting(s, el) {
     if (el.nextElementSibling) el.nextElementSibling.textContent = el.value + '%';
     clearTimeout(scaleTimer); scaleTimer = setTimeout(() => { office?.setScale?.(+el.value / 100); render(); }, 300);
   }
-  else if (s === 'hints') { V.hintsOff = !el.checked; try { localStorage.setItem('ldt_hints', V.hintsOff ? '0' : '1'); } catch { /* 存不了就算了 */ } render(); }
+  else if (s === 'hints') { V.hintsOff = !el.checked; try { localStorage.setItem('ldt_monthlyFocus', V.hintsOff ? '0' : '1'); } catch { /* 存不了就算了 */ } render(); }
   else if (s === 'fps') { V.fps = el.checked; try { localStorage.setItem('ldt_fps', V.fps ? '1' : '0'); } catch { /* 存不了就算了 */ } render(); }
   else if (s === 'themefx') { V.themeFxOff = !el.checked; if (V.themeFxOff) stopThemeFx(); syncScene(); try { localStorage.setItem('ldt_themefx', el.checked ? '1' : '0'); } catch { /* 存不了就算了 */ } }
   else if (s.startsWith('vol:')) {
@@ -453,28 +455,33 @@ function tutorHTML() {
   const tip = S && !S.over && !V.dlg && !V.wait ? currentTip(S) : null;
   return tip ? `<div class="tutor panel"><span class="tface">${uh('ui.tutor.face')}</span><div><b>${uh('ui.tutor.h', { 标题: tip.title })}</b><p>${esc(tip.text)}</p></div><button class="btn sm" data-a="tip">${uh('ui.tutor.ok')}</button></div>` : '';
 }
-// 行动提示：顶部居中的一排待办（P 社式提醒栏）。红 = 要紧，金 = 机会或闲置，蓝 = 留意；点一下直接去做
-// 老周在讲话的时候先不出来；教学还没开放的行动不推荐（提示本身留着），要去的页签还没开放就整条不提
+const focusVisible = () => S && !S.over && (S.tut?.on || !V.hintsOff);
 function hintsNow() {
-  if (!S || S.over || V.hintsOff || currentTip(S)) return [];
-  const tabOK = h => (!h.go?.ltab || ltabOpen(S, h.go.ltab)) && (!h.go?.rtab || (rightOpen(S) && rtabOpen(S, h.go.rtab)));
-  return advise(S).map(h => (h.act && !actOpen(S, h.act) ? { ...h, act: null, later: false } : h)).filter(h => (h.act || h.go) && tabOK(h));
-}
-const HINT_MAX = P['ui.hintMax'];
-function hintCTA(h) {
-  if (h.later) return ut('ui.hint.later', { 事: h.act ? ut('ui.hint.later.act', { 行动: A.actName(S, A.ACT[h.act]) }) : ut('ui.hint.later.other') });
-  if (h.act) return ut('ui.hint.do', { 行动: A.actName(S, A.ACT[h.act]) });
-  const tab = h.go?.ltab ? A.TABS.find(t => t.id === h.go.ltab)?.name : h.go?.rtab ? rightTabs().find(r => r[0] === h.go.rtab)?.[2] : null;
-  return tab ? ut('ui.hint.go', { 页签: tab }) : '';
+  const card = focusVisible() && monthlyFocus(S);
+  return card ? [card] : [];
 }
 function alertsHTML() {
-  const hs = V.hints;
-  if (!hs.length || V.dlg || V.wait) return '';
-  const now = performance.now(), list = V.hintsAll ? hs : hs.slice(0, HINT_MAX);
-  const fresh = h => { const age = now - (V.hintSeen[h.id] ?? -1e9); return age < 2200 ? ` new" style="animation-delay:-${Math.round(age)}ms` : ''; };   // 重绘时接着闪，不从头再来
-  return `<div class="alerts">${list.map(h => `<div class="alert ${h.lv}${h.later ? ' later' : ''}${fresh(h)}">
-    <button class="al" data-a="hint:${h.id}">${icon(h.icon, 15)}<span>${esc(h.title)}</span></button><button class="ax" data-a="hintx:${h.id}" aria-label="${uh('ui.hint.mute.aria')}">${icon('x', 11)}</button>
-    <div class="atip"><b>${esc(h.title)}</b><p>${esc(h.text)}</p><small>${esc(hintCTA(h))}<br>${uh('ui.hint.mute', { 多久: muteMonths(h) === 1 ? uh('ui.hint.mute.month') : uh('ui.hint.mute.months', { 月数: muteMonths(h) }) })}</small></div></div>`).join('')}${hs.length > HINT_MAX ? `<button class="alert more" data-a="hintall">${V.hintsAll ? uh('ui.hint.less') : uh('ui.hint.more', { 条数: hs.length - HINT_MAX })}</button>` : ''}</div>`;
+  if (!focusVisible() || V.dlg || V.wait) return '';
+  const h = V.hints[0];
+  return `<section class="focus-card panel"><small>${uh('focus.heading')}</small>
+    ${h ? `<b>${esc(h.title)}</b><p>${esc(h.text)}</p><div>
+      <button class="btn go sm" data-a="hint:${h.id}">${uh('focus.go')}</button>
+      <button class="btn sm" data-a="hintx:${h.id}">${uh('focus.ignore')}</button></div>` : `<b>${uh(S.tut?.on ? 'focus.mentorEmpty' : 'focus.empty')}</b>`}
+    </section>`;
+}
+function reminderPrompt() {
+  const choose = off => {
+    V.hintsOff = off;
+    delete S.tut.focusPrompt;
+    try { localStorage.setItem('ldt_monthlyFocus', off ? '0' : '1'); localStorage.setItem('ldt_focusAsked', '1'); } catch {}
+    G.saveGame(S);
+    render();
+  };
+  V.reopen = reminderPrompt;
+  localDialog(ut('focus.setting'), ut('focus.ask'), ut('ui.next.icon'), [
+    { label: ut('focus.keep'), fn: () => choose(false) },
+    { label: ut('focus.off'), fn: () => choose(true) },
+  ], false);
 }
 // 记下每条提示第一次露面的时间：新冒出来的闪一下，并轻轻响一声（刚进游戏那一批不响）
 function trackHints() {
@@ -506,6 +513,7 @@ function render() {
   const keep = [...ui.querySelectorAll('[data-sc]')].map(e => [e.dataset.sc, e.scrollTop]);
   if (V.screen === 'play' && S && !S.over) {                                // 教学：检查有没有新系统该开放了，并顺手切到相关页签
     advanceTutorial(S);
+    if (S.tut?.focusPrompt && !V.dlg && !V.wait && !V.res) return reminderPrompt();
     const tip = currentTip(S);
     if (tip && tip.key !== V.tipKey) { V.tipKey = tip.key; if (tip.go?.ltab) V.ltab = tip.go.ltab; if (tip.go?.rtab) V.rtab = tip.go.rtab; }
   }
@@ -528,7 +536,7 @@ function render() {
   V.crisis = lv;
   ui.innerHTML = V.screen === 'title' ? title() : V.screen === 'wizard' ? wizard() : V.screen === 'meta' ? metaScreen()
     : V.screen === 'settlementError' ? `<section class="endc panel"><h1>${esc(ENDINGS[S.over.id].name)}</h1><p>${esc(V.settlementError)}</p><button class="btn" data-a="retryEnding">${uh('ui.dlg.continue')}</button></section>`
-    : V.screen === 'play' ? topbar() + emblemHTML() + leftPanel() + rightPanel() + bottom() + liftHTML() + alertsHTML() + tutorHTML() + toastHTML() + popHTML() + modal()
+    : V.screen === 'play' ? topbar() + emblemHTML() + leftPanel() + rightPanel() + bottom() + liftHTML() + '<div class="focus-stack">' + tutorHTML() + alertsHTML() + '</div>' + toastHTML() + popHTML() + modal()
       : topbar() + '<div class="dim"></div>' + (V.screen === 'prelude' ? endingPrelude() : endScreen());
   if (V.settings) ui.insertAdjacentHTML('beforeend', settingsHTML());
   if (V.fps && V.screen === 'play') ui.insertAdjacentHTML('beforeend', `<div class="fps">${fpsText()}</div>`);
@@ -665,7 +673,7 @@ async function enterEnding() {
   V.screen = endingPhase(run);
   V.toast = null; sfx(ENDINGS[run.over.id].good ? 'good' : 'bad'); render();
 }
-function localDialog(title, text, icon, options) { V.res = null; V.dlg = { kind: 'event', cat: 'sys', icon, title, text, options, closable: true, local: true }; render(); }
+function localDialog(title, text, icon, options, closable = true) { V.res = null; V.dlg = { kind: 'event', cat: 'sys', icon, title, text, options, closable, local: true }; render(); }
 function nextMonth() {
   sfx('turn');
   G.endMonth(S);
@@ -673,7 +681,7 @@ function nextMonth() {
   if (!S.over) toast({ text: ut('ui.month.toast', { 日期: G.dateStr(S.t - 1), 收入: G.money(S, S.last.rev), 支出: G.money(S, S.last.cost), 净: G.money(S, S.last.net, true) }) + (feat ? '\n' + ut('ui.month.feat', { 图标: feat.icon, 功能: feat.name }) : '') });
   pump();
 }
-const resetView = () => { sceneSession++; previewRacks = null; V.theme = undefined; V.crisis = 0; V.summary = null; V.toast = null; V.pop = null; V.tipKey = null; V.hintSeen = {}; V.floorLv = null; V.hintsReady = false; V.hintsAll = false; V.flash = null; };
+const resetView = () => { V.focusAction = null; sceneSession++; previewRacks = null; V.theme = undefined; V.crisis = 0; V.summary = null; V.toast = null; V.pop = null; V.tipKey = null; V.hintSeen = {}; V.floorLv = null; V.hintsReady = false; V.flash = null; };
 function startGame(setup) { S = G.newGame(setup, meta); beginEndingJournal(S); G.saveGame(S); V.screen = 'play'; V.ltab = 'rd'; V.rtab = 'board'; resetView(); pump(); }
 
 const CMD = {
@@ -718,20 +726,27 @@ const CMD = {
     if (S.staff.some(e => e.uid === uid)) office?.play('say', { who: uid, text: rnd(lines('ui.say.staff')) });
     render();
   },
-  tip() { dismissTip(S); render(); },
-  // 顶部的行动提示：能直接做的就直接做，做不了的切过去把按钮闪给你看
+  tip() {
+    const teaching = S.tut?.on;
+    dismissTip(S);
+    if (teaching && !S.tut.on) {
+      let asked = false;
+      try { asked = localStorage.getItem('ldt_focusAsked') === '1'; } catch {}
+      if (!asked) S.tut.focusPrompt = true;
+    }
+    G.saveGame(S);
+    render();
+  },
+  // 去做只定位目标，实际执行后再记录完成。
   hint(id) {
     if (V.dlg || V.wait) return;
     const h = V.hints.find(x => x.id === id);
     if (!h) return;
-    if (h.act && !h.later && !A.actionState(S, A.ACT[h.act]).why) return CMD.act(h.act);
     if (h.go?.ltab) V.ltab = h.go.ltab;
     if (h.go?.rtab) V.rtab = h.go.rtab;
-    if (h.act) { V.ltab = A.ACT[h.act].tab; return flash(`act:${h.act}`); }
-    flash(h.hl);
+    flash(h.target);
   },
-  hintx(id) { const h = V.hints.find(x => x.id === id); if (!h) return; muteHint(S, h); G.saveGame(S); render(); },
-  hintall() { V.hintsAll = !V.hintsAll; render(); },
+  hintx(id) { finishFocus(S, id); G.saveGame(S); render(); },
   // 楼层面板：点哪层去哪层
   floor(x) {
     const p = plan();
@@ -757,9 +772,12 @@ const CMD = {
   fpscap(v) { office?.setFpsCap?.(v === 'auto' ? null : +v); render(); },
   act(id) {
     if (V.dlg || V.wait) return;
+    const ap = S.ap;
+    V.focusAction = null;
     let r;
     const view = dialogView(S, state => { const action = A.perform(state, id); if (state === S) r = action; return action?.dialog; });
-    if (r?.dialog) V.dialogView = view;
+    if (r?.dialog) { V.dialogView = view; V.focusAction = id; }
+    if (S.ap < ap) finishFocus(S, 'act:' + id);
     if (!r) return;
     if (S.over) return pump();
     if (id === 'code') sfx('type');
@@ -768,16 +786,45 @@ const CMD = {
     if (r.ok != null) sfx(r.ok ? 'good' : 'bad');
     toast(r); pump();
   },
-  push(uid) { if (V.dlg || V.wait) return; const r = G.pushProject(S, uid); if (r) { toast(r); render(); } },
-  hire(uid) { if (V.dlg || V.wait) return; const r = A.hire(S, uid); if (!r) return; sfx(r.err ? 'error' : 'hire'); toast(r.err ? { text: r.err } : r); render(); },
+  push(uid) {
+    if (V.dlg || V.wait) return;
+    const before = S.ap, result = G.pushProject(S, uid);
+    if (!result) return;
+    if (S.ap < before) finishFocus(S, 'push:' + uid);
+    G.saveGame(S);
+    toast(result);
+    render();
+  },
+  hire(uid) {
+    if (V.dlg || V.wait) return;
+    const result = A.hire(S, uid);
+    if (!result) return;
+    if (!result.err) finishFocus(S, 'hire:' + uid);
+    G.saveGame(S);
+    sfx(result.err ? 'error' : 'hire');
+    toast(result.err ? { text: result.err } : result);
+    render();
+  },
   fire(uid) {
     if (V.dlg || V.wait) return;
     const e = S.staff.find(x => x.uid === uid);
     V.reopen = () => CMD.fire(uid);
     if (e) localDialog(ut('ui.fire.title', { 名字: e.name }), ut('ui.fire.text', { 月数: P['fire.payMonths'], 金额: G.money(S, P['fire.payMonths'] * e.salary * G.mod(S, 'salaryMult')) }), ut('ui.fire.icon'), [{ label: ut('ui.fire.ok'), fn() { sfx('fire'); toast(A.fire(S, uid)); render(); } }, { label: ut('ui.fire.no'), fn() { render(); } }]);
   },
-  gpu(k) { const q = G.quota(S), step = Math.max(P['ui.gpuStepMin'], Math.round(q * P['ui.gpuStep'])); A.setGpu(S, k === 'max' ? q : k === 'min' ? 0 : S.gpu + (k === '+' ? step : -step)); render(); },
-  pol(k, v) { A.setPolicy(S, k, v); render(); },
+  gpu(k) {
+    const q = G.quota(S), step = Math.max(P['ui.gpuStepMin'], Math.round(q * P['ui.gpuStep']));
+    const before = S.gpu;
+    A.setGpu(S, k === 'max' ? q : k === 'min' ? 0 : S.gpu + (k === '+' ? step : -step));
+    if (S.gpu > before) finishFocus(S, 'gpu:+');
+    G.saveGame(S);
+    render();
+  },
+  pol(k, v) {
+    A.setPolicy(S, k, v);
+    finishFocus(S, `pol:${k}:${v}`);
+    G.saveGame(S);
+    render();
+  },
   next() {
     if (V.dlg || V.wait || S.over) return;
     if (S.ap > 0 && S.t > 1) {                                               // 还有行动点：把参谋建议的事情直接摆成选项
@@ -793,9 +840,12 @@ const CMD = {
   dlg(i) {
     const d = V.dlg;
     if (!d || V.res) return;
-    if (i === 'close') { if (d.closable) { V.dlg = null; render(); } return; }
+    if (i === 'close') { if (d.closable) { V.dlg = null; V.focusAction = null; render(); } return; }
     if (d.local) { V.dlg = null; return d.options[+i]?.fn(); }
+    const ap = S.ap;
     const r = G.choose(S, d, +i);
+    if (V.focusAction && S.ap < ap) finishFocus(S, 'act:' + V.focusAction);
+    if (!r?.dialog) V.focusAction = null;
     if (!r) return;
     if (S.over) return pump();
     V.dialogView?.selected(+i, r);
@@ -868,7 +918,7 @@ export function boot(root, scene) {
   addEventListener('pointerdown', unlock, true); addEventListener('keydown', unlock, true);
   let hoverEl = null;
   ui.addEventListener('pointerover', e => { const el = e.target.closest?.('.opt, .act, .tab, .pcard'); if (el !== hoverEl) { hoverEl = el; if (el && !el.disabled) sfx('hover'); } });
-  try { V.fps = localStorage.getItem('ldt_fps') === '1'; V.hintsOff = localStorage.getItem('ldt_hints') === '0'; V.themeFxOff = localStorage.getItem('ldt_themefx') === '0'; } catch { /* 读不到就用默认 */ }
+  try { V.fps = localStorage.getItem('ldt_fps') === '1'; V.hintsOff = localStorage.getItem('ldt_monthlyFocus') === '0'; V.themeFxOff = localStorage.getItem('ldt_themefx') === '0'; } catch { /* 读不到就用默认 */ }
   setInterval(() => {
     audio.setScene(sceneAudio());
     const f = ui.querySelector('.fps'); if (f) f.textContent = fpsText();
