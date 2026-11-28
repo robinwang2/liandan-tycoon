@@ -298,6 +298,7 @@ namespace Liandan.Shell
                 }
             }
             SyncRacks(own?rackCount:0,animateRacks && !changed && own && !title && level<5 && !routeChanged);
+            endingRoles=roles; endingIds=ids; endingOutfit=outfit;
             SyncStaff(roles,ids,moods,outfit,!changed);
             Frame();
             if(changed || routeChanged)AdvanceMotion(0);
@@ -326,6 +327,7 @@ namespace Liandan.Shell
 
         void ClearRoom()
         {
+            StopEnding();
             ClearMotion();
             Remove(room);
             room=team=cables=core=null!;

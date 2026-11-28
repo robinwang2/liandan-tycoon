@@ -43,6 +43,7 @@ namespace Liandan.Kernel
                     ApplyEffects(o["fx"], Obj(("rival", rv["id"])));
                     var rounds = (JsonArray)(Map("stats")["rounds"] ??= new JsonArray());
                     rounds.Add(t); cash += sum; equity *= 1 - share; stage++; Snapshot["lastRaiseT"] = t; raiseBoost = 0;
+                    EndingFacts("rounds")?.Add(Obj(("t", t), ("stage", stage), ("val", valuation), ("equity", equity)));
                     Map("stats")["raised"] = Map("stats").N("raised") + sum;
                     ApplyEffects(action["fx"], new JsonObject()); List("q").Add(Obj(("type", "draft"))); List("fxq").Add(new JsonArray("money"));
                     string round = stages[(int)stage].Str("name");

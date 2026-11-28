@@ -25,7 +25,9 @@ const methods = new Map([
 ]);
 const [mode, input, ...extra] = process.argv.slice(2);
 const motionShots=mode==='office-shots' && input==='motion';
+const endingShots=mode==='office-shots' && input==='endings';
 if(motionShots)methods.set(mode,'CaptureMotion');
+if(endingShots)methods.set(mode,'CaptureEndings');
 const shotBatch = /^art-(batch[1-9]\d*)$/.exec(mode)?.[1];
 const checking = mode === 'editor-parity' || mode === 'run-probe';
 
@@ -100,7 +102,8 @@ async function run() {
     if (bilingual) {
       for (const page of ['title','main','event','end']) required.push(page+'-zh', page+'-en');
     } else {
-      required.push('01-title','02-wizard','03-month-1','04-event','05-result','menu','settings','theme-default','theme-soviet','theme-rose','theme-cold','tutorial-tip','illustrated-event');
+      required.push('01-title','02-wizard','03-month-1','04-event','05-result','menu','settings','theme-default','theme-soviet','theme-rose','theme-cold','tutorial-tip','illustrated-event',
+        'focus-tutorial','focus-target','focus-empty','focus-reminder-prompt');
       for (const kind of ['burn','frost','bloom']) {
         required.push(...[1,2,3].map(index=>`theme-fx-${kind}-${index}`));
         if (!new RegExp(`^Liandan theme fx ${kind}: worst frame [0-9]+\\.[0-9] ms over [1-9][0-9]* frames`, 'm').test(output))
@@ -108,6 +111,7 @@ async function run() {
       }
       required.push(...['board','chain','team','safe','perks','fin','log'].map(key=>'side-'+key),
         ...['rd','team','cap','pr','ops','ideo'].map(key=>'action-'+key),'dialog-recruit','dialog-policy-work','employee-hover');
+      if (!months || Number(months) >= 2) required.push('rival-ceos');
       if (!months) required.push('07-ending');
     }
     if (proc.error || proc.status !== 0 || (!bilingual && !output.includes('Liandan audio coverage:')) || !output.includes('Liandan autoplay OK:') || required.some(name => !images.includes(name + '.png')))
@@ -120,8 +124,8 @@ async function run() {
     if (!bilingual) checkMix(shots);
     return;
   }
-  if ((!methods.has(mode) && mode !== 'run-probe') || extra.length || (input && !checking && !motionShots))
-    throw new Error('用法：compile | editor-parity [数学样本] | build-probe | run-probe [数学样本] | setup-ui | office-shots | audio-render | art-furnace | art-batchN | art-repair | build-game | build-game-il2cpp | audiotest <录音目录> | i18n-shots <种子> <截图目录> | autoplay <种子> <截图目录> [月数] [1280x720|1600x900|1920x1080]');
+  if ((!methods.has(mode) && mode !== 'run-probe') || extra.length || (input && !checking && !motionShots && !endingShots))
+    throw new Error('用法：compile | editor-parity [数学样本] | build-probe | run-probe [数学样本] | setup-ui | office-shots [motion|endings] | audio-render | art-furnace | art-batchN | art-repair | build-game | build-game-il2cpp | audiotest <录音目录> | i18n-shots <种子> <截图目录> | autoplay <种子> <截图目录> [月数] [1280x720|1600x900|1920x1080]');
   const exe = mode === 'run-probe' ? player : editor;
   if (!existsSync(exe)) throw new Error('找不到可执行文件：' + exe);
   if (mode==='office-shots' || mode==='setup-ui' || mode==='build-game' || mode==='build-game-il2cpp') {
@@ -161,7 +165,7 @@ async function run() {
     console.log(result + '\n' + report);
   }
   if (proc.status !== 0 || errors.length || !contents ||
-      (mode==='office-shots' && !contents.includes(motionShots?'Liandan office motion OK:':'Liandan office shots OK:')) ||
+      (mode==='office-shots' && !contents.includes(endingShots?'Liandan ending shots OK:':motionShots?'Liandan office motion OK:':'Liandan office shots OK:')) ||
       (shotBatch && !contents.includes('Liandan '+shotBatch+' shots OK:')) ||
       (mode==='art-repair' && !contents.includes('Liandan repair shots OK:')) ||
       (mode === 'art-furnace' && (!contents.includes('Liandan furnace shots OK:') || ['original','tripo','tripo-close','tripo-front','tripo-back-high'].some(name=>!existsSync(join(project,'Build/art-furnace',name+'.png'))))) ||
@@ -172,10 +176,11 @@ async function run() {
       (mode.startsWith('build-game') && (!contents.includes('Liandan build OK:') || !existsSync(gamePath(mode === 'build-game' ? 'Game' : mode==='build-game-art'?'ArtProbe':'GameIl2cpp')))) ||
       (mode === 'build-probe' && (!existsSync(player) || !contents.includes('IL2CPP 探针构建完成'))))
     throw new Error('执行失败（进程退出码 ' + proc.status + '），请查看 ' + log);
-  if(motionShots){
+  if(motionShots || endingShots){
     const {default:sharp}=await import('sharp');
-    const folder=join(project,'Build/office-shots/motion');
-    for(const scene of ['typing','arrival','furnace','delivery','street','signal','lift','fan']){
+    const folder=join(project,'Build/office-shots',input);
+    const series=endingShots?['bankrupt','ipo','ousted','jail','giant']:['typing','arrival','furnace','delivery','street','signal','lift','fan'];
+    for(const scene of series){
       let previous,changedPairs=0;
       for(let frame=0;frame<4;frame++){
         const {data,info}=await sharp(join(folder,`${scene}-${frame}.png`)).removeAlpha().raw().toBuffer({resolveWithObject:true});

@@ -12,6 +12,7 @@ namespace Liandan.Kernel
         public void EndMonth()
         {
             if (Snapshot.On("over")) return;
+            RunRivalTurn();
             SettleCompute();
             DevelopFeatures();
             var completed = AdvanceProjects();
@@ -102,6 +103,7 @@ namespace Liandan.Kernel
         {
             var rv = Revenue();
             var cs = Costs();
+            EndingFacts("expenses")?.Add(Obj(("t", t), ("cs", cs)));
             double net = rv.N("total") - cs.N("total");
             cash += net;
             Snapshot["last"] = Obj(("rev", rv.N("total")), ("cost", cs.N("total")), ("net", net), ("rv", rv), ("cs", cs));

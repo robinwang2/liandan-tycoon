@@ -18,6 +18,10 @@ catch (Exception error)
 
 static int Run(string[] args)
 {
+    if (args.Length == 3 && args[0] == "ending-check")
+        return EndingChecks.Run(args[1], args[2], Console.Out);
+    if (args.Length == 2 && args[0] == "focus-check")
+        return MonthlyFocusChecks.Run(new Tables("src/data/tables"), args[1], Console.Out);
     if (args.Length == 2 && args[0] == "i18n-parity")
         return LanguageChecks.Run("src/data/tables", args[1], Console.Out);
     if ((args.Length == 3 || args.Length == 4) && args[0] == "save-roundtrip")
@@ -29,6 +33,20 @@ static int Run(string[] args)
         if (state != null && args.Length == 4)
         {
             if (args[3] == "month") state.EndMonth();
+            else if (args[3] == "rival-actions")
+            {
+                var proposals = JsonNode.Parse(File.ReadAllText(Path.Combine(args[1], "proposals.json")))!.AsArray();
+                var results = new JsonArray();
+                foreach (var p in proposals)
+                {
+                    string rival = (string)p!["rival"]!;
+                    var menu = state.RivalActionMenu(rival);
+                    bool ok = state.ExecuteRivalAction(rival, (string)p["action"]!, (int)p["month"]!);
+                    results.Add(new JsonObject { ["menu"] = menu, ["ok"] = ok });
+                }
+                File.WriteAllText(Path.Combine(args[2], "proposals.json"), results.ToJsonString());
+                state.EndMonth();
+            }
             else if(args[3]=="tutorial") {
                 state.AdvanceTutorial();var sequence=new JsonArray(state.Snapshot["tut"]!.DeepClone());
                 while(state.TutorialTip!=null){state.DismissTutorial();sequence.Add(state.Snapshot["tut"]!.DeepClone());}
@@ -45,7 +63,8 @@ static int Run(string[] args)
             else if (args[3] == "settle")
             {
                 state.Snapshot["over"] = JsonNode.Parse(File.ReadAllText(Path.Combine(args[1], "ending.json")));
-                File.WriteAllText(Path.Combine(args[2], "result.json"), state.Settle(meta).ToJsonString()); state = null;
+                output.SaveMeta(meta);
+                File.WriteAllText(Path.Combine(args[2], "result.json"), output.SettleOnce(state,meta).ToJsonString());
             }
             else throw new ArgumentException("未知存档操作");
         }

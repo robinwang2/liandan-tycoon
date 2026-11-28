@@ -10,7 +10,7 @@ using Liandan.Kernel;
 
 namespace Liandan.Shell
 {
-    internal sealed class Autoplay
+    internal sealed partial class Autoplay
     {
         private readonly GameShell game;
         private readonly string shots;
@@ -40,6 +40,7 @@ namespace Liandan.Shell
         }
         // 每次 MoveNext 都由 Run 在帧末调用；yield 后才截，避免读到 Pin 前的画面。
         private IEnumerator ThemeFxFixtures(){
+            var focus = FocusFixtures(); while(focus.MoveNext()) yield return focus.Current;
             var root=game.Root;var fx=game.Transition;var original=root.GetClasses().Single(name=>name.StartsWith("theme-"));
             foreach(var (kind,target) in new[]{("burn","theme-soviet"),("frost","theme-cold"),("bloom","theme-rose")}){
                 try {
@@ -142,6 +143,7 @@ namespace Liandan.Shell
                 case "main": Click("month"); break;
                 case "event": Click(game.Controls.Keys.FirstOrDefault(id=>id.StartsWith("option:")) ?? "close"); break;
                 case "result": Click("advance"); break;
+                case "prelude": case "endingMovie": Click("advance"); break;
                 case "end": return true;
                 default: throw new InvalidOperationException(screen);
             }
@@ -176,6 +178,8 @@ namespace Liandan.Shell
                     }
                     Click("back");break;
                 case "result": Shot("05-result"); Click("advance"); break;
+                case "prelude": Shot("06-ending-prelude"); Click("advance"); break;
+                case "endingMovie": Click("advance"); break;
                 case "end": Shot("07-ending"); return true;
                 case "main":
                     try { CheckHudLayout(); } catch { Shot("layout-failure"); throw; }
@@ -183,6 +187,10 @@ namespace Liandan.Shell
                     var state=game.State; int month=int.Parse(state.Snapshot["t"]!.ToString());
                     if(month>limit) return true;
                     if(month==1) Shot("03-month-1");
+                    if(month>1 && !captured.Contains("rival-ceos") && game.Controls.ContainsKey("side:board")){
+                        if(game.Side!="board"){Click("side:board");break;}
+                        Shot("rival-ceos");
+                    }
                     if(hiredVisible){Shot("staff-hover");hiredVisible=false;}
                     if(game.Controls.Keys.Any(key=>key.StartsWith("hint:")))Shot("advice");
                     Shot("side-"+game.Side);Shot("action-"+game.Tab);

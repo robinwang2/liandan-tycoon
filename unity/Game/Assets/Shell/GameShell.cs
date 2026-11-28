@@ -112,7 +112,6 @@ namespace Liandan.Shell
             if (selected) button.AddToClassList("selected"); if (enabled) Controls.Add(id, Press);
             return button;
         }
-        internal bool AllHints;
         internal string LocalId = "", ActionId = "";
         private Action<VisualElement>? localBody;
         internal void Local(string id, Action<VisualElement> body) { LocalId=id; localBody=body; ScreenId="local"; Draw(); }
@@ -140,36 +139,41 @@ namespace Liandan.Shell
         internal void NewWizard() { Wizard = new Wizard(this); ScreenId = "wizard"; Draw(); }
         internal void Begin(JsonObject setup)
         {
-            State = GameState.NewGame(Tables, setup, Meta, RandomValue); Tab = "rd"; Side = "board"; AllHints=false; Summary = null!;
-            heardHints=null; crisis=0; quietTheme=true; lastTip=null; floorOffice=-1; Store.SaveGame(State); Pump();
+            State = GameState.NewGame(Tables, setup, Meta, RandomValue); Tab = "rd"; Side = "board"; Summary = null!;
+            heardHints=null; crisis=0; quietTheme=true; lastTip=null; floorOffice=-1; State.BeginEndingJournal(); Store.SaveGame(State); Pump();
         }
         internal void Pump(GameState.Dialog? next = null)
         {
             if(next==null)ActionId="";
             Result = null!;
+            if (State.Snapshot["over"] != null)
+            {
+                Dialog = null; turn = null;
+                if (Summary == null) { Summary = Store.SettleOnce(State, Meta); Cue(GoodEnding?"good":"bad"); }
+                ScreenId = State.EndingPhase; Draw(); return;
+            }
             if (next == null) turn = new TurnView(State, Tables, s => (s.NextDialog(), null));
             Dialog = next ?? turn!.Original.dialog;
             ConsumeFx();
             if (Dialog != null) { ScreenId = "event"; Cue(Dialog.View["kind"]?.ToString()=="cards"?"card":"open"); }
-            else if (State.Snapshot["over"] != null)
-            {
-                if (Summary == null) { Summary = State.Settle(Meta); Store.SaveMeta(Meta); Store.ClearSave(); Cue(GoodEnding?"good":"bad"); }
-                ScreenId = "end";
-            }
             else { ScreenId = "main"; PrepareTutorial(); Store.SaveGame(State); }
             Draw();
         }
         internal void Act(string id)
         {
+            double ap = Number(State.Snapshot["ap"]!);
             ActionId=id;
             turn = new TurnView(State, Tables, s => { var r = s.Perform(id, out var d); return (d, r); });
+            RecordSpentFocus(ap,"act:"+id);
             var (dialog, result) = turn.Original;
             if (id=="code" && result!=null) Cue("type");
             if (dialog != null || result == null) Pump(dialog); else ShowResult(result);
         }
         internal void Choose(int index)
         {
+            double ap = Number(State.Snapshot["ap"]!);
             turn!.Choose(State, index);
+            if (ActionId != "") RecordSpentFocus(ap,"act:"+ActionId);
             var result = turn.Original.result;
             if (Dialog!.Next != null) Pump(Dialog.Next); else if (result != null) ShowResult(result,true);
         }
@@ -180,6 +184,7 @@ namespace Liandan.Shell
         }
         internal void ShowResult(JsonObject result,bool choice=false)
         {
+            if (State.Snapshot["over"] != null) { Pump(); return; }
             ConsumeFx();
             if (result["ok"]!=null) { if (choice) Cue("stamp"); Cue((bool)result["ok"]!?"good":"bad"); }
             else if (!choice && (result["text"]!=null || result["err"]!=null)) Cue("toast");
@@ -210,7 +215,9 @@ namespace Liandan.Shell
                 double free=Math.Max(0,Number(snapshot["gpu"]!)-State.ReadBotValue("inferNeed"));
                 float heat=own && (bool?)snapshot["furnace"]?["on"]==true && free>0?
                     (float)(.25+.75*free/Math.Max(1,State.ReadBotValue("quota"))):0;
-                office!.Show(State.Company.Region,level,district,State.Company.Track,level==floorOffice?floor:-1,racks,roles,own,
+                int shownFloor = level==floorOffice ? floor : -1;
+                if (ScreenId=="endingMovie") shownFloor = level>=5 && EndId!="giant" ? 0 : -1;
+                office!.Show(State.Company.Region,level,district,State.Company.Track,shownFloor,racks,roles,own,
                     ids:ids,moods:moods,heat:heat,outfit:snapshot["founder"]?["outfit"]?.ToString()??"turtleneck",session:State,
                     animateRacks:ScreenId!="end" && !SuppressThemeFx && Pref("themefx",1)!=0);
                 if(officeRelease && own)office.PlayRelease();
@@ -235,12 +242,14 @@ namespace Liandan.Shell
             if (ScreenId == "eggs") { DrawEggGallery(); return; }
             if (State != null && State.Snapshot["over"] == null && ScreenId is "main" or "event" or "result" or "local") PrepareTutorial();
             View = State == null ? null! : Language.View(State);
+            if (ScreenId == "main" && (bool?)State?.Snapshot["tut"]?["focusPrompt"] == true) ScreenId = "focus-prompt";
             if (ScreenId == "main")
             {
-                Advice=VisibleAdvice();TrackSoundHints();TopBar.Draw(this); var body = Box(Root, "body"); ActionList.Draw(this, Box(body, "left")); var stage=Box(body,"stage"); Dashboard.Hints(this,stage); DrawTutorial(stage); if(Open("team")) SidePanel.Draw(this, Box(body, "right")); DrawFooter();
+                Advice=VisibleAdvice();TrackSoundHints();TopBar.Draw(this); var body = Box(Root, "body"); ActionList.Draw(this, Box(body, "left")); var stage=Box(body,"stage"); DrawFocus(stage); DrawTutorial(stage); if(Open("team")) SidePanel.Draw(this, Box(body, "right")); DrawFooter();
                 if(office)stage.RegisterCallback<GeometryChangedEvent>(_=>FrameStage(stage));
                 return;
             }
+            if (ScreenId == "endingMovie") { DrawMovieControl(); return; }
             var overlay = Box(Root, "veil"); var panel = Box(overlay, "panel");
             if(office && ScreenId=="title")
             {
@@ -255,6 +264,7 @@ namespace Liandan.Shell
             if (ScreenId is "event" or "result" or "end" or "wizard") Button(panel,"settings",Text("ui.set.h"),OpenSettings);
             switch (ScreenId)
             {
+                case "focus-prompt": DrawFocusPrompt(panel); break;
                 case "menu": DrawMenu(panel); break;
                 case "settings": DrawSettings(panel); break;
                 case "ach": AddEggCounter(panel); DrawCatalogue(panel); break;
@@ -262,6 +272,7 @@ namespace Liandan.Shell
                 case "wizard": Wizard.Draw(panel); break;
                 case "local": localBody!(Scroll(panel)); Button(panel,"back",Text("ui.back"),CloseLocal); break;
                 case "event": case "result": EventPanel.Draw(this, panel); break;
+                case "prelude": DrawEndingPrelude(panel); break;
                 case "end": EndingPanel.Draw(this, panel); break;
                 case "meta":
                     Label(panel, Text("ui.meta.shop") + " · " + Text("ui.points", ("点数", Meta["points"]!)), "heading");

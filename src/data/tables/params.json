@@ -446,7 +446,17 @@
   {"key":"ui.gpuStepMin","value":5,"unit":"张","desc":"一次最少加减几张","use":"界面"},
   {"key":"ui.nextSug","value":2,"desc":"点「下个月」时还有行动点：最多列出几件参谋建议的事","use":"界面"},
   {"key":"ideo.yank.minDept","value":2,"unit":"人","desc":"部门至少有几人时才参加每月末位淘汰","use":"路线之争：末位淘汰"},
-  {"key":"reg.max","value":100,"unit":"点","desc":"监管压力的上限；达到满值时触发监管重锤（受冷却限制）","use":"监管压力、系统事件"}
+  {"key":"reg.max","value":100,"unit":"点","desc":"监管压力的上限；达到满值时触发监管重锤（受冷却限制）","use":"监管压力、系统事件"},
+  {"key":"focus.bad","value":3,"desc":"要紧档；先比较档位，再比较该档分数","use":"本月要事"},
+  {"key":"focus.gold","value":2,"desc":"机会档","use":"本月要事"},
+  {"key":"focus.warn","value":1,"desc":"留意档","use":"本月要事"},
+  {"key":"focus.weight","value":100,"desc":"同档代价分 = 权重 × 紧迫度（0 到 1）；同分保留参谋原序","use":"本月要事"},
+  {"key":"focus.opportunity","value":0.5,"desc":"一般机会的紧迫度；可以上市时取满分","use":"本月要事"},
+  {"key":"focus.codeQuality","value":90,"desc":"体验低于此值且有行动点时建议亲自改产品","use":"本月要事"},
+  {"key":"focus.cashWeight","value":120,"desc":"现金风险分 = 权重 × (1 − 续航月数 / advice.cash.runway)","use":"本月要事"},
+  {"key":"focus.boardWeight","value":110,"desc":"逼宫风险分 = 权重 × (1 − 口碑 / advice.coup.rep)","use":"本月要事"},
+  {"key":"focus.crimeWeight","value":110,"desc":"经侦风险分 = 权重 × 累计违法曝光 / scandal.probeLine","use":"本月要事"},
+  {"key":"focus.deadlineWeight","value":100,"desc":"临期项目和对赌分 = 权重 × (1 − 剩余月数 / 各自的提前提醒月数)","use":"本月要事"}
  ],
  "P":{
   "MONTHS":72,
@@ -889,6 +899,16 @@
   "ui.gpuStepMin":5,
   "ui.nextSug":2,
   "ideo.yank.minDept":2,
-  "reg.max":100
+  "reg.max":100,
+  "focus.bad":3,
+  "focus.gold":2,
+  "focus.warn":1,
+  "focus.weight":100,
+  "focus.opportunity":0.5,
+  "focus.codeQuality":90,
+  "focus.cashWeight":120,
+  "focus.boardWeight":110,
+  "focus.crimeWeight":110,
+  "focus.deadlineWeight":100
  }
 }

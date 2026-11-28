@@ -97,14 +97,18 @@ namespace Liandan.Kernel
             }
             return d;
         }
+        private IEnumerable<JsonNode> InvestigationTargets(bool wash, JsonNode? p) =>
+            Rows(wash ? "dirt" : "rivals").OrderByDescending(n => n.N(wash ? "sev" : "bench")).Take((int)p.N(wash ? "最多几张" : "最多几家"));
+        private double WashFee(JsonNode row, JsonNode? p) => Unit * row.N("sev") / p.N("费用除数");
+
         private Dialog Investigate(JsonNode a)
         {
             string id = a.Str("id"), attr = a["check"].Str("attr");
             var p = a["p"]; bool wash = id == "wash";
             var d = ActionWindow(id, wash ? "dirt" : "rival", ActionText(id + ".text"));
-            foreach (var r in Rows(wash ? "dirt" : "rivals").OrderByDescending(n => n.N(wash ? "sev" : "bench")).Take((int)p.N(wash ? "最多几张" : "最多几家")))
+            foreach (var r in InvestigationTargets(wash, p))
             {
-                double fee = wash ? Unit * r.N("sev") / p.N("费用除数") : 0;
+                double fee = wash ? WashFee(r, p) : 0;
                 double dc = wash ? a["check"].N("dc") + r.N("sev") / p.N("难度除数") : r.N("cheat") >= p.N("注水线") ? p.N("注水难度") : a["check"].N("dc");
                 string hint = wash ? ActionText("wash.hint", ("严重度", RoundJs(r.N("sev"))), ("花费", Money(fee))) : ActionText("digdirt.hint", ("老板", r.Str("boss")), ("跑分", Fixed(r.N("bench"), 1)));
                 var opt = Obj(("label", r["name"]), ("hint", hint), ("chk", CheckText(attr, Check(attr, dc))));

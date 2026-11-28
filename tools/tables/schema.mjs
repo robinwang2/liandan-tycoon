@@ -242,7 +242,14 @@ const DEFS = {
     },
     { name: '数据源', about: '丹炉可以烧的训练数据。「黑料」填了 = 用它就留下这张黑料。', cols: C([ID, NAME, ['效率倍数', 'mult', '小数', { w: 9 }], DESC, ['黑料', 'dirt', '标识', { w: 12 }]]), ...map('DATA_SOURCES') },
     { name: '黑料', about: '黑料的种类。「涉嫌违法」填 1 = 曝光多了会惊动经侦。', cols: C([ID, NAME, ['严重度', 'sev', '小数', { w: 8 }], ['涉嫌违法', 'crime', '整数', { w: 9 }], ['曝光时的文案', 'blurb', '文本', { long: true, w: 80 }]]), ...map('DIRT') },
-    { name: '结局', about: '所有结局。「好结局」1 / 0；基础分用来算局外的人脉点。文案里 {co} 是公司名、{model} 是模型名、{pay} 是到手的钱。', cols: C([ID, NAME, ICON, ['好结局', 'good', '整数', { w: 7 }], ['基础分', 'base', '小数', { w: 8 }], ['文案', 'text', '文本', { long: true, w: 90 }]]), ...map('ENDINGS') },
+    { name: '结局', about: '所有结局。「好结局」1 / 0；基础分用来算局外的人脉点。文案里 {co} 是公司名、{model} 是模型名、{pay} 是到手的钱。', cols: C([ID, NAME, ICON, ['好结局', 'good', '整数', { w: 7 }], ['基础分', 'base', '小数', { w: 8 }], ['文案', 'text', '文本', { long: true, w: 90 }],
+        ['事件卡标题', 'title', '文本', { w: 28 }],
+        ['触发现场', 'intro', '文本', { w: 72 }],
+        ['回放顺序', 'historyOrder', '文本', { w: 33 }],
+        ['各段回放文案（顺序对应）', 'historyText', '文本', { w: 76 }],
+        ['历史条数上限', 'historyLimit', '整数', { w: 15 }],
+        ['动画秒数', 'seconds', '整数', { w: 12 }],
+        ['跳过按钮', 'skipLabel', '文本', { w: 18 }]]), ...map('ENDINGS') },
     { name: '成就', about: '成就。达成条件在代码里，这里是名字和说明。', cols: C([ID, NAME, ICON, DESC]), ...map('ACHIEVEMENTS') },
     { name: '彩蛋', about: '办公室里的跨局收藏。摆放列记录场景锚点。',
       cols: C([ID, NAME, ['道具', 'prop', '标识'], ['摆放', 'anchor', '文本'], DESC, ['致谢', 'credit', '文本', { w: 56 }]]),
@@ -554,4 +561,19 @@ const ART = {
   ],
 };
 
-export const BOOKS = [DEFS, PARAMS, EVENTS, CHAINS, ACTS, TEXTS, ideoBook('cn', '深圳'), ideoBook('us', '湾区'), AUDIO, ART];
+const RIVAL_CEO = {
+  file: '对手行动.xlsx', out: 'rival_ceo',
+  about: ['行动预算按公司分别结算，冷却为行动后需要跳过的完整月份。性格名称沿用设定表。'],
+  sheets: [
+    { name: '行动', cols: C([ID, NAME, ['新闻', 'text', '文本', { w: 60 }], ['取向', 'stance', '标识'],
+      ['前提', 'when', '条件'], ['预算花费', 'cost', '整数'], ['冷却(月)', 'cd', '整数'],
+      ['结算效果', 'fx', '效果'], ['身为玩家上游时', 'upstreamFx', '效果'], ['信任变化', 'trust', '整数']]), ...map('MOVES', true) },
+    { name: '性格权重', cols: C([ID, ['初始信任', 'trust', '整数'],
+      ...Object.entries({compute:'加算力', poach:'挖人', discount:'降价', callout:'点名拉踩', open:'开源',
+        lobby:'游说', leak:'放黑料', contract:'接企业订单'}).map(([key, title]) => [title, key, '整数'])]), ...map('PROFILES') },
+    { name: '决策参数', cols: C([ID, ['值', 'value', '整数']]), ...map('RULES') },
+    { name: '面板', cols: C([ID, ['文字', 'text', '文本', { w: 60 }]]), ...map('LABELS') },
+  ],
+};
+
+export const BOOKS = [DEFS, PARAMS, EVENTS, CHAINS, ACTS, TEXTS, ideoBook('cn', '深圳'), ideoBook('us', '湾区'), AUDIO, ART, RIVAL_CEO];

@@ -22,27 +22,14 @@ export const STEPS = [
 ];
 const STEP = Object.fromEntries(STEPS.map(s => [s.key, s]));
 
-// 每个行动、页签、仪表属于哪一步
-const ACT_KEY = { code: 'start', sprint: 'product', release: 'model', furnace: 'model', paper: 'model', beg: 'model', sweep: 'model', headhunt: 'team', teambuild: 'team', pie: 'team', office: 'team', raise: 'cap', roadshow: 'cap', ipo: 'cap', selfdev: 'cap', subsidy: 'cap', lobby: 'policy', hype: 'pr', ads: 'pr', goodpr: 'pr', sellcourse: 'pr', navy: 'dirt', fakeusers: 'dirt', wash: 'dirt', digdirt: 'dirt' };
-const LTAB_KEY = { rd: 'start', team: 'team', cap: 'cap', pr: 'pr', ops: 'model', ideo: 'cap' };
-const RTAB_KEY = { board: 'model', chain: 'chain', team: 'team', safe: 'dirt', perks: 'perks', fin: 'product', log: 'team' };
-const GAUGE_KEY = { hype: 'pr', rep: 'pr', morale: 'team', reg: 'policy', bubble: 'cap', dirt: 'dirt' };
-const CHIP_KEY = { cash: 'start', val: 'cap', users: 'product', rank: 'model', equity: 'cap' };
-
-export const isOpen = (S, key) => !S.tut?.on || !!S.tut.open[key];
-export const actOpen = (S, id) => isOpen(S, ACT_KEY[id] || 'start');
-export const ltabOpen = (S, id) => isOpen(S, LTAB_KEY[id]);
-export const rtabOpen = (S, id) => isOpen(S, RTAB_KEY[id]);
-export const gaugeOpen = (S, id) => isOpen(S, GAUGE_KEY[id]);
-export const chipOpen = (S, id) => isOpen(S, CHIP_KEY[id]);
-export const rightOpen = S => isOpen(S, 'team');
+export { isOpen, actOpen, ltabOpen, rtabOpen, gaugeOpen, chipOpen, rightOpen } from '../game/tutorial-access.js';
 
 // 检查有没有新开放的系统；有就排进教学队列。返回是否有变化
 export function advanceTutorial(S) {
   const T = S.tut;
   if (!T?.on) return false;
   let changed = false;
-  for (const s of STEPS) if (!T.open[s.key] && s.when(S)) { T.open[s.key] = 1; T.queue.push(s.key); changed = true; }
+  for (const s of STEPS) if (!T.open.done && !T.open[s.key] && s.when(S)) { T.open[s.key] = 1; T.queue.push(s.key); changed = true; }
   if (T.open.done && !T.queue.length) T.on = false;            // 教学结束：之后全部开放
   return changed;
 }
@@ -53,4 +40,9 @@ export function currentTip(S) {
   const vars = { 流血线: ACT.raise.p.流血线, 监管线: P['reg.high'] };            // 正文里提到的线，和规则读同一个数
   return { key, title: text(k + '.title', vars, bay), text: text(k + '.text', vars, bay), ...(s.hl ? { hl: s.hl } : {}), ...(s.go ? { go: s.go } : {}) };
 }
-export function dismissTip(S) { S.tut?.queue?.shift(); if (S.tut && S.tut.open.done && !S.tut.queue.length) S.tut.on = false; }
+export function dismissTip(S) {
+  const T = S.tut;
+  if (!T?.queue?.length) return;
+  if (T.queue.shift() === 'done') T.queue.length = 0;
+  if (T.open.done && !T.queue.length) T.on = false;
+}

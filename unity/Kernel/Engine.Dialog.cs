@@ -119,6 +119,8 @@ namespace Liandan.Kernel
                     string? extra = null;
                     if (afterEffect == null) RunOption(id, fn, win, branch["fx"], ctx, p, ep, vars);
                     else { ApplyEffects(branch["fx"], ctx); extra = afterEffect(o, win); }
+                    if (Snapshot.On("over") && Snapshot["endingJournal"] is JsonObject journal)
+                        journal["trigger"] = Obj(("event", id), ("choice", ev["options"]!.AsArray().IndexOf(o)));
                     var result = Obj(("text", Format(extra ?? branch.Str("text"))));
                     if (roll) result["ok"] = win;
                     return result;

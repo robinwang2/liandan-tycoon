@@ -88,6 +88,7 @@ function closeRound(x, val, share, who) {
   const cash = val * share;
   (S.stats.rounds ??= []).push(S.t);
   S.cash += cash; S.equity *= 1 - share; S.stage++; S.lastRaiseT = S.t; S.raiseBoost = 0; S.stats.raised += cash;
+  S.endingJournal?.rounds.push({ t: S.t, stage: S.stage, val, equity: S.equity });
   x.fx();
   S.q.push({ type: 'draft' }); S.fxq.push(['money']);
   news(S, T('raise.news', { 公司: playerName(S, 'coName'), 轮次: STAGES[S.stage].name, 机构: who, 金额: money(S, cash), 估值: money(S, val) }));
@@ -127,6 +128,10 @@ function raiseDialog(x) {
 const courseIncome = (S, p) => (p.基础 + S.users * p.每万用户 + S.hype) * (1 + p.每点商业 * (S.founder.attrs.biz - 5));
 const adsGain = (S, p) => Math.max(p.用户最少, S.users * p.用户比例) * mod(S, 'growthMult') ** P['users.growModExp'] * (p.体验基础 + S.quality / p.体验除数);
 const worstDirt = S => S.dirt.slice().sort((a, b) => b.sev - a.sev)[0];
+
+// The focus card checks the same shortlist and fee as the actual clean-up dialog.
+export const washTargets = (S, p) => S.dirt.slice().sort((a, b) => b.sev - a.sev).slice(0, p.最多几张);
+export const washFee = (S, d, p) => unit(S) * d.sev / p.费用除数;
 
 // ───────── 每个行动的脚本 ─────────
 const HOOKS = {
@@ -272,8 +277,8 @@ const HOOKS = {
     run: ({ S, p, a, T }) => ({
       dialog: {
         kind: 'event', cat: 'dirt', icon: T('wash.icon'), art: T('wash.art'), title: T('wash.title'), text: T('wash.text'),
-        options: S.dirt.slice().sort((x, y) => y.sev - x.sev).slice(0, p.最多几张).map(d => {
-          const fee = unit(S) * d.sev / p.费用除数;
+        options: washTargets(S, p).map(d => {
+          const fee = washFee(S, d, p);
           const o = optCheck(S, tr(d.name), T('wash.hint', { 严重度: Math.round(d.sev), 花费: money(S, fee) }), a.check.attr, a.check.dc + d.sev / p.难度除数,
             () => { G.removeDirt(S, d.uid); return T('wash.ok', { 黑料: d.name }); },
             () => { d.sev += p.失败加重; return T('wash.fail', { 黑料: d.name }); },

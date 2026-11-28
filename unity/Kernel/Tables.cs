@@ -14,6 +14,7 @@ namespace Liandan.Kernel
         internal JsonNode Parameters { get; }
         internal JsonNode Texts { get; }
         internal JsonNode Actions { get; }
+        internal JsonNode RivalCeo { get; }
         private readonly JsonNode chains;
         public JsonNode? Chain(string id) => chains[id]?.DeepClone();
         public JsonNode Trait(string id) => Traits[id].DeepClone();
@@ -40,6 +41,7 @@ namespace Liandan.Kernel
             if (source != null) foreach (var pair in source.attrs) attrs[pair.Key] = pair.Value;
             JsonNode Load(string name) => books?[name] ?? JsonNode.Parse(File.ReadAllText(Path.Combine(directory, name + ".json")))!;
             Actions = Load("actions");
+            RivalCeo = Load("rival_ceo");
             Definitions = Load("defs");
             Parameters = Load("params")["P"]!;
             Texts = Load("text")["TEXT"]!;

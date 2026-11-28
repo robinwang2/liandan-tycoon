@@ -78,7 +78,7 @@ namespace Liandan.Shell
         internal void DrawFps(VisualElement bar){fpsLabel=Pref("fps",0)!=0?Label(bar,"— FPS"):null;}
         private void Page(string page){ScreenId=page;Draw();}
         internal void OpenMenu()=>Page("menu");
-        private void Resume(GameState save){State=save;Tab="rd";Side="board";floorOffice=-1;lastTip=null;heardHints=null;crisis=0;quietTheme=true;AllHints=false;Summary=null!;Pump();}
+        private void Resume(GameState save){State=save;if(State.Snapshot["endingJournal"]==null){State.BeginEndingJournal();Store.SaveGame(State);}Tab="rd";Side="board";floorOffice=-1;lastTip=null;heardHints=null;crisis=0;quietTheme=true;Summary=null!;Pump();}
         private string settingsReturn = "menu";
         private void OpenSettings() { settingsReturn = ScreenId; Page("settings"); }
         private void CloseSettings() => Page(settingsReturn);
@@ -107,7 +107,7 @@ namespace Liandan.Shell
             SliderPref("scale",Text("ui.set.scale")+" %",50,150,Pref("scale",100),()=>ApplyGraphics(),10);Label(body,Text("ui.set.fps"));var caps=Box(body,"row");foreach(int cap in new[]{-1,30,60,0})Button(caps,"cap:"+cap,cap==-1?Text("ui.set.fps.auto"):cap==0?Text("ui.set.fps.none"):cap.ToString(),()=>{SetPref("cap",cap);ApplyGraphics();Draw();},true,Pref("cap",-1)==cap);
             TogglePref("auto",Text("ui.set.auto"),1,()=>ApplyGraphics());Label(body,SystemInfo.graphicsDeviceName+" · "+Screen.width+" × "+Screen.height);
             Label(body,Text("ui.set.sound"),"section");foreach(var pair in audio["VOLUMES"]!.AsObject())SliderPref(pair.Key,Text("ui.set.vol."+pair.Key)+" %",0,100,Volume(pair.Key),ApplyVolume);
-            TogglePref("mute",Text("ui.set.mute"),0,ApplyVolume);Label(body,Text("ui.set.display"),"section");TogglePref("hints",Text("ui.set.hints"),1);TogglePref("fps",Text("ui.set.showFps"),0);
+            TogglePref("mute",Text("ui.set.mute"),0,ApplyVolume);Label(body,Text("ui.set.display"),"section");TogglePref("monthlyFocus",Text("focus.setting"),1);TogglePref("fps",Text("ui.set.showFps"),0);
             TogglePref("themefx",Text("ui.set.themefx"),1,ApplyTheme);Button(panel,"back",Text("ui.set.done"),CloseSettings);}
         private void ApplyTheme(){var next=State==null || ScreenId=="wizard" || ScreenId=="title"?"default":ScreenId=="result" && theme!=""?(pendingTheme??theme):State.InterfaceTheme;
             bool effect=!quietTheme;quietTheme=false;
