@@ -215,8 +215,9 @@ namespace Liandan.Ceo
             if (operation=="talk") return new JsonObject {["reply"]="我们可以一起做场发布会。",["offer"]=new JsonObject {
                 ["kind"]="pr",["value"]=mode=="invalid"?999:2,["months"]=1,["quantity"]=1}}.ToJsonString();
             var items=new JsonArray();
-            foreach (var talk in context["pending"]!.AsArray())
-                items.Add(new JsonObject {["agreement"]=talk!["id"]!.DeepClone(),["status"]="applied",["reason"]="双方确认了发布会安排。"});
+            if (mode=="unsupportedBreach")
+                foreach (var talk in context["pending"]!.AsArray())
+                    items.Add(new JsonObject {["agreement"]=talk!["id"]!.DeepClone(),["status"]="breach",["reason"]="实际行动未记录联合发布会。"});
             var owner=context["ceos"]!.AsObject().First(p=>(bool)p.Value!["connected"]!).Key;
             return new JsonObject {["id"]=context["id"]!.DeepClone(),["items"]=items,["summary"]="本月会议结束。",
                 ["memory"]=new JsonArray(new JsonObject {["ceo"]=owner,["target"]="player",["rel"]=1,["trust"]=1,["tag"]="event",["text"]="记下了本月会谈。"})}.ToJsonString();

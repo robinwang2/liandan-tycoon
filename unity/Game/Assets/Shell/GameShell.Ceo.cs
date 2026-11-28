@@ -279,7 +279,10 @@ namespace Liandan.Shell
                         string reference=(string)line!["ref"]!;
                         string[] parts=reference.Split('/');
                         var talk=parts.Length==3 ? months[parts[0].Replace("month-","")]?["ceos"]?[parts[1]]?["talks"]?.AsArray().FirstOrDefault(t=>(string?)t!["id"]==reference) : null;
-                        Label(parent,reference+" "+talk?["player"]+" "+Ai((string)line["status"]!)+" "+(line["terms"]!=null ? DescribeTerms(line["terms"]!)+" " : "")+line["reason"]);
+                        string reason=(string?)line["reason"]??"";
+                        if (reason=="无违约证据" && Language.English) reason="No evidence of breach";
+                        if (line["evidence"] is JsonValue citation) reason+=" · "+citation;
+                        Label(parent,reference+" "+talk?["player"]+" "+Ai((string)line["status"]!)+" "+(line["terms"]!=null ? DescribeTerms(line["terms"]!)+" " : "")+reason);
                     }
                 }
             }));

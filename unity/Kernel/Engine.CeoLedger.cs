@@ -72,7 +72,7 @@ namespace Liandan.Kernel
             if (!Shape(offer, "kind", "value", "months", "quantity")) return false;
             string kind = StringField(offer, "kind") ?? "";
             var rule = tables.RivalCeo["AGREEMENTS"]![kind];
-            if (rule == null) return false;
+            if (rule == null || !(rule.Str("fulfillment") is "automatic" or "event")) return false;
             string prefix = rule.Str("limits") + ".";
             return IntegerField(offer!, "value", P(prefix+"min"), P(prefix+"max"))
                 && IntegerField(offer!, "months", CeoLimit("minMonths"), P(prefix+"months"))
@@ -87,6 +87,7 @@ namespace Liandan.Kernel
                 var limits = new JsonObject();
                 foreach (var key in new[] {"min","max","months","quantity"})
                     limits[key] = P(row.Value.Str("limits") + "." + key);
+                limits["fulfillment"]=row.Value!["fulfillment"]!.DeepClone();
                 limits["minMonths"]=CeoLimit("minMonths"); limits["minQuantity"]=CeoLimit("minQuantity");
                 result[row.Key] = limits;
             }
@@ -137,33 +138,112 @@ namespace Liandan.Kernel
             var copy = new GameState(Snapshot.DeepClone().AsObject(), tables);
             var record = copy.CurrentCeoMonth!;
             copy.RunRivalTurn(record);
+            copy.LinkLegacyContracts();
+            var evidence = copy.AgreementEvidence(record);
             return Obj(("id", RulingId), ("ceos", record["ceos"]), ("playerActions", record["playerActions"]),
                 ("pending",new JsonArray(Rows("rivals").SelectMany(r => PendingOffers(r.Str("id"))).Select(p=>p!.DeepClone()).ToArray())),
-                ("cash",copy.cash), ("gpu",copy.gpu), ("rep",copy.rep), ("hype",copy.hype), ("upstream",copy.Snapshot["upstream"]));
+                ("activeContracts",new JsonArray(copy.CurrentContracts().Select(c=>c.DeepClone()).ToArray())),
+                ("evidence",evidence), ("cash",copy.cash), ("gpu",copy.gpu), ("rep",copy.rep), ("hype",copy.hype), ("upstream",copy.Snapshot["upstream"]));
         }
 
-        private IEnumerable<JsonNode> ActiveContracts(string kind) =>
-            Snapshot["ceoContracts"] is JsonArray rows ? rows.Where(c => c.Str("kind") == kind && c.N("from") <= t && t < c.N("until")).Select(c => c!) : Enumerable.Empty<JsonNode>();
+        private IEnumerable<JsonNode> CurrentContracts() => Snapshot["ceoContracts"] is JsonArray contracts
+            ? contracts.Where(c=>c.N("from")<=t && t<c.N("until")).Select(c=>c!) : Enumerable.Empty<JsonNode>();
+        private IEnumerable<JsonNode> ActiveContracts(string kind) => CurrentContracts().Where(c=>c.Str("kind")==kind);
+
+        private void LinkLegacyContracts()
+        {
+            // Old contracts recorded exactly these terms and an applied report in insertion order,
+            // but no agreement ID. Keep their original settlement receipt and expiry.
+            var active = CurrentContracts().ToArray();
+            var linked = new HashSet<string>(active.Select(c=>c.Str("agreement")));
+            foreach (var contract in active.Where(c=>!c.On("agreement")))
+            {
+                int start = (int)contract.N("from") - (contract.Str("kind")=="truce" ? 1 : 0);
+                string month = MonthKey(start);
+                if (Snapshot["ceoMonths"]?[month]?["report"] is not JsonArray report) continue;
+                foreach (var row in report)
+                {
+                    string reference = row.Str("ref");
+                    if (row.Str("status")!="applied" || reference.Split('/').ElementAtOrDefault(1)!=contract.Str("ceo") ||
+                        row!["terms"] is not JsonObject terms || terms.Str("kind")!=contract.Str("kind") ||
+                        terms.N("months")!=contract.N("months") || terms.N("value")!=contract.N("value") ||
+                        terms.N("quantity")!=contract.N("quantity") || !linked.Add(reference)) continue;
+                    contract["agreement"] = reference;
+                    break;
+                }
+            }
+        }
         private double LeaseCapacity => Snapshot["ceoContracts"] == null ? 0 : ActiveContracts("lease").Sum(c => c.N("quantity"));
         private bool NoPoach(string id) => Snapshot["ceoContracts"] != null && ActiveContracts("truce").Any(c => c.Str("ceo") == id);
 
-        private void ExecuteAgreement(string id, JsonNode terms)
+        private void ExecuteAgreement(string reference, string id, JsonNode terms)
         {
             string kind = terms.Str("kind");
             double value = terms.N("value");
+            if (tables.RivalCeo["AGREEMENTS"]![kind].Str("fulfillment")=="event")
+            {
+                if (kind=="intent") QueueEvent(value==0 ? "acq_offer" : "circular_funding", Obj(("rival",id)));
+                else if (kind=="secret") { hype=Clamp(hype+value,0,100); AddDirt("hush"); }
+                else throw new InvalidOperationException("Unknown event agreement: "+kind);
+                return;
+            }
             switch (kind)
             {
-                case "pr": hype = Clamp(hype + value,0,100); rep = Clamp(rep + value,0,100); break;
-                case "secret": hype = Clamp(hype + value,0,100); AddDirt("hush"); break;
-                case "intent": QueueEvent(value==0 ? "acq_offer" : "circular_funding", Obj(("rival",id))); break;
+                case "pr":
+                    hype = Clamp(hype + value,0,100);
+                    rep = Clamp(rep + value,0,100);
+                    var partner = RivalById(id)!;
+                    partner["hype"] = Clamp(partner.N("hype") + value,0,100);
+                    break;
                 case "lease": case "api": case "truce":
                     var contract = terms.DeepClone();
                     double from = kind == "truce" ? t+1 : t;
-                    contract["ceo"] = id; contract["from"] = from; contract["until"] = from + terms.N("months");
+                    contract["agreement"] = reference; contract["ceo"] = id; contract["from"] = from; contract["until"] = from + terms.N("months");
                     ((JsonArray)(Snapshot["ceoContracts"] ??= new JsonArray())).Add(contract);
                     if (kind == "api") Snapshot["upstream"] = id;
                     break;
+                default: throw new InvalidOperationException("Unknown automatic agreement: "+kind);
             }
+        }
+
+        // The preview and the real settlement independently build the same journal entries after
+        // rival actions. Model prose and evidence copied from a replay never create a fact.
+        private JsonObject AgreementEvidence(JsonObject record)
+        {
+            var facts = new JsonObject();
+            void Fact(string path, string agreement, JsonObject action)
+            {
+                action["agreement"] = agreement;
+                facts[RulingId + "/" + path + "/" + agreement] = action;
+            }
+            double available = cash;
+            void CheckRent(string agreement, JsonNode terms)
+            {
+                double due = LeaseRent(terms) * OperatingCostMultiplier;
+                if (available >= due) available -= due;
+                else if (agreement != "")
+                    Fact("payment", agreement, Obj(("action","leasePayment"),("payer","player"),("available",available),("due",due)));
+            }
+            foreach (var contract in ActiveContracts("lease"))
+                CheckRent(contract.Str("agreement"), contract);
+            foreach (var rival in Rows("rivals"))
+                foreach (var offer in PendingOffers(rival.Str("id")))
+                    if (ValidTerms(offer!["offer"]) && offer["offer"].Str("kind") == "lease")
+                        CheckRent(offer.Str("id"), offer["offer"]!);
+
+            foreach (var contract in ActiveContracts("truce"))
+            {
+                string agreement = contract.Str("agreement"), ceo = contract.Str("ceo");
+                if (agreement == "") continue;
+                if (record["ceos"]?[ceo].Str("action") == "poach" &&
+                    RivalById(ceo)?["moves"].Str(MonthKey((int)t)) == "poach")
+                    Fact("ceos/"+ceo, agreement, Obj(("action","poach"),("actor",ceo)));
+                var actions = record["playerActions"]!.AsArray();
+                for (int i=0; i<actions.Count; i++)
+                    if (actions[i] is JsonValue v && v.TryGetValue<string>(out var id) && id=="headhunt")
+                        Fact("playerActions/"+i, agreement, Obj(("action",id),("actor","player")));
+            }
+            return facts;
         }
 
         public JsonObject? CleanCeoRuling(JsonObject? bill)
@@ -186,7 +266,18 @@ namespace Liandan.Kernel
                 return result;
             }
             return Obj(("id",RulingId),("summary",FictionText(summary)),
-                ("items",Clean(items,"reason","agreement","status","reason")),
+                ("items",new JsonArray(items.Select(item =>
+                {
+                    bool cited = Shape(item,"agreement","status","reason","evidence");
+                    if ((!cited && !Shape(item,"agreement","status","reason")) ||
+                        StringField(item,"agreement") is not string reference || reference.Length>80 ||
+                        StringField(item,"status")!="breach" || StringField(item,"reason") is not string reason ||
+                        reason.Length>CeoLimit("chars")) return new JsonObject();
+                    var row=Obj(("agreement",reference),("status","breach"),("reason",FictionText(reason)));
+                    if (cited && StringField(item,"evidence") is string evidence && evidence.Length<=160)
+                        row["evidence"]=evidence;
+                    return row;
+                }).Cast<JsonNode>().ToArray())),
                 ("memory",Clean(memory,"text","ceo","target","rel","trust","tag","text")));
         }
 
@@ -199,39 +290,68 @@ namespace Liandan.Kernel
                 report.Add(Obj(("status",status),("ref",reference),("reason",reason)));
             var talks = record["ceos"]!.AsObject().SelectMany(pair => pair.Value!["talks"]!.AsArray()
                 .Select(talk => (ceo:pair.Key, talk:talk!))).ToDictionary(x=>x.talk.Str("id"));
-            var current = talks.Keys.ToArray();
+            var current = new HashSet<string>(talks.Keys);
             foreach (var month in Snapshot["ceoMonths"]!.AsObject().Where(p=>p.Value!.N("month") < t))
                 foreach (var pair in month.Value!["ceos"]!.AsObject())
                     foreach (var prior in pair.Value!["talks"]!.AsArray().Where(n=>n.On("accepted")))
                         talks[prior.Str("id")] = (pair.Key,prior!);
-            var used = new HashSet<string>();
-            var bill = record["ruling"];
-            if (Shape(bill,"id","items","memory","summary") && StringField(bill,"id") == RulingId &&
-                bill!["items"] is JsonArray items && bill["memory"] is JsonArray updates &&
-                StringField(bill,"summary") is string summary && summary.Length <= CeoLimit("chars"))
+            LinkLegacyContracts();
+            var evidence = AgreementEvidence(record);
+            record["evidence"] = evidence;
+            var active = CurrentContracts()
+                .Where(c=>c.On("agreement")).ToDictionary(c=>c.Str("agreement"));
+            var claims = new Dictionary<string,JsonNode>();
+            var disputed = new HashSet<string>();
+            var bill = CleanCeoRuling(record["ruling"] as JsonObject);
+            if (bill != null)
             {
-                record["summary"] = FictionText(summary);
-                foreach (var item in items)
+                foreach (var item in bill["items"]!.AsArray())
                 {
-                    if (!Shape(item,"agreement","status","reason") || StringField(item,"agreement") is not string reference ||
-                        StringField(item,"reason") is not string reason || reason.Length > CeoLimit("chars") ||
-                        !(StringField(item,"status") is "applied" or "breach"))
-                    { Line("invalid"); continue; }
+                    if (StringField(item,"agreement") is not string reference) { Line("invalid"); continue; }
                     if (!talks.TryGetValue(reference,out var entry) || !entry.talk.On("accepted"))
                     { Line("rejected"); continue; }
-                    if (!ValidTerms(entry.talk["offer"])) { Line("invalid",reference); continue; }
-                    if (Snapshot["ceoSettled"]?[reference] != null || !used.Add(reference)) { Line("duplicate",reference); continue; }
-                    string status = item!.Str("status");
-                    if (status == "applied") ExecuteAgreement(entry.ceo,entry.talk["offer"]!);
-                    (Snapshot["ceoSettled"] ??= new JsonObject())[reference] = RulingId;
-                    Line(status,reference,FictionText(reason));
-                    report[report.Count-1]!["terms"]=entry.talk["offer"]!.DeepClone();
+                    if (Snapshot["ceoSettled"]?[reference]!=null && !active.ContainsKey(reference))
+                    { Line("duplicate",reference); continue; }
+                    disputed.Add(reference);
+                    string? citation = StringField(item,"evidence");
+                    if (citation==null || evidence[citation].Str("agreement")!=reference) continue;
+                    if (claims.ContainsKey(reference)) { Line("duplicate",reference); continue; }
+                    claims.Add(reference,item!);
                 }
-                ApplyMemoryUpdates(updates, record, () => Line("invalid"));
+                // A free-text summary or relationship penalty can repeat a discarded accusation.
+                var unproven = disputed.Where(id=>!claims.ContainsKey(id)).Select(id=>talks[id].ceo).ToHashSet();
+                if (unproven.Count==0) record["summary"] = bill["summary"]!.DeepClone();
+                var memory = bill["memory"]!.AsArray().Where(m=>!unproven.Contains(m.Str("ceo")) || m.Str("target")!="player");
+                ApplyMemoryUpdates(new JsonArray(memory.Select(m=>m!.DeepClone()).ToArray()),record,()=>Line("invalid"));
             }
             else Line("noJudge");
-            foreach (var pair in talks.Where(p => current.Contains(p.Key) && !used.Contains(p.Key)))
-                Line(pair.Value.talk.Str("status",pair.Value.talk.On("accepted") ? "pending" : "empty"),pair.Key);
+
+            foreach (var pair in talks)
+            {
+                string reference = pair.Key;
+                var (ceo,talk) = pair.Value;
+                if (!talk.On("accepted"))
+                {
+                    if (current.Contains(reference)) Line(talk.Str("status","empty"),reference);
+                    continue;
+                }
+                bool settled = Snapshot["ceoSettled"]?[reference]!=null;
+                if (settled && !disputed.Contains(reference)) continue;
+                if (!ValidTerms(talk["offer"])) { Line("invalid",reference); continue; }
+                if (claims.TryGetValue(reference,out var claim))
+                {
+                    if (settled) active[reference]["until"]=t;
+                    Line("breach",reference,claim.Str("reason"));
+                    report[report.Count-1]!["evidence"]=claim["evidence"]!.DeepClone();
+                }
+                else
+                {
+                    if (!settled) ExecuteAgreement(reference,ceo,talk["offer"]!);
+                    Line("applied",reference,"无违约证据");
+                }
+                if (!settled) (Snapshot["ceoSettled"] ??= new JsonObject())[reference] = RulingId;
+                report[report.Count-1]!["terms"]=talk["offer"]!.DeepClone();
+            }
             record["report"] = report;
             record["receipt"] = RulingId;
         }

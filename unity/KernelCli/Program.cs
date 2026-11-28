@@ -19,6 +19,8 @@ catch (Exception error)
 static int Run(string[] args)
 {
     if (args.SequenceEqual(new[]{"ceo-key-check"})) return CeoChecks.CheckLocalKey(Console.Out);
+    if (args.Length == 2 && args[0] == "ceo-capture-check")
+        return CeoChecks.CheckCapturedPr(args[1], Console.Out);
     if (args.Length == 2 && args[0] == "ceo-check")
         return CeoChecks.Run(args[1], Console.Out).GetAwaiter().GetResult();
     if (args.Length == 3 && args[0] == "ending-check")

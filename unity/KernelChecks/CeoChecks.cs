@@ -56,7 +56,12 @@ namespace Liandan.Verification
         static void Check(bool okay,string message) {if(!okay) throw new InvalidDataException(message);}
         static JsonObject Terms(string kind,int value,int months=1,int quantity=1) =>
             Obj(("kind",kind),("value",value),("months",months),("quantity",quantity));
-        static JsonObject Item(string id,string status="applied") => Obj(("agreement",id),("status",status),("reason","Agreed."));
+        static JsonObject Claim(string agreement,string? evidence=null)
+        {
+            var claim=Obj(("agreement",agreement),("status","breach"),("reason","月末核查"));
+            if (evidence!=null) claim["evidence"]=evidence;
+            return claim;
+        }
         static JsonObject Update(int delta=1,string target="player") =>
             Obj(("ceo","openbi"),("target",target),("rel",delta),("trust",delta),("tag","favor"),("text","算力租用"));
         static JsonObject Bill(string id,JsonArray items,JsonArray? memory=null) =>
@@ -70,6 +75,31 @@ namespace Liandan.Verification
             output.WriteLine("DPAPI CurrentUser encrypted and decrypted a disposable test value.");
             return 0;
         }
+        public static int CheckCapturedPr(string capture,TextWriter output)
+        {
+            JsonObject Read(string name) => JsonNode.Parse(File.ReadAllText(Path.Combine(capture,name+".json")))!.AsObject();
+            var tables=new Tables("src/data/tables");
+            var state=new GameState(Read("month-01-before"),tables);
+            string speaker=Read("bindings").Str("speaker");
+            var journal=Read("month-01-journal");
+            string scratch=Directory.CreateDirectory(Path.Combine(Path.GetTempPath(),Guid.NewGuid().ToString())).FullName;
+            try
+            {
+                var replay=new CeoLiveReplay(scratch,tables);
+                replay.Before(1,state);
+                state.ReplayCeoMonth(journal);
+                replay.After(1,state);
+                var verification=replay.Verify(1,speaker);
+                var report=state.Snapshot["ceoMonths"]!["1"]!["report"]!.AsArray();
+                Check(verification.On("prApplied") && verification.On("retryUnchanged") &&
+                    report.Any(r=>r.Str("status")=="applied" && r.Str("reason")=="无违约证据"),"captured PR settlement");
+                output.WriteLine(report.ToJsonString());
+                output.WriteLine(verification.ToJsonString());
+                return 0;
+            }
+            finally { Directory.Delete(scratch,true); }
+        }
+
         public static async Task<int> Run(string dir,TextWriter output)
         {
             foreach(var protocol in new[]{"openai","anthropic"})
@@ -142,9 +172,10 @@ namespace Liandan.Verification
             var liveDir=Directory.CreateDirectory(Path.Combine(dir,"replay")).FullName;
             var live=new CeoLiveReplay(liveDir,tables);
             var probe=New();
+            var accuser=new MockCeoProvider("unsupportedBreach");
             for(int m=1;m<=3;m++)
             {
-                using var turn=new CeoTurn(probe,new Dictionary<string,ICeoProvider>{{"openbi",api},{"misan",api}});
+                using var turn=new CeoTurn(probe,new Dictionary<string,ICeoProvider>{{"openbi",accuser},{"misan",api}});
                 Check(await turn.Talk("openbi",m==1?"联合公关":m==2?"拒绝":"闲聊",budget),"live scenario");
                 if(m==1) Check(turn.Accept("openbi",0),"live accepted terms");
                 live.Before(m,probe);
@@ -153,7 +184,10 @@ namespace Liandan.Verification
             }
             var verification=live.Verify(3,"openbi");
             Check(verification["verifiedMonths"]!.AsArray().Count==3 && verification.N("replayNetworkRequests")==0 &&
-                verification.On("retryUnchanged") && verification.Str("retryReceipt")=="month-1","live replay evidence");
+                verification.On("prApplied") && verification.On("retryUnchanged") && verification.Str("retryReceipt")=="month-1","live replay evidence");
+            var firstReport=probe.Snapshot["ceoMonths"]!["1"]!["report"]!.AsArray().Single()!;
+            Check(firstReport.Str("reason")=="无违约证据" && firstReport.Str("status")=="applied" &&
+                JsonNode.DeepEquals(firstReport["terms"],Terms("pr",2)),"unsupported PR breach after live mock");
             output.WriteLine("Three disk-backed month replays, zero transport requests and same-receipt retry passed.");
 
             foreach(var mode in new[]{"timeout","garbled","invalid","offline"})
@@ -176,7 +210,7 @@ namespace Liandan.Verification
                 var scripted=new Script((op,context)=>{
                     if(op=="decision")return "{\"action\":\"grantCash\"}";
                     if(op=="talk")return Obj(("reply","OpenAI: "+attack),("offer",Terms("pr",999))).ToJsonString();
-                    return Bill(context.Str("id"),new JsonArray(Item("month-1/openbi/1"),Obj(("cash",999999)),new JsonArray()),
+                    return Bill(context.Str("id"),new JsonArray(Claim("month-1/openbi/1"),Obj(("cash",999999)),new JsonArray()),
                         new JsonArray(Update(999),Update(1,"intruder"))).ToJsonString();
                 });
                 var expected=new GameState(state.Snapshot.DeepClone().AsObject(),tables);
@@ -201,19 +235,19 @@ namespace Liandan.Verification
             }
 
             state=New(); var month=state.OpenCeoMonth(new[]{"openbi"});
-            var items=new JsonArray(); int index=0;
+            int index=0;
             foreach(var term in new[]{Terms("lease",70,2,2),Terms("api",50,2),Terms("truce",0,2),Terms("pr",10),Terms("intent",0),Terms("secret",1)})
             {
                 Check(state.RecordTalk("openbi","deal",Obj(("reply","yes"),("offer",term))) && state.AcceptOffer("openbi",index),"bind terms");
-                items.Add(Item("month-1/openbi/"+(++index)));
+                index++;
             }
-            items.Add(Item("month-1/openbi/4")); items.Add(Item("month-9/openbi/1"));
+            var items=new JsonArray(Claim("month-9/openbi/1"));
             var memory=new JsonArray(Update(6),Update(5),Update(4,"misan"),Update(0),Update(0),Update(0));
             month["ruling"]=Bill(state.RulingId,items,memory);
             state.ApplyCeoRuling(month); var first=state.ToSnapshotJson(); state.ApplyCeoRuling(month);
             Check(first==state.ToSnapshotJson(),"idempotent receipt");
             Check(month["report"]!.AsArray().Count(r=>r.Str("status")=="applied")==6 &&
-                month["report"]!.AsArray().Count(r=>r.Str("status")=="duplicate")==1,"one agreement once");
+                month["report"]!.AsArray().Count(r=>r.Str("status")=="rejected")==1,"one agreement once");
             Check(state.Snapshot["ceoContracts"]!.AsArray().Count==3 && state.Snapshot.Str("upstream")=="openbi" &&
                 state.Snapshot["dirt"]!.AsArray().Any(d=>d.Str("type")=="hush") &&
                 state.Snapshot["q"]!.AsArray().Any(q=>q.Str("id")=="acq_offer"),"contract effects");
@@ -227,7 +261,7 @@ namespace Liandan.Verification
             for (int m=2;m<=9;m++)
             {
                 state.Snapshot["t"]=m; month=state.OpenCeoMonth(new[]{"openbi"});
-                month["ruling"]=Bill(state.RulingId,new JsonArray(Item("month-1/openbi/4")),new JsonArray(Update(0),Update(0),Update(0),Update(0)));
+                month["ruling"]=Bill(state.RulingId,new JsonArray(Claim("month-1/openbi/4")),new JsonArray(Update(0),Update(0),Update(0),Update(0)));
                 state.ApplyCeoRuling(month);
                 Check(month["report"]!.AsArray().Any(r=>r.Str("status")=="duplicate"),"cross-month double settlement");
             }
@@ -237,17 +271,104 @@ namespace Liandan.Verification
             state.RecordTalk("openbi","deal",Obj(("reply","yes"),("offer",Terms("secret",10))));
             state.AcceptOffer("openbi",0);
             state.RecordTalk("openbi","chat",Obj(("reply","闲聊"),("offer",null)));
-            month["ruling"]=Bill(state.RulingId,new JsonArray(Item("month-1/openbi/1","breach"),Item("month-1/openbi/1")));
+            month["ruling"]=Bill(state.RulingId,new JsonArray(Claim("month-1/openbi/1","month-1/ceos/misan/action")));
             var dirt=state.Snapshot["dirt"]!.DeepClone();
             state.ApplyCeoRuling(month);
-            Check(month["report"]!.AsArray().Select(r=>r.Str("status")).SequenceEqual(new[]{"breach","duplicate","empty"}) &&
-                JsonNode.DeepEquals(dirt,state.Snapshot["dirt"]),"breach and idle chat have no effect");
+            Check(month["report"]!.AsArray().Select(r=>r.Str("status")).SequenceEqual(new[]{"applied","empty"}) &&
+                !JsonNode.DeepEquals(dirt,state.Snapshot["dirt"]) && month["report"]![0].Str("reason")=="无违约证据","unsupported breach preserves the secret trade effect");
             var relevant=Update(0); relevant["text"]="算力租用"; var unrelated=Update(0); unrelated["text"]="媒体发布会";
             state.Snapshot["t"]=2; month=state.OpenCeoMonth(new[]{"openbi"});
             month["ruling"]=Bill(state.RulingId,new JsonArray(),new JsonArray(relevant));state.ApplyCeoRuling(month);
             state.Snapshot["t"]=3; month=state.OpenCeoMonth(new[]{"openbi"});
             month["ruling"]=Bill(state.RulingId,new JsonArray(),new JsonArray(unrelated));state.ApplyCeoRuling(month);
             Check(state.RecallCeo("openbi","player",1,"算力价格")[0].N("month")==2,"keywords outrank recency");
+            const string firstAgreement="month-1/openbi/1", secondAgreement="month-1/openbi/2";
+            void Sign(GameState game,JsonObject terms,int slot)
+            {
+                Check(game.RecordTalk("openbi","deal",Obj(("reply","yes"),("offer",terms))) &&
+                    game.AcceptOffer("openbi",slot),"sign "+terms.Str("kind"));
+            }
+            state=New(); month=state.OpenCeoMonth(new[]{"openbi"});
+            Sign(state,Terms("lease",100,2,2),0);
+            Sign(state,Terms("pr",2),1);
+            state.Snapshot["cash"]=0;
+            var preview=state.PreviewRivalTurn();
+            var payment=preview["evidence"]!.AsObject().Single();
+            Check(payment.Value.Str("agreement")==firstAgreement && payment.Value.N("due")>payment.Value.N("available"),"lease payment check");
+            month["ruling"]=Bill(state.RulingId,new JsonArray(Claim(secondAgreement,payment.Key), Claim(firstAgreement,"month-0/"+payment.Key),
+                Claim(firstAgreement,payment.Key),Claim(firstAgreement,payment.Key)));
+            var beforeLease=state.Snapshot.DeepClone().AsObject();
+            state.EndMonth();
+            var lines=month["report"]!.AsArray();
+            Check(lines.Count(r=>r.Str("status")=="breach" && r.Str("ref")==firstAgreement && r.Str("evidence")==payment.Key)==1 &&
+                lines.Count(r=>r.Str("status")=="duplicate")==1 && lines.Single(r=>r.Str("ref")==secondAgreement).Str("reason")=="无违约证据" &&
+                state.Snapshot["ceoContracts"]==null && JsonNode.DeepEquals(preview["evidence"],month["evidence"]),"bind evidence to agreement and current month");
+            var replayLease=new GameState(beforeLease,tables);
+            replayLease.ReplayCeoMonth(month);
+            Check(JsonNode.DeepEquals(state.Snapshot,replayLease.Snapshot),"verified breach replay");
+            new GameStore(Path.Combine(dir,"breach"),tables).SaveGame(replayLease);
+
+            state=New(); month=state.OpenCeoMonth(new[]{"openbi"});
+            Sign(state,Terms("lease",100,3,2),0);
+            Sign(state,Terms("truce",0,1),1);
+            Sign(state,Terms("intent",1),2);
+            state.ApplyCeoRuling(month);
+            Check(month["report"]!.AsArray().Count(r=>r.Str("status")=="applied")==3 &&
+                state.Snapshot["q"]!.AsArray().Any(q=>q.Str("id")=="circular_funding"),"judge offline: automatic and event agreements");
+            state.Snapshot["t"]=2;
+            month=state.OpenCeoMonth(new[]{"openbi"});
+            state.Snapshot["cash"]=0;
+            // Older saves identify active leases by their original receipt and terms.
+            state.Snapshot["ceoContracts"]![0]!.AsObject().Remove("agreement");
+            var payerEvidence=state.PreviewRivalTurn()["evidence"]!.AsObject().Single().Key;
+            // A recorded proposal to poach cannot establish that the truce was broken.
+            state.SetCeoProposal("openbi","poach");
+            month["ruling"]=Bill(state.RulingId,new JsonArray(Claim(firstAgreement,payerEvidence),Claim(secondAgreement,"month-2/ceos/openbi/"+secondAgreement)));
+            state.EndMonth();
+            var contracts=state.Snapshot["ceoContracts"]!.AsArray();
+            Check(contracts.Count==2 && contracts[0].N("until")==2 && contracts[1].N("until")==3 &&
+                month["report"]![0].Str("status")=="breach" && month["report"]![1].Str("reason")=="无违约证据" &&
+                state.Snapshot["ceoSettled"].Str(firstAgreement)=="month-1","active lease can breach without rebooking either agreement");
+
+            state=New(); month=state.OpenCeoMonth(new[]{"openbi"});
+            Sign(state,Terms("lease",100),0);
+            month["evidence"]=Obj(("forged",Obj(("agreement",firstAgreement))));
+            month["ruling"]=Bill(state.RulingId,new JsonArray(Claim(firstAgreement,"forged")));
+            state.ApplyCeoRuling(month);
+            Check(month["evidence"]!.AsObject().Count==0 && month["report"]![0].Str("reason")=="无违约证据" &&
+                state.Snapshot["ceoContracts"]!.AsArray().Count==1,"recompute rather than trust injected evidence");
+            // Head-hunting is blocked by the current menus. Exercise the verifier independently
+            // with recorded actions, including an unrelated CEO and an expired truce.
+            foreach (string offender in new[]{"openbi","misan","player","expired"})
+            {
+                state=New(); month=state.OpenCeoMonth(new[]{"openbi"});
+                Sign(state,Terms("truce",0,1),0);
+                state.ApplyCeoRuling(month);
+                int at=offender=="expired" ? 3 : 2;
+                state.Snapshot["t"]=at;
+                month=state.OpenCeoMonth(new[]{"openbi"});
+                string citation;
+                if (offender=="player")
+                {
+                    month["playerActions"]!.AsArray().Add("headhunt");
+                    citation=state.RulingId+"/playerActions/0/"+firstAgreement;
+                }
+                else
+                {
+                    string actor=offender=="expired" ? "openbi" : offender;
+                    var rival=state.Snapshot["rivals"]!.AsArray().Single(r=>r.Str("id")==actor)!;
+                    rival["moves"]![at.ToString()]="poach";
+                    month["ceos"]![actor]!["action"]="poach";
+                    citation=state.RulingId+"/ceos/"+actor+"/"+firstAgreement;
+                }
+                month["ruling"]=Bill(state.RulingId,new JsonArray(Claim(firstAgreement,citation)));
+                state.ApplyCeoRuling(month);
+                var result=month["report"]!.AsArray().Single()!;
+                bool breached=offender=="openbi" || offender=="player";
+                Check(result.Str("status")== (breached ? "breach" : offender=="expired" ? "duplicate" : "applied") &&
+                    (month["evidence"]![citation]!=null)==breached,"truce actor and term: "+offender);
+            }
+            output.WriteLine("Unsupported PR, lease payment, legacy active contracts, truce evidence and receipt checks passed.");
             output.WriteLine("Six whitelisted effects, bounds, duplicate receipts, memory budgets, filtering and compression passed.");
             return 0;
         }

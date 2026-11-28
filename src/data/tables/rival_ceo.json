@@ -78,12 +78,12 @@
   "bytejump":{"trust":0,"compute":8,"poach":14,"discount":8,"callout":3,"open":2,"lobby":2,"leak":2,"contract":1}
  },
  "AGREEMENTS":{
-  "lease":{"limits":"ceo.lease"},
-  "api":{"limits":"ceo.api"},
-  "truce":{"limits":"ceo.truce"},
-  "pr":{"limits":"ceo.pr"},
-  "intent":{"limits":"ceo.intent"},
-  "secret":{"limits":"ceo.secret"}
+  "lease":{"limits":"ceo.lease","fulfillment":"automatic"},
+  "api":{"limits":"ceo.api","fulfillment":"automatic"},
+  "truce":{"limits":"ceo.truce","fulfillment":"automatic"},
+  "pr":{"limits":"ceo.pr","fulfillment":"automatic"},
+  "intent":{"limits":"ceo.intent","fulfillment":"event"},
+  "secret":{"limits":"ceo.secret","fulfillment":"event"}
  },
  "ALIASES":[
   {"alias":"OpenAI","rival":"openbi","field":"name"},

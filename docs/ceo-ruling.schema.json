@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "CEO monthly ruling",
-  "description": "The kernel additionally checks the current month, accepted agreement references, one-time settlement and table-driven limits for memory and effects.",
+  "description": "Items propose breaches only. The kernel verifies each evidence key against the current month and the original accepted terms. An empty items array is normal.",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -23,7 +23,8 @@
         "required": [
           "agreement",
           "status",
-          "reason"
+          "reason",
+          "evidence"
         ],
         "properties": {
           "agreement": {
@@ -31,10 +32,12 @@
             "pattern": "^month-[1-9][0-9]*/[a-z]+/[1-9][0-9]*$"
           },
           "status": {
-            "enum": [
-              "applied",
-              "breach"
-            ]
+            "const": "breach"
+          },
+          "evidence": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 160
           },
           "reason": {
             "type": "string",

@@ -48,6 +48,14 @@ try {
   assert.equal(continued.t,webMonth+1);
   assert.ok(continued.rivals.every(r=>r.moves[webMonth]));
   for(const [key,original] of Object.entries(extensions)) assert.deepEqual(continued[key],original,key);
+  active=join(ceoDir,'breach');
+  const breached=game.loadGame();
+  const journal=structuredClone(breached.ceoMonths['1']);
+  const decision=journal.report.find(row=>row.status==='breach');
+  assert.ok(decision);
+  assert.equal(journal.evidence[decision.evidence].agreement,decision.ref);
+  game.saveGame(breached);
+  assert.deepEqual(game.loadGame().ceoMonths['1'],journal);
   active=input;
   console.log('Unity 假模型存档在网页读入、决策树推进和再次保存后，CEO 扩展字段逐项一致。');
   // Simulate an old save and proposals from a decision provider outside the tree.

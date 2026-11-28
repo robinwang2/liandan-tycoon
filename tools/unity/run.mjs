@@ -105,7 +105,7 @@ async function run() {
       if (proc.error || proc.status !== 0 || !output.includes('Liandan autoplay OK:')) throw proc.error || new Error('真实联调未完成：'+log);
       const json = name => JSON.parse(readFileSync(join(shots,name+'.json'),'utf8').replace(/^\uFEFF/,''));
       const verification=json('verification'), stats=json('requests');
-      if (verification.replayNetworkRequests !== 0 || verification.saveFieldsEqual !== true || verification.retryUnchanged !== true || verification.retryReceipt !== 'month-1' ||
+      if (verification.replayNetworkRequests !== 0 || verification.saveFieldsEqual !== true || verification.prApplied !== true || verification.retryUnchanged !== true || verification.retryReceipt !== 'month-1' ||
           verification.verifiedMonths.length !== Number(months) || !stats.requestCount || stats.issues.length || stats.requests.some(r=>!Number.isFinite(r.ms)))
         throw new Error('回放、重试或请求统计验收失败：'+shots);
       for (let month=1;month<=Number(months);month++) {
