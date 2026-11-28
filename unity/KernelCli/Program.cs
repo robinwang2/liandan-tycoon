@@ -31,6 +31,20 @@ static int Run(string[] args)
         if (state != null && args.Length == 4)
         {
             if (args[3] == "month") state.EndMonth();
+            else if (args[3] == "rival-actions")
+            {
+                var proposals = JsonNode.Parse(File.ReadAllText(Path.Combine(args[1], "proposals.json")))!.AsArray();
+                var results = new JsonArray();
+                foreach (var p in proposals)
+                {
+                    string rival = (string)p!["rival"]!;
+                    var menu = state.RivalActionMenu(rival);
+                    bool ok = state.ExecuteRivalAction(rival, (string)p["action"]!, (int)p["month"]!);
+                    results.Add(new JsonObject { ["menu"] = menu, ["ok"] = ok });
+                }
+                File.WriteAllText(Path.Combine(args[2], "proposals.json"), results.ToJsonString());
+                state.EndMonth();
+            }
             else if(args[3]=="tutorial") {
                 state.AdvanceTutorial();var sequence=new JsonArray(state.Snapshot["tut"]!.DeepClone());
                 while(state.TutorialTip!=null){state.DismissTutorial();sequence.Add(state.Snapshot["tut"]!.DeepClone());}

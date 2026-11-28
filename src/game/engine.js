@@ -15,6 +15,8 @@ import { EVENTS_PACK } from '../data/events_pack.js';
 import { NEWS } from '../data/news.js';
 import { IDEO_DYN, IDEO_STATIC, ideoMonth, heatDrag } from './ideology.js';
 import { text, hasText } from '../data/text.js';
+import { initialRivalCeo, runRivalTurn } from './rival-ceo.js';
+export { rivalActionMenu, executeRivalAction } from './rival-ceo.js';
 
 // 引擎自己说的话在 tables/文本.xlsx「引擎」里：tx(S, 键, 变量) 按公司所在地区挑说法
 const tx = (S, key, vars) => text(key, vars, S?.co?.region === 'bay');
@@ -447,7 +449,7 @@ export function newGame(setup, meta) {
   if (setup.autoNames != null) S.flags.autoNames = setup.autoNames;
   S.rivals = RIVALS.map(r => {
     const off = r.off + rf(S, -P['start.rivalJitter'], P['start.rivalJitter']), cap = frontier(1) + off;
-    return { id: r.id, ...rivalDefs[r.id], color: r.color, off, drift: 0, cheat: r.cheat, ver: ri(S, P['start.rivalVerMin'], P['start.rivalVerMax']), cap, bench: cap + r.cheat, hype: P['start.rivalHype'], rel: 0, next: ri(S, P['start.rivalNextMin'], P['start.rivalNextMax']) };
+    return { id: r.id, ...rivalDefs[r.id], ...initialRivalCeo(r.id), color: r.color, off, drift: 0, cheat: r.cheat, ver: ri(S, P['start.rivalVerMin'], P['start.rivalVerMax']), cap, bench: cap + r.cheat, hype: P['start.rivalHype'], rel: 0, next: ri(S, P['start.rivalNextMin'], P['start.rivalNextMax']) };
   });
   S.upstream = pick(S, setup.region === 'sz' ? ['deepsleep', 'bytejump', 'openbi'] : ['openbi', 'misan', 'goggle']);
   if (S.ownModel) { const cap = myCap(S); S.model = { cap, bench: cap, ver: 1, name: `${S.co.modelName}-1`, infl: 0 }; S.gpu = P['start.gpu']; S.furnace = { on: true, data: 'open', months: 0 }; }
@@ -570,6 +572,7 @@ export function fxLines(S, fx) {
 
 export function endMonth(S) {
   if (S.over) return;
+  runRivalTurn(S);
   // 1. 算力：推理优先，剩下的进丹炉
   const need = inferNeed(S), have = S.gpu + brainGpu(S), free = Math.max(0, have - need);
   S.outage = need > have ? 1 - have / need : 0;

@@ -4,6 +4,7 @@ import { beginEndingJournal, endingCard, endingPhase } from '../game/ending-show
 import { dialogView } from './dialog-view.js';
 // 《炼丹大亨》界面层：DOM 浮层，负责渲染、接收点击、调度引擎和 3D 场景。
 import * as G from '../game/engine.js';
+import { rivalCeoView, rivalLogText } from '../game/rival-ceo.js';
 import * as A from '../game/actions.js';
 import { advise, muteHint, muteMonths } from '../game/advice.js';
 import { ATTRS, REGIONS, ROUTES, TRACKS, TRAITS, TRAIT, OUTFITS, officeName, ROLES, STAFF_QUIRKS, POLICIES, PERK, FEAT, STAGES, DATA_SOURCES, DIRT, ENDINGS, ACHIEVEMENTS, META_SHOP, CAT, MONTHS, START_YEAR, MOD_NAME, KIND_NAME, floorsOf, DEPTS, IDEO_FLAG_MODS, P } from '../data/defs.js';
@@ -260,7 +261,11 @@ function chainTab() {
 function rightBody() {
   if (V.rtab === 'board') {
     const rows = G.board(S), max = Math.max(...rows.map(r => r.bench)), min = Math.min(...rows.map(r => r.bench)) - 6;
-    return `<div class="lb">${rows.map((r, i) => `<div class="row ${r.me ? 'me' : ''}"><span class="rk">${i + 1}</span><span class="nm"><b>${esc(r.name)}</b><small>${esc(r.model)}</small></span><span class="bar"><i style="width:${Math.max(4, (r.bench - min) / (max - min) * 100)}%;background:${r.me ? S.co.brand || '#ff6b4a' : G.rivalOf(S, r.id)?.color || '#888'}"></i></span><span class="sc">${r.bench.toFixed(1)}</span></div>`).join('')}</div>
+    return `<div class="lb">${rows.map((r, i) => {
+      const rival = G.rivalOf(S, r.id), ceo = rival && rivalCeoView(rival);
+      return `<div class="row ${r.me ? 'me' : ''}"><span class="rk">${i + 1}</span><span class="nm"><b>${esc(r.name)}</b><small>${esc(r.model)}</small></span><span class="bar"><i style="width:${Math.max(4, (r.bench - min) / (max - min) * 100)}%;background:${r.me ? S.co.brand || '#ff6b4a' : rival?.color || '#888'}"></i></span><span class="sc">${r.bench.toFixed(1)}</span></div>
+        ${ceo ? `<div class="rival-detail"><b>${esc(ceo.style)}</b> · ${esc(ceo.opinion)}<br>${esc(ceo.recent)}</div>` : ''}`;
+    }).join('')}</div>
     <p class="note">${S.ownModel ? uh('ui.board.note.own', { 前沿: G.frontier(S.t).toFixed(1), 火候: G.myCap(S).toFixed(1) }) : uh('ui.board.note', { 前沿: G.frontier(S.t).toFixed(1) })}</p>`;
   }
   if (V.rtab === 'chain') return chainTab();
@@ -280,7 +285,7 @@ function rightBody() {
     <div class="fr tot"><span>${uh('ui.fin.net')}</span><b class="${net < 0 ? 'bad' : 'good'}">${G.money(S, net, true)}</b></div>
     <p class="note">${uh('ui.fin.market', { 赛道: TRACKS[S.co.track].name, 盘子: G.fmtUsers(G.market(S)), 份额: (G.shareCap(S) * 100).toFixed(0), 体验: S.quality.toFixed(0) })}${S.stage < STAGES.length - 2 ? `<br>${uh('ui.fin.next', { 轮次: STAGES[S.stage + 1].name, 用户: G.fmtUsers(STAGES[S.stage + 1].users), 收入: G.money(S, STAGES[S.stage + 1].rev) })}` : ''}${S.vam ? `<br><b class="bad">${uh('ui.fin.vam')}</b>${uh('ui.fin.vam.text', { 日期: G.dateStr(S.vam.due), 目标: G.fmtUsers(S.vam.target) })}` : ''}</p>`;
   }
-  return S.log.map(l => `<div class="lg"><small>${G.dateStr(l.t)}</small>${esc(l.msg)}</div>`).join('');
+  return S.log.map(l => `<div class="lg"><small>${G.dateStr(l.t)}</small>${esc(rivalLogText(S, l))}</div>`).join('');
 }
 function rightPanel() {
   if (!rightOpen(S)) return '';                                             // 教学第一个月：右边先不出现
@@ -306,7 +311,7 @@ function bottom() {
     items.push(`<div class="w${idle ? ' ready' : ''}"${link}><span class="big">${TRACKS[S.co.track].icon}</span><div><b>${uh('ui.w.product', { 赛道: TRACKS[S.co.track].name, 体验: S.quality.toFixed(0) })}</b><br><small>${S.sprint ? uh('ui.w.dev', { 功能: FEAT[S.sprint.id].name, 进度: Math.round(S.sprint.done / S.sprint.need * 100) }) : idle ? (now ? uh('ui.w.idle') : uh('ui.w.idleLater')) : uh('ui.w.allDone')}</small></div></div>`);
   }
   if (S.projects.length) { const p = S.projects[0]; items.push(`<div class="w" data-a="rtab:chain" style="cursor:pointer"><span class="big">📌</span><div><b>${uh('ui.w.proj', { 个数: S.projects.length })}</b><br><small>${esc(tr(p.name))} ${Math.round(pct(p.done, p.need))}%</small></div></div>`); }
-  return `<footer class="bottom"><div class="widgets">${items.join('')}</div><div class="ticker panel">${S.log.slice(0, 3).map(l => `<span>${esc(l.msg)}</span>`).join('')}</div></footer>`;
+  return `<footer class="bottom"><div class="widgets">${items.join('')}</div><div class="ticker panel">${S.log.slice(0, 3).map(l => `<span>${esc(rivalLogText(S, l))}</span>`).join('')}</div></footer>`;
 }
 const chipsHTML = cs => (cs || []).map(c => `<span class="chg ${c.good == null ? '' : c.good ? 'good' : 'bad'}">${c.name} ${c.v}</span>`).join('');
 function toastHTML() {

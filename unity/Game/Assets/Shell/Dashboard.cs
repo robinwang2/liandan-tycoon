@@ -50,8 +50,12 @@ namespace Liandan.Shell
         }
         void Board()
         {
-            var rows=State.Leaderboard(); var min=rows.Min(row=>Num(row,"bench"))-6; var max=rows.Max(row=>Num(row,"bench")); int rank=0;
-            foreach(var row in rows){var card=Box(list,"card"); Label(card,++rank+"   "+row!["name"]+"   "+Fixed(Num(row,"bench"),1),Flag(row,"me")?"good":"copy"); Label(card,row["model"]!.ToString()); Meter(card,Math.Max(4,(Num(row,"bench")-min)/(max-min)*100));}
+            var rows=State.Leaderboard(includeCeo:true); var min=rows.Min(row=>Num(row,"bench"))-6; var max=rows.Max(row=>Num(row,"bench")); int rank=0;
+            foreach(var row in rows){
+                var card=Box(list,"card"); Label(card,++rank+"   "+row!["name"]+"   "+Fixed(Num(row,"bench"),1),Flag(row,"me")?"good":"copy");
+                Label(card,row["model"]!.ToString()); Meter(card,Math.Max(4,(Num(row,"bench")-min)/(max-min)*100));
+                if(row["ceo"] is JsonObject ceo){Label(card,ceo["style"]+" · "+ceo["opinion"]); Label(card,ceo["recent"]!.ToString());}
+            }
             Label(list,Text(Flag(Data,"ownModel")?"ui.board.note.own":"ui.board.note",("前沿",Fixed(State.Frontier(Num(Data,"t")),1)),("火候",Fixed(State.MyCap,1))));
         }
         internal void Recruit() => game.Button(list,"recruit",Text("ui.cand.h"),()=>game.Local("recruit",parent=>new Dashboard(game,parent).Candidates()));

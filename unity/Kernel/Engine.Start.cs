@@ -64,7 +64,8 @@ namespace Liandan.Kernel
                 double off = r.N("off") + Between(-P("start.rivalJitter"), P("start.rivalJitter")), cap = Frontier(1) + off;
                 List("rivals").Add(Obj(("id", r!["id"]), ("name", r["name"]), ("boss", r["boss"]), ("model", r["model"]), ("color", r["color"]),
                     ("off", off), ("drift", 0), ("cheat", r["cheat"]), ("ver", Integer(P("start.rivalVerMin"), P("start.rivalVerMax"))),
-                    ("cap", cap), ("bench", cap + r.N("cheat")), ("hype", P("start.rivalHype")), ("rel", 0), ("next", Integer(P("start.rivalNextMin"), P("start.rivalNextMax")))));
+                    ("cap", cap), ("bench", cap + r.N("cheat")), ("hype", P("start.rivalHype")), ("rel", 0), ("next", Integer(P("start.rivalNextMin"), P("start.rivalNextMax"))),
+                    ("budget", CeoRule("initialBudget")), ("trust", CeoProfile(r).N("trust")), ("moves", new JsonObject())));
             }
             Snapshot["upstream"] = Pick(Region == "sz" ? new[] { "deepsleep", "bytejump", "openbi" } : new[] { "openbi", "misan", "goggle" });
             if (model)

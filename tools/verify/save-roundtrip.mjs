@@ -33,6 +33,32 @@ try {
     users:users.map(game.fmtUsers),board,impact:impacts.map(i=>[...i.lines,i.quirk].filter(Boolean).join('\n')),salaries:impacts.map(i=>game.money(state,i.salary))});
   assert.deepEqual(JSON.parse(readFileSync(join(output,'ldt_save_v1.json'),'utf8')),JSON.parse(JSON.stringify(state)),'展示不能改档');
   console.log('展示比对通过：用户数边界、榜单、五个岗位的贡献说明和工资。');
+  // Simulate an old save and proposals from a decision provider outside the tree.
+  const legacy = structuredClone(state), [rival] = legacy.rivals;
+  for (const r of legacy.rivals) { delete r.budget; delete r.trust; delete r.moves; }
+  game.saveGame(legacy);
+  const proposals = [
+    ['unknown', 'compute', legacy.t], [rival.id, 'compute', legacy.t - 1],
+    [rival.id, 'invented', legacy.t], [rival.id, 'poach', legacy.t],
+    [rival.id, 'compute', legacy.t], [rival.id, 'compute', legacy.t],
+  ].map(([rival, action, month]) => ({rival, action, month}));
+  writeFileSync(join(input,'proposals.json'),JSON.stringify(proposals));
+  const sampleMenu = game.rivalActionMenu(legacy, rival.id);
+  sampleMenu.find(m => m.id === 'compute').fx.rival.cap = 999;
+  const outcomes = proposals.map(({rival, action, month}) => {
+    const before = JSON.stringify(legacy), menu = game.rivalActionMenu(legacy,rival);
+    const ok = game.executeRivalAction(legacy, rival, action, month);
+    if (!ok) assert.equal(JSON.stringify(legacy), before);
+    return {menu, ok};
+  });
+  assert.deepEqual(outcomes.map(r => r.ok), [false,false,false,false,true,false]);
+  run('rival-actions');
+  assert.deepEqual(JSON.parse(readFileSync(join(output,'proposals.json'))), outcomes);
+  game.endMonth(legacy);
+  assert.deepEqual(JSON.parse(readFileSync(join(output,'ldt_save_v1.json'))),JSON.parse(JSON.stringify(legacy)));
+  assert.ok(legacy.rivals.every(r => Object.keys(r.moves).length === 1));
+  assert.ok(!game.rivalActionMenu(legacy,rival.id).some(m => m.id === 'compute'));
+  console.log('对手提案比对通过：旧档、可选菜单、跨月和重复提案、条件校验、冷却、混合决策月结。');
   for(const [month,extra] of [...Array.from({length:11},(_,index)=>[index+1,{}]),[1,{cash:0}],[1,{exposed:1}],[1,{dirt:[{sev:1}]}],[1,{chains:{demo:{}}}],[1,{projects:[{}]}],[1,{perks:['demo']}],[99,{perks:['demo'],projects:[{}]}]]){
     const sample={...structuredClone(state),t:month,...extra,tut:{on:true,open:{},queue:[],dirt0:0}};
     game.saveGame(sample);run('tutorial');advanceTutorial(sample);const expected=[structuredClone(sample.tut)];

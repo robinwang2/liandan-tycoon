@@ -55,6 +55,13 @@ namespace Liandan.Verification
             Check(lang.DisplayTables.Text("ui.top.when",true,("日期","Mar 2025"),("月",27),("总",72),("地区","Bay Area"),("办公室"," · A")).Contains("Month 27/72"), "monthly heading");
             Check(lang.DisplayTables.Definition("ROUTES")["app"]!["desc"]![0]!.ToString().Contains("20K users"), "resolved table units");
             Check(saved == state.ToSnapshotJson(), "display changed source save");
+            var probe = Start(lang,"bay","model",173);
+            Check(probe.ExecuteRivalAction("bytejump","compute",1), "CEO move");
+            var localized = lang.View(probe);
+            var ceo = localized.Leaderboard(true).Single(r=>r!["name"]!.ToString()=="ByteHop")!["ceo"]!;
+            foreach (var field in new[]{"style","recent","opinion"}) CheckEnglish(ceo[field]!.ToString());
+            Check(ceo["recent"]!.ToString().Contains("Month 1"), "CEO month");
+            CheckEnglish(localized.Snapshot["log"]![0]!["msg"]!.ToString());
             var flags = state.Snapshot["flags"]!.AsObject();
             flags["autoNames"] = 0;
             Check(lang.View(state).Company.Name=="第一性原理", "custom name matches pool");

@@ -627,6 +627,26 @@ function locate(where) {
 }
 // 只读原始导出：游戏模块已就地填过部分说明，不能用来检查模板。
 const rawTable = name => JSON.parse(readFileSync(path.join(root, `src/data/tables/${name}.json`), 'utf8'));
+const ceo = rawTable('rival_ceo');
+for (const move of Object.values(ceo.MOVES)) {
+  const where = `对手行动.xlsx › 行动（${move.id}）`;
+  if (![move.cost, move.cd].every(n => Number.isInteger(n) && n >= 0) || !Number.isInteger(move.trust)) problem(where, '花费、冷却或信任变化无效');
+  if (!['hostile', 'friendly', 'neutral'].includes(move.stance) || !move.name || !move.text?.includes('{对手}')) problem(where, '检查行动取向、名称和新闻模板');
+  if (move.when) checkConditions(move.when, WHEN_KEYS, where);
+  checkFx(move.fx, where);
+  if (move.upstreamFx) checkFx(move.upstreamFx, where);
+}
+const reserve = ceo.MOVES.contract;
+if (!reserve || reserve.when || reserve.cost || reserve.cd) problem('对手行动.xlsx', '保留一个无前提、免费、无冷却的接单行动');
+for (const { id } of DEFS.RIVALS) {
+  const profile = ceo.PROFILES[id];
+  if (!profile || !Number.isInteger(profile.trust) || !(profile.contract > 0) ||
+      Object.keys(ceo.MOVES).some(key => !Number.isInteger(profile[key]) || profile[key] < 0))
+    problem(`对手行动.xlsx › 性格权重（${id}）`, '需要初始信任、每项行动的非负权重和正的接单权重');
+}
+for (const key of ['initialBudget','monthlyIncome','budgetCap','relationLimit','neutral','stanceWeight','reserveLine']) {
+  if (!Number.isInteger(ceo.RULES[key]?.value) || ceo.RULES[key].value < 0) problem('对手行动.xlsx › 决策参数', `缺少有效的 ${key}`);
+}
 const actions = rawTable('actions'), events = rawTable('events'), texts = rawTable('text'), { P } = rawTable('params');
 const maps = refMaps(DEFS), byAction = Object.fromEntries(actions.ACTIONS.map(row => [row.id, row]));
 const byEvent = Object.fromEntries(events.EVENTS_CORE.map(row => [row.id, row]));

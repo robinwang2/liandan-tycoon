@@ -12,6 +12,7 @@ namespace Liandan.Kernel
         public void EndMonth()
         {
             if (Snapshot.On("over")) return;
+            RunRivalTurn();
             SettleCompute();
             DevelopFeatures();
             var completed = AdvanceProjects();

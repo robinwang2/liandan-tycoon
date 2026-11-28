@@ -35,9 +35,13 @@ namespace Liandan.Kernel
             if(reds>0&&Ideo.Str("result")=="red")yield return StoryText("ideo.page.mark",("人数",reds));
         }
         public string WrapperDetail => Tx("ui.ops.wrapper",("上游",Rows("rivals").First(row=>row.Str("id")==Snapshot.Str("upstream")).Str("name")),("能力",Fixed(UpCap,0)),("账单",Money(Costs().N("api"))));
-        public JsonArray Leaderboard()
+        public JsonArray Leaderboard(bool includeCeo = false)
         {
-            var rows=Rows("rivals").Select(row=>Obj(("name",row["name"]),("model",row.Str("model")+"-"+row.Str("ver")),("bench",row["bench"]),("me",false))).ToList();
+            var rows=Rows("rivals").Select(row=>{
+                var entry=Obj(("name",row["name"]),("model",row.Str("model")+"-"+row.Str("ver")),("bench",row["bench"]),("me",false));
+                if(includeCeo) entry["ceo"]=RivalCeoView(row);
+                return entry;
+            }).ToList();
             if(Model!=null)rows.Add(Obj(("name",Company.Name),("model",Model["name"]),("bench",Model["bench"]),("me",true)));
             return new JsonArray(rows.OrderByDescending(row=>row.N("bench")).ToArray());
         }
