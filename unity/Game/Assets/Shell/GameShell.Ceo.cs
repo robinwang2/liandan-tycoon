@@ -154,7 +154,7 @@ namespace Liandan.Shell
             var watch=Stopwatch.StartNew();
             using var timer=new CancellationTokenSource();
             var probe=ProbeCeo(key,timer.Token);
-            var deadline=Task.Delay(TimeSpan.FromSeconds(WaitSeconds),timer.Token);
+            var deadline=Task.Delay(TimeSpan.FromSeconds(Math.Max(WaitSeconds,60)),timer.Token); // 测试连接给足时间，大模型首包可能较慢
             string result=await Task.WhenAny(probe,deadline)==probe ? await probe : Ai("expired");
             timer.Cancel();
             testResults[key]=result+" · "+watch.ElapsedMilliseconds+" ms";

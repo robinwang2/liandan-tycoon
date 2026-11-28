@@ -59,8 +59,22 @@ namespace Liandan.Ceo
 
     public sealed class RemoteCeoProvider : ICeoProvider
     {
-        static readonly HttpClient transport=new HttpClient(new HttpClientHandler { AllowAutoRedirect=false,UseCookies=false })
-            {Timeout=Timeout.InfiniteTimeSpan};
+        static readonly HttpClient transport=new HttpClient(Handler()) {Timeout=Timeout.InfiniteTimeSpan};
+        // Unity 的 Mono 不一定读 Windows 的系统代理；按 环境变量 → 注册表(IE/系统代理) 的顺序显式设置，没有就直连。
+        static HttpClientHandler Handler()
+        {
+            var handler=new HttpClientHandler { AllowAutoRedirect=false,UseCookies=false };
+            var proxy=SystemProxy();
+            if (proxy!=null) { handler.Proxy=proxy; handler.UseProxy=true; }
+            return handler;
+        }
+        // Unity 的 Mono 不一定自动用 Windows 系统代理（如 Clash 的 127.0.0.1:7897）：先看环境变量，再读系统代理设置，都没有就直连。
+        internal static System.Net.IWebProxy? SystemProxy()
+        {
+            foreach (var name in new[]{"HTTPS_PROXY","https_proxy","ALL_PROXY","all_proxy","HTTP_PROXY","http_proxy"})
+                if (Uri.TryCreate(Environment.GetEnvironmentVariable(name),UriKind.Absolute,out var fromEnv)) return new System.Net.WebProxy(fromEnv,true);
+            try { return System.Net.WebRequest.GetSystemWebProxy(); } catch { return null; }
+        }
         readonly HttpClient client;
         readonly Func<string,string> decrypt;
         readonly bool anthropic;
