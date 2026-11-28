@@ -27,7 +27,8 @@ namespace Liandan.Verification
         sealed class Wire : HttpMessageHandler
         {
             readonly string protocol;
-            public Wire(string protocol) {this.protocol=protocol;}
+            readonly bool includeUsage;
+            public Wire(string protocol,bool includeUsage=true) {this.protocol=protocol; this.includeUsage=includeUsage;}
             protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request,CancellationToken token)
             {
                 var body=JsonNode.Parse(await request.Content!.ReadAsStringAsync())!;
@@ -40,14 +41,15 @@ namespace Liandan.Verification
                 {
                     Check(request.Headers.GetValues("x-api-key").Single()=="fake-private-key" &&
                         request.Headers.Contains("anthropic-version") && body["system"]!=null,"Messages headers");
-                    result=Obj(("content",new JsonArray(Obj(("type","text"),("text",answer)))));
+                    result=Obj(("content",new JsonArray(Obj(("type","text"),("text",answer)))),("usage",Obj(("input_tokens",7),("output_tokens",3))));
                 }
                 else
                 {
                     Check(request.Headers.Authorization?.Parameter=="fake-private-key" &&
                         body["response_format"].Str("type")=="json_object","chat headers");
-                    result=Obj(("choices",new JsonArray(Obj(("message",Obj(("content",answer)))))));
+                    result=Obj(("choices",new JsonArray(Obj(("message",Obj(("content",answer)))))),("usage",Obj(("total_tokens",10))));
                 }
+                if(!includeUsage) result.Remove("usage");
                 return new HttpResponseMessage(HttpStatusCode.OK) {Content=new StringContent(result.ToJsonString())};
             }
         }
@@ -72,10 +74,19 @@ namespace Liandan.Verification
         {
             foreach(var protocol in new[]{"openai","anthropic"})
             {
-                using var wire=new HttpClient(new Wire(protocol));
-                var adapter=new RemoteCeoProvider(protocol,"https://offline.invalid/v1","offline-model","fake-cipher",wire,_=>"fake-private-key");
-                var answer=await CeoProtocol.Request(adapter,"test",new JsonObject(),CancellationToken.None);
-                Check(answer.On("ok"),protocol+" fake transport");
+                var stats=new CeoRequestStats();
+                foreach(bool includeUsage in new[]{true,false})
+                {
+                    using var wire=new HttpClient(new Wire(protocol,includeUsage));
+                    var adapter=new RemoteCeoProvider(protocol,"https://offline.invalid/v1","offline-model","fake-cipher",wire,_=>"fake-private-key",stats,"openbi",1);
+                    var answer=await CeoProtocol.Request(adapter,"test",new JsonObject(),CancellationToken.None);
+                    Check(answer.On("ok"),protocol+" fake transport");
+                }
+                var summary=stats.Summary();
+                int estimate=(int)summary["requests"]![1]!["estimatedTokens"]!;
+                Check(estimate>0 && (long)summary["totalTokens"]! == 10+estimate && (long)summary["usageTokens"]! == 10 &&
+                    (int)summary["usageRequests"]! == 1 && (int)summary["requestCount"]! == 2 && (long)summary["requests"]![0]!["ms"]! >= 0 &&
+                    !summary.ToJsonString().Contains("fake-private-key"),protocol+" transport counters");
             }
             output.WriteLine("Both provider protocols passed in-memory HTTP checks; no sockets opened.");
             var tables=new Tables("src/data/tables");
@@ -127,6 +138,23 @@ namespace Liandan.Verification
             store.SaveGame(state); var loaded=store.LoadGame()!;
             Check(state.SaveJson()==loaded.SaveJson(),"disk round trip");
             output.WriteLine("Mixed CEOs, 6-round cap, one replan, load/replay and complete save equality passed.");
+
+            var liveDir=Directory.CreateDirectory(Path.Combine(dir,"replay")).FullName;
+            var live=new CeoLiveReplay(liveDir,tables);
+            var probe=New();
+            for(int m=1;m<=3;m++)
+            {
+                using var turn=new CeoTurn(probe,new Dictionary<string,ICeoProvider>{{"openbi",api},{"misan",api}});
+                Check(await turn.Talk("openbi",m==1?"联合公关":m==2?"拒绝":"闲聊",budget),"live scenario");
+                if(m==1) Check(turn.Accept("openbi",0),"live accepted terms");
+                live.Before(m,probe);
+                await turn.Finish(budget);
+                live.After(m,probe);
+            }
+            var verification=live.Verify(3,"openbi");
+            Check(verification["verifiedMonths"]!.AsArray().Count==3 && verification.N("replayNetworkRequests")==0 &&
+                verification.On("retryUnchanged") && verification.Str("retryReceipt")=="month-1","live replay evidence");
+            output.WriteLine("Three disk-backed month replays, zero transport requests and same-receipt retry passed.");
 
             foreach(var mode in new[]{"timeout","garbled","invalid","offline"})
             {

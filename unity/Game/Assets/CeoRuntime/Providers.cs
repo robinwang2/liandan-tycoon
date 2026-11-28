@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Net.Http;
@@ -13,6 +15,36 @@ using System.Threading.Tasks;
 
 namespace Liandan.Ceo
 {
+    // Only numeric transport metadata and game identifiers leave the adapter.
+    public sealed class CeoRequestStats
+    {
+        readonly List<JsonObject> requests=new List<JsonObject>();
+        internal JsonObject Begin(string ceo,int month,string operation,int inputBytes)
+        {
+            var row=new JsonObject {["ceo"]=ceo,["month"]=month,["operation"]=operation,
+                ["status"]="pending",["estimatedTokens"]=(inputBytes+3)/4};
+            lock(requests) requests.Add(row);
+            return row;
+        }
+        internal void End(JsonObject row,long ms,string status,int outputBytes,long? usage)
+        {
+            lock(requests)
+            {
+                row["ms"]=ms; row["status"]=status;
+                row["estimatedTokens"]=(int)row["estimatedTokens"]!+(outputBytes+3)/4;
+                row["usageTokens"]=usage;
+            }
+        }
+        public JsonObject Summary()
+        {
+            lock(requests) return new JsonObject {
+                ["requestCount"]=requests.Count, ["requests"]=new JsonArray(requests.Select(r=>r.DeepClone()).ToArray()),
+                ["usageTokens"]=requests.Sum(r=>(long?)r["usageTokens"]??0),
+                ["usageRequests"]=requests.Count(r=>r["usageTokens"]!=null),
+                ["totalTokens"]=requests.Sum(r=>(long?)r["usageTokens"]??(int)r["estimatedTokens"]!)};
+        }
+    }
+
     public static class LocalKey
     {
         [StructLayout(LayoutKind.Sequential)]
@@ -80,11 +112,25 @@ namespace Liandan.Ceo
         readonly bool anthropic;
         readonly Uri uri;
         readonly string model,encrypted;
+        readonly CeoRequestStats? stats;
+        readonly string ceo;
+        readonly int month;
+        static int sends;
+        public static int NetworkRequests => Volatile.Read(ref sends);
+        public bool CanReadLocalKey()
+        {
+            try { return !string.IsNullOrWhiteSpace(decrypt(encrypted)); }
+            catch { return false; }
+        }
         public RemoteCeoProvider(string type,string address,string model,string encrypted)
             : this(type,address,model,encrypted,transport,LocalKey.Reveal) { }
-        internal RemoteCeoProvider(string type,string address,string model,string encrypted,HttpClient client,Func<string,string> decrypt)
+        public RemoteCeoProvider(string type,string address,string model,string encrypted,CeoRequestStats? stats,string ceo,int month)
+            : this(type,address,model,encrypted,transport,LocalKey.Reveal,stats,ceo,month) { }
+        internal RemoteCeoProvider(string type,string address,string model,string encrypted,HttpClient client,Func<string,string> decrypt,
+            CeoRequestStats? stats=null,string ceo="",int month=0)
         {
             this.client=client; this.decrypt=decrypt;
+            this.stats=stats; this.ceo=ceo; this.month=month;
             if (type!="openai" && type!="anthropic" || string.IsNullOrWhiteSpace(model) || string.IsNullOrWhiteSpace(encrypted) ||
                 !Uri.TryCreate(address,UriKind.Absolute,out var root) || !(root.Scheme=="https" || root.Scheme=="http" && root.IsLoopback) ||
                 root.UserInfo.Length!=0 || root.Query.Length!=0 || root.Fragment.Length!=0) throw new ArgumentException("config");
@@ -110,23 +156,41 @@ namespace Liandan.Ceo
                 messages.Add(new JsonObject {["role"]="system",["content"]=instruction});
             }
             messages.Add(new JsonObject {["role"]="user",["content"]=context.ToJsonString()});
-            request.Content=new StringContent(body.ToJsonString(),Encoding.UTF8,"application/json");
-            using var response=await client.SendAsync(request,HttpCompletionOption.ResponseHeadersRead,token).ConfigureAwait(false);
-            if (!response.IsSuccessStatusCode) throw new ProviderFailure("HTTP "+(int)response.StatusCode);
-            using var stream=await response.Content.ReadAsStreamAsync().ConfigureAwait(false);
-            using var bytes=new MemoryStream();
-            var buffer=new byte[4096];
-            int size;
-            while ((size=await stream.ReadAsync(buffer,0,buffer.Length,token).ConfigureAwait(false))>0)
+            string payload=body.ToJsonString();
+            request.Content=new StringContent(payload,Encoding.UTF8,"application/json");
+            var row=stats?.Begin(ceo,month,operation,Encoding.UTF8.GetByteCount(payload));
+            var watch=row==null?null:Stopwatch.StartNew();
+            string status="error"; long? usage=null; int outputBytes=0;
+            try
             {
-                if (bytes.Length+size>131072) throw new ProviderFailure("JSON");
-                bytes.Write(buffer,0,size);
+                Interlocked.Increment(ref sends);
+                using var response=await client.SendAsync(request,HttpCompletionOption.ResponseHeadersRead,token).ConfigureAwait(false);
+                if (!response.IsSuccessStatusCode) throw new ProviderFailure("HTTP "+(int)response.StatusCode);
+                using var stream=await response.Content.ReadAsStreamAsync().ConfigureAwait(false);
+                using var bytes=new MemoryStream();
+                var buffer=new byte[4096];
+                int size;
+                while ((size=await stream.ReadAsync(buffer,0,buffer.Length,token).ConfigureAwait(false))>0)
+                {
+                    if (bytes.Length+size>131072) throw new ProviderFailure("JSON");
+                    bytes.Write(buffer,0,size);
+                }
+                var envelope=JsonNode.Parse(Encoding.UTF8.GetString(bytes.ToArray()))!;
+                if (row!=null && envelope["usage"] is JsonObject counts)
+                {
+                    long? Tokens(string key) => counts[key] is JsonValue v && v.TryGetValue<long>(out var n) && n>=0 && n<=int.MaxValue ? n:null;
+                    usage=Tokens("total_tokens") ?? (Tokens("prompt_tokens")+Tokens("completion_tokens"))
+                        ?? (Tokens("input_tokens")+Tokens("output_tokens"));
+                }
+                string? result=anthropic?string.Concat(envelope["content"]!.AsArray().Where(n=>n?["type"]?.ToString()=="text").Select(n=>n!["text"]?.GetValue<string>())):
+                    envelope["choices"]?[0]?["message"]?["content"]?.GetValue<string>();
+                if (result==null || result.IndexOf(secret,StringComparison.Ordinal)>=0) throw new ProviderFailure("JSON");
+                status="ok"; outputBytes=Encoding.UTF8.GetByteCount(result);
+                return result;
             }
-            var envelope=JsonNode.Parse(Encoding.UTF8.GetString(bytes.ToArray()))!;
-            string? result=anthropic?string.Concat(envelope["content"]!.AsArray().Where(n=>n?["type"]?.ToString()=="text").Select(n=>n!["text"]?.GetValue<string>())):
-                envelope["choices"]?[0]?["message"]?["content"]?.GetValue<string>();
-            if (result==null || result.IndexOf(secret,StringComparison.Ordinal)>=0) throw new ProviderFailure("JSON");
-            return result;
+            catch(OperationCanceledException) {status="cancelled"; throw;}
+            catch(ProviderFailure failure) {status=failure.Message; throw;}
+            finally {if(row!=null) stats!.End(row,watch!.ElapsedMilliseconds,status,outputBytes,usage);}
         }
         public sealed class ProviderFailure : Exception { internal ProviderFailure(string category):base(category){} }
     }

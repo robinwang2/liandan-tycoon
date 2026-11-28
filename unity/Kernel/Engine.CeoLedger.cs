@@ -127,7 +127,7 @@ namespace Liandan.Kernel
             var talks = CurrentCeoMonth?["ceos"]?[id]?["talks"] as JsonArray;
             if (talks == null || index < 0 || index >= talks.Count) return false;
             var talk = talks[index]!;
-            if (talk.On("accepted") || !ValidTerms(talk["offer"])) return false;
+            if (talk.On("accepted") || talk.Str("status")=="rejected" || !ValidTerms(talk["offer"])) return false;
             talk["accepted"] = true;
             return true;
         }

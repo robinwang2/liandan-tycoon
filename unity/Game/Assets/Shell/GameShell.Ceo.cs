@@ -25,17 +25,48 @@ namespace Liandan.Shell
         readonly Dictionary<string,string> testResults=new Dictionary<string,string>();
         bool restoredTurn;
         internal bool MockCeos {get;private set;}
+        Autoplay? live;
+        internal string LiveSpeaker {get;private set;}="";
+        internal bool CeoReady(string id) => ceoTurn?.CanTalk(id)==true;
         int WaitSeconds => Mathf.Clamp((int?)aiSettings["wait"]??(int)Tables.Parameter("ceo.wait"),(int)Tables.Parameter("ceo.waitMin"),(int)Tables.Parameter("ceo.waitMax"));
         string Ai(string key) => Text("ceo."+key);
 
-        void InitCeos(bool auto,bool mock)
+        void InitCeos(bool auto,bool mock,Autoplay? liveDriver)
         {
+            live=liveDriver;
             MockCeos=auto && mock;
-            if (!auto)
+            if (!auto || live!=null)
             {
-                aiPath=Path.Combine(Application.persistentDataPath,"ldt_ai_local.json");
-                try { if (File.Exists(aiPath)) aiSettings=JsonNode.Parse(File.ReadAllText(aiPath))!.AsObject(); }
+                string source=Path.Combine(Application.persistentDataPath,"ldt_ai_local.json");
+                if (!auto) aiPath=source;
+                try { if (File.Exists(source)) aiSettings=JsonNode.Parse(File.ReadAllText(source))!.AsObject(); }
                 catch { aiSettings=new JsonObject(); }
+            }
+            if(live!=null)
+            {
+                var ids=Tables.Definition("RIVALS").AsArray().Select(r=>(string)r!["id"]!).ToArray();
+                var usable=Connections.Where(c=>ProviderFor(c.Key) is RemoteCeoProvider api && api.CanReadLocalKey()).Select(c=>c.Key).ToList();
+                if(usable.Count==0) throw new InvalidOperationException("设置中没有可用的 AI 对手接口");
+                var bound=ids.Where(id=>usable.Contains((string?)Bindings[id]??"")).ToArray();
+                string[] pair;
+                if(bound.Length<2)
+                {
+                    pair=ids.Take(2).ToArray();
+                    Bindings.Clear();
+                    foreach(string id in pair) Bindings[id]=usable[0];
+                }
+                else
+                {
+                    var shared=bound.GroupBy(id=>{
+                        var c=Connections[(string)Bindings[id]!]!;
+                        return ((string?)c["type"],((string)c["address"]!).TrimEnd('/'),(string?)c["model"]);
+                    }).FirstOrDefault(g=>g.Count()>=2);
+                    if(shared==null) throw new InvalidOperationException("已绑定的对手中没有两位使用同一接口地址和模型");
+                    pair=shared.Take(2).ToArray();
+                    foreach(string id in ids.Except(pair)) Bindings.Remove(id);
+                }
+                LiveSpeaker=pair[0];
+                live.RecordBindings(ids,pair,(string)Connections[(string)Bindings[pair[0]]!]!["model"]!);
             }
             if (MockCeos)
                 foreach (var id in new[]{"openbi","misan"})
@@ -52,11 +83,11 @@ namespace Liandan.Shell
             File.WriteAllText(temp,aiSettings.ToJsonString());
             if(File.Exists(aiPath)) File.Replace(temp,aiPath,null); else File.Move(temp,aiPath);
         }
-        ICeoProvider? ProviderFor(string? key)
+        ICeoProvider? ProviderFor(string? key,string id="",int month=0)
         {
             if (key==null || Connections[key] is not JsonObject c) return null;
             if (MockCeos) return new MockCeoProvider();
-            try {return new RemoteCeoProvider((string)c["type"]!,(string)c["address"]!,(string)c["model"]!,(string)c["cipher"]!);}
+            try {return new RemoteCeoProvider((string)c["type"]!,(string)c["address"]!,(string)c["model"]!,(string)c["cipher"]!,live?.Stats,id,month);}
             catch {return null;}
         }
         void EnsureCeoTurn()
@@ -68,7 +99,8 @@ namespace Liandan.Shell
             foreach (var rival in State.Snapshot["rivals"]!.AsArray())
             {
                 string id=(string)rival!["id"]!;
-                var api=ProviderFor((string?)Bindings[id]); if (api!=null) providers[id]=api;
+                if(live!=null && month>live.MonthLimit) break;
+                var api=ProviderFor((string?)Bindings[id],id,month); if (api!=null) providers[id]=api;
             }
             ceoTurn=new CeoTurn(State,providers,restoredTurn); restoredTurn=false;
         }
@@ -84,6 +116,7 @@ namespace Liandan.Shell
             if (State.CurrentCeoMonth!=null) Page("ceo-wait");
             await session.Finish(TimeSpan.FromSeconds(WaitSeconds));
             if (ceoTurn!=session) return;
+            live?.Settled(ceoMonth,session.Timeouts);
             if (State.Snapshot["over"]==null) Cue("toast");
             Pump();
         }
@@ -212,8 +245,12 @@ namespace Liandan.Shell
                 if(talk["offer"]!=null)
                 {
                     Label(parent,DescribeTerms(talk["offer"]!));
-                    Button(parent,"accept:"+index,Ai((bool)talk["accepted"]!?"accepted":"accept"),()=>{ceoTurn!.Accept(id,index);Store.SaveGame(State);Draw();},
-                        (bool?)talk["accepted"]!=true && ceoTurn!.CanTalk(id));
+                    bool declined=(string?)talk["status"]=="rejected";
+                    bool open=(bool?)talk["accepted"]!=true && !declined && ceoTurn!.CanTalk(id);
+                    Button(parent,"accept:"+index,Ai(declined?"rejected":(bool)talk["accepted"]!?"accepted":"accept"),()=>{ceoTurn!.Accept(id,index);Store.SaveGame(State);Draw();},open);
+                    if(open) Button(parent,"decline:"+index,Language.English?"Decline terms":"拒绝条款",()=>{
+                        talk["status"]="rejected"; Store.SaveGame(State); Draw();
+                    });
                 }
             }
             var input=new TextField(Ai("input")) {name="ceo-input",maxLength=State.CeoLimit("message")}; parent.Add(input);
@@ -238,7 +275,12 @@ namespace Liandan.Shell
                         Label(parent,name+" · "+Ai(p.Value!["decision"]!.ToString())+" · "+DisplayTables.CeoActionName(p.Value["action"]?.ToString()??""));
                     }
                     foreach(var line in r["report"]!.AsArray())
-                        Label(parent,line!["ref"]+" "+Ai((string)line["status"]!)+" "+(line["terms"]!=null ? DescribeTerms(line["terms"]!)+" " : "")+line["reason"]);
+                    {
+                        string reference=(string)line!["ref"]!;
+                        string[] parts=reference.Split('/');
+                        var talk=parts.Length==3 ? months[parts[0].Replace("month-","")]?["ceos"]?[parts[1]]?["talks"]?.AsArray().FirstOrDefault(t=>(string?)t!["id"]==reference) : null;
+                        Label(parent,reference+" "+talk?["player"]+" "+Ai((string)line["status"]!)+" "+(line["terms"]!=null ? DescribeTerms(line["terms"]!)+" " : "")+line["reason"]);
+                    }
                 }
             }));
         }

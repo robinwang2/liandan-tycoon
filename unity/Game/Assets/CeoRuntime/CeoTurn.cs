@@ -59,6 +59,7 @@ namespace Liandan.Ceo
         readonly CancellationTokenSource lifetime=new CancellationTokenSource();
         readonly bool replay;
         bool closing,disposed;
+        public int Timeouts { get; private set; }
         public bool CanTalk(string id) => !replay && !closing && !disposed && providers.ContainsKey(id) && !speaking.Contains(id);
         public CeoTurn(GameState state,Dictionary<string,ICeoProvider> providers,bool restored=false)
         {
@@ -125,6 +126,7 @@ namespace Liandan.Ceo
                 var speaker=providers[id];
                 var reply=CeoProtocol.Request(speaker,"talk",input,cancel.Token);
                 var winner=await Task.WhenAny(reply,Task.Delay(timeout,cancel.Token));
+                if (winner!=reply && !lifetime.IsCancellationRequested) Timeouts++;
                 cancel.Cancel();
                 if (disposed || closing || !providers.TryGetValue(id,out var active) || !ReferenceEquals(active,speaker)) return false;
                 state.CompleteTalk(row,winner==reply?await reply:null);
@@ -159,6 +161,7 @@ namespace Liandan.Ceo
             if (disposed) return;
             Capture();
             var record=state.CurrentCeoMonth!;
+            Timeouts+=jobs.Count;
             if (!deadline.IsCompleted)
             {
                 var input=state.PreviewRivalTurn();
@@ -171,6 +174,7 @@ namespace Liandan.Ceo
                 var judge=CeoProtocol.Request(providers[judgeId],"judge",input,budget.Token);
                 if (await Task.WhenAny(judge,deadline)==judge && !disposed)
                     record["ruling"]=state.CleanCeoRuling(await judge);
+                else if (!disposed) Timeouts++;
             }
             budget.Cancel(); lifetime.Cancel();
             if (!disposed) state.EndMonth();

@@ -31,9 +31,33 @@ node tools/unity/run.mjs ceo-shots 2026 $ceoShots 3 1600x900
 | `ceo-negotiation.png` | 进入 OpenBI 的「他怎么看你」并谈判。第一轮联合公关有明确条款，点接受后显示双方已确认。拒绝和闲聊都只生成对话。手动试玩另核对隐藏一条回复后仍能查看条款。 |
 | `ceo-report.png` | 月末后从新闻记录页打开「对手月报」，核对实际行动、已履约的约定、具体数值、理由与空谈。下一月回到 CEO 详情，核对记忆和好感。 |
 
-## 真人接口联调
+## 真实接口自动联调（一个 Key）
 
-玩家在「设置 → AI 对手」本机录入两组测试凭据。OpenAI 兼容地址填到 API 根路径，通常以 `/v1` 结尾。Anthropic Messages 示例根地址为 `https://api.anthropic.com/v1`。两者均需填写账号可调用的模型 ID。点测试核对结果和耗时，分别绑定两位 CEO，第三位选决策树。重新启动播放器，核对密钥尾号、接口绑定和测试结果。真实 Key 只在本机输入。
+Claude 在保存过接口的 Windows 用户图形会话中，从仓库根目录运行以下命令。重新构建完整版播放器，以便它识别 `-ceo-live`。
+
+```powershell
+node tools/unity/run.mjs build-game
+if ($LASTEXITCODE -ne 0) { throw "播放器构建失败" }
+$shots = "unity/.build/ceo-live-$(Get-Date -Format yyyyMMdd-HHmmss)"
+node tools/unity/run.mjs ceo-live 2026 $shots 3 1600x900
+```
+
+播放器从「设置 → AI 对手」读取本机接口、模型及等待秒数，密钥沿用 Windows CurrentUser 解密。若仅零至一位对手有有效绑定，临时将列表中的第一个有效接口用于前两家公司。已有多位绑定时，按对手顺序选择使用相同协议、地址及模型的两位。其他对手使用决策树。联调绑定仅存在于内存，试玩使用独立存档。命令行无需填写地址、模型或 Key。
+
+首月向第一位接入的 CEO 提议联合公关，接受其返回的白名单条款。第二月提出独占收益并明确拒绝替代条件，收到反提案时点击「拒绝条款」。第三月询问对方如何放松。指定更多月份时继续闲聊。每月从下一回合的月报和 CEO 详情核对刚结束的月份。
+
+| 截图目录中的产物 | 核对内容 |
+| --- | --- |
+| `bindings.json` | 试玩模型、谈判对象、六家公司各自的决策来源。 |
+| `month-01-negotiation.png`、`month-01-report.png`、`month-01-ceo.png` | 当月谈判、结算后的对手月报和 CEO 详情。每月三张，三个月共九张。 |
+| `month-XX-talks.json`、`month-XX-journal.json` | 玩家原话、回复、条款、确认状态、每家实际行动、裁定、收据及月报。用会谈 ID 对照月报的 `ref`。首月须有且仅有一条对应的 `applied`，谈崩和闲聊都应无入账。 |
+| `month-XX-before.json`、`month-XX-after.json`、`save/ldt_save_v1.json` | 月结输入、进入下一轮事件前的实际完整状态、最后一次月结的磁盘存档。 |
+| `verification.json` | 从最终存档取出各月记录，逐字段比较每月回放与实际快照，再比较最终存档字段。成功时 `verifiedMonths` 覆盖所有月份、`replayNetworkRequests` 为 0、`retryReceipt` 为 `month-1`、`retryUnchanged` 为 true。重交在首月仍是当前月时执行。 |
+| `requests.json`、`player.log` | 每次 HTTP 请求的月份、CEO、操作、耗时（ms）和结果，合计超时与决策回退次数。有 usage 的请求按接口数字累计，其余按请求及回复的 UTF-8 字节数除以四估算。被新提案替代的请求可显示为 cancelled。 |
+
+成功时命令退出码为 0，并检查 PNG 签名及所选分辨率。接口超时、模型拒绝首月提议或裁定未兑现等情况会留下已生成的记录。运行器会将不满足验收的局判为失败，详情见 `requests.json` 的 `issues` 和 `player.log`。
+
+## 月末结算规则
 
 玩家回合开始时并行发起决策。接受新条款时只刷新签约一方的提案。月末等待预算包含裁定请求，如仍有未完成的决策，保留一半时间给裁定。总 Agent 按对手顺序优先使用有提案的已配置接口。裁定超时的已确认约定保留为待履行，可在以后月份引用。读入游戏时，当前月只使用已记录的输入，从进入下一个玩家回合起才恢复新请求。
 

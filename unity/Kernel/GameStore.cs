@@ -91,7 +91,7 @@ namespace Liandan.Kernel
             return state;
         }
         // 对拍快照保留特殊数，磁盘存档则遵循浏览器 JSON.stringify 的省略与 null 规则。
-        internal string SaveJson()
+        public string SaveJson()
         {
             var root = JsonNode.Parse(ToSnapshotJson())!;
             JsonNode? Clean(JsonNode? node)

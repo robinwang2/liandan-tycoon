@@ -79,10 +79,12 @@ namespace Liandan.Shell
                 Root = doc.rootVisualElement;
                 Transition = new ThemeFx(doc);
                 SuppressThemeFx = auto;
-                captureDirectory=driver?.LanguageShots==true || args.Contains("-ceo-mock") ? null : driver?.Shots;
+                captureDirectory=driver?.LanguageShots==true || args.Contains("-ceo-mock") || driver?.Live==true ? null : driver?.Shots;
                 InitSettings(auto || eggShots != null, driver?.LanguageShots == true ? driver.SaveDirectory : null);
 #if !LIANDAN_TRIAL
-                InitCeos(auto,args.Contains("-ceo-mock"));
+                InitCeos(auto,args.Contains("-ceo-mock"),driver?.Live==true?driver:null);
+#else
+                if(driver?.Live==true) throw new InvalidOperationException("真实接口联调需要完整版播放器");
 #endif
                 Root.styleSheets.Add(Required<StyleSheet>("Shell")); Root.AddToClassList("shell");
                 Root.style.unityFontDefinition = FontDefinition.FromSDFFont(Required<UnityEngine.TextCore.Text.FontAsset>("ShellFont"));

@@ -79,8 +79,10 @@ async function run() {
     }
     checkMix(shots); return;
   }
-  if (mode === 'autoplay' || mode === 'i18n-shots' || mode === 'ceo-shots') {
-    const bilingual = mode === 'i18n-shots', ceo = mode === 'ceo-shots';
+  if (['autoplay','i18n-shots','ceo-shots','ceo-live'].includes(mode)) {
+    const live = mode === 'ceo-live', bilingual = mode === 'i18n-shots', ceo = mode === 'ceo-shots' || live;
+    if (live && (extra.length !== 3 || !['1280x720','1600x900','1920x1080'].includes(extra[2]) || !/^\d+$/.test(extra[1]) || Number(extra[1]) < 3 || Number(extra[1]) > 72))
+      throw new Error('用法：ceo-live <整数种子> <全新或空截图目录> <3 至 72 个月> <1280x720|1600x900|1920x1080>');
     const size = extra.length > 1 && ['1280x720', '1600x900', '1920x1080'].includes(extra.at(-1)) ? extra.pop() : '1600x900';
     const [width, height] = size.split('x');
     const [shotsArg, months = ceo ? '3' : undefined] = extra;
@@ -92,14 +94,29 @@ async function run() {
     mkdirSync(shots, { recursive: true });
     if (readdirSync(shots).length) throw new Error('截图目录必须为空，以免混入旧截图');
     const log = join(shots, 'player.log');
-    const proc = spawnSync(exe, ['-autoplay', input, '-shots', shots, ...(ceo ? ['-ceo-mock'] : []), ...(bilingual ? ['-i18n-shots'] : []), ...(months ? ['-months', months] : []), '-screen-width', width, '-screen-height', height, '-screen-fullscreen', '0', '-logFile', log], { cwd: project, stdio: 'inherit', timeout: 15 * 60 * 1000 });
+    const proc = spawnSync(exe, ['-autoplay', input, '-shots', shots, ...(ceo ? [live ? '-ceo-live' : '-ceo-mock'] : []), ...(bilingual ? ['-i18n-shots'] : []), ...(months ? ['-months', months] : []), '-screen-width', width, '-screen-height', height, '-screen-fullscreen', '0', '-logFile', log], { cwd: project, stdio: 'inherit', timeout: (live ? 5 + 5 * Number(months) : 15) * 60 * 1000 });
     const images = readdirSync(shots).filter(name => name.endsWith('.png')).sort();
     for (const image of images) console.log(join(shots, image));
     const output = existsSync(log) ? readFileSync(log, 'utf8') : '';
     const failure = output.match(/^Liandan autoplay FAILED:.*$/m);
     if (failure) throw new Error(failure[0] + '\n' + log);
     const required = [];
-    if (ceo) required.push('ai-settings','ceo-negotiation','ceo-report');
+    if (live) {
+      if (proc.error || proc.status !== 0 || !output.includes('Liandan autoplay OK:')) throw proc.error || new Error('真实联调未完成：'+log);
+      const json = name => JSON.parse(readFileSync(join(shots,name+'.json'),'utf8').replace(/^\uFEFF/,''));
+      const verification=json('verification'), stats=json('requests');
+      if (verification.replayNetworkRequests !== 0 || verification.saveFieldsEqual !== true || verification.retryUnchanged !== true || verification.retryReceipt !== 'month-1' ||
+          verification.verifiedMonths.length !== Number(months) || !stats.requestCount || stats.issues.length || stats.requests.some(r=>!Number.isFinite(r.ms)))
+        throw new Error('回放、重试或请求统计验收失败：'+shots);
+      for (let month=1;month<=Number(months);month++) {
+        const prefix='month-'+String(month).padStart(2,'0');
+        for(const name of ['negotiation','report','ceo']) required.push(prefix+'-'+name);
+        if (!json(prefix+'-talks').length || json(prefix+'-journal').receipt!=='month-'+month || verification.verifiedMonths[month-1]!==month)
+          throw new Error('缺少当月会谈、收据或回放：'+prefix);
+      }
+      console.log(`请求 ${stats.requestCount} 次，超时 ${stats.timeouts}，决策树回退 ${stats.decisionFallbacks}，token 合计 ${stats.totalTokens}（其中接口 usage ${stats.usageTokens}）。逐次耗时见 requests.json。`);
+    }
+    else if (ceo) required.push('ai-settings','ceo-negotiation','ceo-report');
     else if (bilingual) {
       for (const page of ['title','main','event','end']) required.push(page+'-zh', page+'-en');
     } else {
