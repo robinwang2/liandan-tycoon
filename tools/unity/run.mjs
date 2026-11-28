@@ -79,11 +79,11 @@ async function run() {
     }
     checkMix(shots); return;
   }
-  if (mode === 'autoplay' || mode === 'i18n-shots') {
-    const bilingual = mode === 'i18n-shots';
+  if (mode === 'autoplay' || mode === 'i18n-shots' || mode === 'ceo-shots') {
+    const bilingual = mode === 'i18n-shots', ceo = mode === 'ceo-shots';
     const size = extra.length > 1 && ['1280x720', '1600x900', '1920x1080'].includes(extra.at(-1)) ? extra.pop() : '1600x900';
     const [width, height] = size.split('x');
-    const [shotsArg, months] = extra;
+    const [shotsArg, months = ceo ? '3' : undefined] = extra;
     if (bilingual && months !== undefined) throw new Error('用法：i18n-shots <整数种子> <空目录> [分辨率]');
     if (!/^-?\d+$/.test(input || '') || Number(input) < -2147483648 || Number(input) > 2147483647 || !shotsArg || extra.length > 2 || (months !== undefined && (!/^\d+$/.test(months) || Number(months) < 1 || Number(months) > 2147483647)))
       throw new Error('用法：autoplay <整数种子> <全新或空截图目录> [月数] [1280x720|1600x900|1920x1080]');
@@ -92,14 +92,15 @@ async function run() {
     mkdirSync(shots, { recursive: true });
     if (readdirSync(shots).length) throw new Error('截图目录必须为空，以免混入旧截图');
     const log = join(shots, 'player.log');
-    const proc = spawnSync(exe, ['-autoplay', input, '-shots', shots, ...(bilingual ? ['-i18n-shots'] : []), ...(months ? ['-months', months] : []), '-screen-width', width, '-screen-height', height, '-screen-fullscreen', '0', '-logFile', log], { cwd: project, stdio: 'inherit', timeout: 15 * 60 * 1000 });
+    const proc = spawnSync(exe, ['-autoplay', input, '-shots', shots, ...(ceo ? ['-ceo-mock'] : []), ...(bilingual ? ['-i18n-shots'] : []), ...(months ? ['-months', months] : []), '-screen-width', width, '-screen-height', height, '-screen-fullscreen', '0', '-logFile', log], { cwd: project, stdio: 'inherit', timeout: 15 * 60 * 1000 });
     const images = readdirSync(shots).filter(name => name.endsWith('.png')).sort();
     for (const image of images) console.log(join(shots, image));
     const output = existsSync(log) ? readFileSync(log, 'utf8') : '';
     const failure = output.match(/^Liandan autoplay FAILED:.*$/m);
     if (failure) throw new Error(failure[0] + '\n' + log);
     const required = [];
-    if (bilingual) {
+    if (ceo) required.push('ai-settings','ceo-negotiation','ceo-report');
+    else if (bilingual) {
       for (const page of ['title','main','event','end']) required.push(page+'-zh', page+'-en');
     } else {
       required.push('01-title','02-wizard','03-month-1','04-event','05-result','menu','settings','theme-default','theme-soviet','theme-rose','theme-cold','tutorial-tip','illustrated-event',
@@ -114,14 +115,14 @@ async function run() {
       if (!months || Number(months) >= 2) required.push('rival-ceos');
       if (!months) required.push('07-ending');
     }
-    if (proc.error || proc.status !== 0 || (!bilingual && !output.includes('Liandan audio coverage:')) || !output.includes('Liandan autoplay OK:') || required.some(name => !images.includes(name + '.png')))
+    if (proc.error || proc.status !== 0 || (!bilingual && !ceo && !output.includes('Liandan audio coverage:')) || !output.includes('Liandan autoplay OK:') || required.some(name => !images.includes(name + '.png')))
       throw proc.error || new Error('试玩或截图未完成：' + log);
     for (const name of images) {
       const png = readFileSync(join(shots, name));
       const actual = `${png.readUInt32BE(16)}x${png.readUInt32BE(20)}`;
       if (png.subarray(0,8).toString('hex') !== '89504e470d0a1a0a' || actual !== size) throw new Error(`${name} 实际为 ${actual}，要求 ${size}`);
     }
-    if (!bilingual) checkMix(shots);
+    if (!bilingual && !ceo) checkMix(shots);
     return;
   }
   if ((!methods.has(mode) && mode !== 'run-probe') || extra.length || (input && !checking && !motionShots && !endingShots))

@@ -17,7 +17,7 @@ namespace Liandan.Kernel
         private bool OwnModel => Snapshot.On("ownModel");
         public double MyCap => Cap(BaseE + E);
         public bool SprintIdle => Block("sprint")==null;
-        public double FurnaceGain => Snapshot["furnace"].On("on") ? Max(0,gpu-InferNeed)*ResearchEff*D("DATA_SOURCES")[Snapshot["furnace"].Str("data")].N("mult") : 0;
+        public double FurnaceGain => Snapshot["furnace"].On("on") ? Max(0,gpu+LeaseCapacity-InferNeed)*ResearchEff*D("DATA_SOURCES")[Snapshot["furnace"].Str("data")].N("mult") : 0;
         public double FurnaceCapChange => Cap(BaseE+E+FurnaceGain)-MyCap;
         private double QualityCeiling => P("quality.ceil0") + P("quality.ceilK") * UsedCap;
         private double CodeGain(JsonNode? p) => (p.N("基础") + A.N("tech") * p.N("每点技术")) * Max(p.N("最低比例"), 1 - quality / QualityCeiling);
@@ -78,6 +78,7 @@ namespace Liandan.Kernel
                 "sprint" when tables.Features.Keys.All(k => Rows("feats").Any(f => f.ToString() == k)) => ButtonText("sprint.allDone"),
                 "office" when NextOffice > MaxOffice => ButtonText("office.block"),
                 "raise" when stage >= LastRound => ButtonText("raise.ipo"),
+                "headhunt" when Snapshot["ceoContracts"]!=null && ActiveContracts("truce").Any() => Tx("ceo.truce"),
                 "raise" when since < p.N("间隔") => ButtonText("raise.wait", ("月", p.N("间隔") - since)),
                 "roadshow" when stage >= LastRound => ButtonText("roadshow.noRound"),
                 "roadshow" when raiseBoost >= p.N("上限") => ButtonText("roadshow.max"),

@@ -16,7 +16,7 @@ const FILES = {
   'src/ui/ui.js': ['ut', 'uh', 'ivh', 'lines', 'text', 'vt'], 'src/ui/tutorial.js': ['text'],
 };
 // 键是拼出来的（代码里看不到完整的键）：这些前缀下的键都算有人用；后面是这些键允许出现的 {变量}
-const DYNAMIC = { 'chip.': [], 'fx.staff.': [], 'ideo.end.': [], 'ui.end.': ['月数'], 'ui.rtab.': [], 'ideo.page.result.': [], 'tut.': ['流血线', '监管线'] };
+const DYNAMIC = { 'ceo.': ['月','量','值','次数','上限'], 'chip.': [], 'fx.staff.': [], 'ideo.end.': [], 'ui.end.': ['月数'], 'ui.rtab.': [], 'ideo.page.result.': [], 'tut.': ['流血线', '监管线'] };
 
 function skipString(s, i) {
   const q = s[i]; i++;

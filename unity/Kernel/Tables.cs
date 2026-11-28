@@ -89,6 +89,7 @@ namespace Liandan.Kernel
             }
         }
         public JsonNode Definition(string key) => Definitions[key]!.DeepClone();
+        public string CeoActionName(string id) => RivalCeo["MOVES"]?[id].Str("name",id) ?? id;
         public double Parameter(string key) => Parameters.N(key);
         public string Text(string key, bool bay, params (string key, object value)[] vars)
         {

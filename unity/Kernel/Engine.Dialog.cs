@@ -100,6 +100,7 @@ namespace Liandan.Kernel
                 string fn = afterEffect == null ? o.Str("fn") : "";
                 var p = o["p"];
                 if (!Condition(o["when"]) || !ShowOption(id, fn, p, ctx)) continue;
+                if (id == "rival_leakage" && o["fx"].Str("staff") == "gainRes" && NoPoach(ctx.Str("rival"))) continue;
                 var option = Obj(("label", Format(o.Str("label"))), ("hint", Format(o.Str("hint"))));
                 bool script = o.On("noTip") || fn.Length > 0 && fn != "never" && fn != "support" && fn != "safe";
                 if (!script && o["side"] != null) option["side"] = o["side"]!.DeepClone();
@@ -116,6 +117,7 @@ namespace Liandan.Kernel
                 {
                     bool win = roll && Random() < Probability();
                     var branch = roll ? o[win ? "ok" : "fail"]! : o;
+                    (CurrentCeoMonth?["playerActions"] as JsonArray)?.Add(Obj(("event",id),("option",ev["options"]!.AsArray().IndexOf(o)),("rival",ctx["rival"]),("won",win)));
                     string? extra = null;
                     if (afterEffect == null) RunOption(id, fn, win, branch["fx"], ctx, p, ep, vars);
                     else { ApplyEffects(branch["fx"], ctx); extra = afterEffect(o, win); }

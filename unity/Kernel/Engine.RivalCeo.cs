@@ -23,6 +23,7 @@ namespace Liandan.Kernel
             foreach (var pair in tables.RivalCeo["MOVES"]!.AsObject())
             {
                 var move = pair.Value!;
+                if (pair.Key == "poach" && NoPoach(rival.Str("id"))) continue;
                 if (RivalBudget(rival) < move.N("cost") || !Condition(move["when"])) continue;
                 bool cooling = false;
                 for (int age = 1; age <= move.N("cd") && !cooling; age++)
@@ -72,14 +73,24 @@ namespace Liandan.Kernel
             return menu[menu.Length - 1].Str("id");
         }
 
-        private void RunRivalTurn()
+        private void RunRivalTurn(JsonObject? month = null)
         {
             int stream = (int)rs;
             foreach (var rival in Rows("rivals"))
             {
                 double roll = NextRandom(ref stream);
                 var menu = AvailableRivalMoves(rival).ToArray();
-                if (menu.Length != 0) ExecuteRivalAction(rival.Str("id"), DecideRivalMove(rival, menu, roll), (int)t);
+                string id = rival.Str("id");
+                var record = month?["ceos"]?[id];
+                string proposed = record.Str("proposal");
+                bool external = record.On("connected") && menu.Any(move => move.Str("id") == proposed);
+                if (menu.Length > 0)
+                    ExecuteRivalAction(id, external ? proposed : DecideRivalMove(rival, menu, roll), (int)t);
+                if (record != null)
+                {
+                    record["action"] = rival["moves"]?[MonthKey((int)t)]?.DeepClone();
+                    record["decision"] = external ? "external" : record.On("connected") ? "fallback" : "treeAction";
+                }
             }
         }
 
@@ -93,7 +104,7 @@ namespace Liandan.Kernel
                 .Replace("{月份}", last.Key).Replace("{行动}", move.Str("name"));
             string opinion = labels["opinion"].Str("text").Replace("{好感}", Js.Fixed(rival.N("rel"), 0))
                 .Replace("{信任}", Js.Fixed(RivalTrust(rival), 0));
-            return Js.Obj(("style", style), ("recent", recent), ("opinion", opinion));
+            return Js.Obj(("id", rival.Str("id")), ("style", style), ("recent", recent), ("opinion", opinion));
         }
     }
 }
