@@ -27,7 +27,7 @@ namespace Liandan.Shell
                 office.Initialize(camera);
                 var args=System.Environment.GetCommandLineArgs();
                 if(System.Array.IndexOf(args,"-visual-scenes")>=0 && System.Array.IndexOf(args,"-before-office-light")>=0)return camera;
-                light.intensity=.95f;
+                light.intensity=1.04f;
 #if UNITY_6000_0_OR_NEWER || LIANDAN_URP
                 camera.allowHDR=true;
                 var cameraData=camera.gameObject.AddComponent<UnityEngine.Rendering.Universal.UniversalAdditionalCameraData>();
@@ -37,8 +37,8 @@ namespace Liandan.Shell
                 var tone=volume.profile.Add<UnityEngine.Rendering.Universal.Tonemapping>();
                 tone.mode.Override(UnityEngine.Rendering.Universal.TonemappingMode.ACES);
                 var grade=volume.profile.Add<UnityEngine.Rendering.Universal.ColorAdjustments>();
-                grade.postExposure.Override(-.25f);
-                grade.saturation.Override(5f);
+                grade.postExposure.Override(.48f);
+                grade.saturation.Override(-12f);
 #endif
                 RenderSettings.ambientMode=UnityEngine.Rendering.AmbientMode.Trilight;
                 RenderSettings.ambientSkyColor=new Color(.48f,.54f,.62f);

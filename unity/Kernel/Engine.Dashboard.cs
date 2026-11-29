@@ -9,6 +9,7 @@ namespace Liandan.Kernel
 {
     public sealed partial class GameState
     {
+        public double MonthlyActionPoints => P("ap.base") + (A.N("mgmt") >= P("ap.mgmtLine") ? P("ap.mgmtBonus") : 0) + Mod("apAdd");
         public int StoryLength => StoryStages.Count;
         public double DirtTotal => Rows("dirt").Sum(row=>row.N("sev"));
         public string StoryMeters() => BarsLine();

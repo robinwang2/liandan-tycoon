@@ -103,7 +103,7 @@ namespace Liandan.Kernel
             Schedule("leather_rumor", Integer(P("event.leatherFrom"), P("event.leatherTo")));
             ideoAt = Integer(P("ideo.entry.from"), P("ideo.entry.to"));
             RefreshCandidates();
-            ap = P("ap.base") + (A.N("mgmt") >= P("ap.mgmtLine") ? P("ap.mgmtBonus") : 0) + Mod("apAdd");
+            ap = MonthlyActionPoints;
             if (setup.On("tutorial")) Snapshot["tut"] = Obj(("on", true), ("open", new JsonObject()), ("queue", new JsonArray()), ("dirt0", List("dirt").Count));
             News(Tx("news.founded", ("公司", Company.Name), ("地区", region.Str("name")), ("办公室", OfficeName())));
         }

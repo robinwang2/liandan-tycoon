@@ -78,7 +78,7 @@ namespace Liandan.Shell
             // 使用当前 URP 实例的渲染比例，不改变窗口和 UI 的分辨率。
             var pipeline=GraphicsSettings.currentRenderPipeline; if(pipeline!=null)pipeline.GetType().GetProperty("renderScale")?.SetValue(pipeline,Mathf.Clamp(Pref("scale",100),50,150)/100f);
         }
-        private void Update(){PumpRecording();if(Root==null)return;CaptureCeo();Transition.Tick();if(Input.anyKeyDown)UnlockSound();if(Time.unscaledTimeAsDouble>=sceneAt)UpdateSoundScene();HandleKeys();elapsed+=Time.unscaledDeltaTime;frames++;if(elapsed<1)return;float fps=frames/elapsed;
+        private void Update(){PumpRecording();if(Root==null)return;UpdatePanelScale();CaptureCeo();Transition.Tick();if(Input.anyKeyDown)UnlockSound();if(Time.unscaledTimeAsDouble>=sceneAt)UpdateSoundScene();HandleKeys();elapsed+=Time.unscaledDeltaTime;frames++;if(elapsed<1)return;float fps=frames/elapsed;
             if(fpsLabel?.panel!=null)fpsLabel.text=Mathf.RoundToInt(fps)+" FPS";
             if(ScreenId=="main" && Pref("auto",1)!=0 && fps<23)slowTime+=elapsed;else slowTime=0;
             if(slowTime>=5 && effectiveTier>0){ApplyGraphics(effectiveTier-1);slowTime=0;}frames=0;elapsed=0;
@@ -93,7 +93,7 @@ namespace Liandan.Shell
         }
         private void Resume(GameState save) { PrepareResume(save); Pump(); }
         private string settingsReturn = "menu";
-        private void OpenSettings() { settingsReturn = ScreenId; Page("settings"); }
+        internal void OpenSettings() { settingsReturn = ScreenId; Page("settings"); }
         private void CloseSettings() => Page(settingsReturn);
         internal void SetLanguage(bool english)
         {

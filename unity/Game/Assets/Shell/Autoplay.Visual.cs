@@ -12,10 +12,26 @@ namespace Liandan.Shell
     internal sealed partial class Autoplay
     {
         string? visualManifest;
+        float VisibleScene(int maxUiAlpha)
+        {
+            var previous=RenderTexture.active;
+            var pixels=new Texture2D(uiTarget.width,uiTarget.height,TextureFormat.RGBA32,false);
+            try
+            {
+                RenderTexture.active=uiTarget;
+                pixels.ReadPixels(new Rect(0,0,pixels.width,pixels.height),0,0,false);
+                var data=pixels.GetRawTextureData<Color32>();
+                int visible=0;
+                for(int i=0;i<data.Length;i++) if(data[i].a<=maxUiAlpha) visible++;
+                return (float)visible/data.Length;
+            }
+            finally { RenderTexture.active=previous; UnityEngine.Object.Destroy(pixels); }
+        }
         IEnumerator VisualScreens()
         {
             var file=Path.GetFullPath(visualManifest!);
             var manifest=JsonNode.Parse(File.ReadAllText(file))!.AsObject();
+            var limits=JsonNode.Parse(File.ReadAllText(Path.Combine(Path.GetDirectoryName(file)!,"thresholds.json")))!;
             game.SetVisualGraphics();
             game.SetLanguage(auditEnglish);
             var office=auditCamera.GetComponent<Office>();
@@ -49,13 +65,21 @@ namespace Liandan.Shell
                 yield return null;
                 var errors=office.AuditView(id);
                 var boxes=new JsonObject();
-                foreach(var (key,cls) in new[]{("top","bar"),("left","left"),("right","right"),("modal","panel")})
+                if(auditCamera.rect!=new Rect(0,0,1,1)) errors.Add("Office camera does not cover the screen");
+                foreach(var (key,cls) in new[]{("top","bar"),("left","left"),("right","right"),("focus","tutorial"),
+                    ("ticker","ticker"),("furnace","furnace-widget"),("product","product-widget"),("save","save-corner"),("modal","panel")})
                 {
                     var element=game.Root.Q(className:cls);
                     if(element==null){boxes[key]=null;continue;}
                     var rect=element.worldBound;var root=game.Root.worldBound;
                     float sx=AuditSize.x/root.width,sy=AuditSize.y/root.height;
                     boxes[key]=new JsonArray((rect.x-root.x)*sx,(rect.y-root.y)*sy,rect.width*sx,rect.height*sy);
+                }
+                var fonts=new JsonObject();
+                foreach(var (key,cls) in new[]{("action","action-desc"),("rank","rank-model"),("focus","focus-body"),("ticker","ticker"),("dialog","sprint-copy"),("choice","choice-note")})
+                {
+                    var label=game.Root.Q<TextElement>(className:cls);
+                    fonts[key]=label==null?null:JsonValue.Create(label.resolvedStyle.fontSize*AuditSize.y/game.Root.worldBound.height);
                 }
                 var anchors=new JsonArray();
                 foreach(var world in new[]{Vector3.zero,new Vector3(4,2,0),new Vector3(0,2,-4)})
@@ -65,7 +89,7 @@ namespace Liandan.Shell
                 }
                 SaveAuditPng(id);
                 File.WriteAllText(Path.Combine(shots,id+".json"),new JsonObject{
-                    ["anchors"]=anchors,["boxes"]=boxes,["month"]=game.State.Snapshot["t"]!.DeepClone(),["rng"]=game.State.Snapshot["rs"]!.DeepClone(),
+                    ["anchors"]=anchors,["boxes"]=boxes,["fonts"]=fonts,["sceneVisible"]=VisibleScene((int)limits["maxUiAlpha"]!),["month"]=game.State.Snapshot["t"]!.DeepClone(),["rng"]=game.State.Snapshot["rs"]!.DeepClone(),
                     ["errors"]=new JsonArray(errors.Select(msg=>(JsonNode)JsonValue.Create(msg)!).ToArray())
                 }.ToJsonString());
                 if(errors.Count!=0)throw new InvalidOperationException(string.Join("\n",errors));

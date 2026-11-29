@@ -21,7 +21,11 @@ if (comparing && (webOnly || outputIndex===-1)) throw Error('--compare requires 
 const write = (file,value) => fs.writeFile(file,JSON.stringify(value,null,2)+'\n');
 const html = text => String(text).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;');
 const fingerprint = fixtureId();
-const parts = ['top','left','right','modal'];
+// Names match Autoplay.Visual.cs. Conditional elements must agree on both sides.
+const parts = {top:'.top',left:'.left',right:'.right',focus:'.focus-card',furnace:'.widgets .furnace',
+  product:'.widgets .furnace + .w',ticker:'.bottom .ticker',save:'.slot-entry',modal:'.veil .pdx'};
+const bodyText = {action:'.act .bd small',rank:'.lb .nm small',focus:'.focus-card p',ticker:'.ticker span',dialog:'.pdx-text',choice:'.pcard small'};
+const expectedPart = (key,scene) => key==='modal' ? !!scene.action : key==='focus' ? !scene.action : true;
 
 async function captureWeb() {
   const require = createRequire(import.meta.url);
@@ -59,21 +63,31 @@ async function captureWeb() {
             await Promise.all([...document.images].map(image=>image.decode().catch(()=>{})));
             await new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done)));
           });
-          const {boxes,anchors}=await page.evaluate(()=>{
-            const selectors={top:'.top',left:'.left',right:'.right',modal:'.veil .pdx'};
+          const {boxes,anchors,fonts}=await page.evaluate(([selectors,textSelectors])=>{
             const stage=window.__game.office.debug.stage;
             const anchors=[[0,0,0],[4,2,0],[0,2,4]].map(x=>{const p=new stage.THREE.Vector3(...x).project(stage.cam);return [(1+p.x)/2,(1-p.y)/2];});
             const boxes=Object.fromEntries(Object.entries(selectors).map(([name,selector])=>{
               const r=document.querySelector(selector)?.getBoundingClientRect();
               return [name,r?[r.x,r.y,r.width,r.height]:null];
             }));
-            return {boxes,anchors};
-          });
+            const fonts=Object.fromEntries(Object.entries(textSelectors).map(([key,selector])=>{
+              const el=document.querySelector(selector);
+              return [key,el?parseFloat(getComputedStyle(el).fontSize)*el.currentCSSZoom:null];
+            }));
+            return {boxes,anchors,fonts};
+          },[parts,bodyText]);
           if(!boxes.top || !boxes.left || !boxes.right || !!boxes.modal!==!!scene.action) throw Error('Missing web layout '+scene.id);
           const file=path.join(folder,scene.id);
           await page.screenshot({path:file+'.png',animations:'disabled',timeout:90000});
           const baseline=await measure(file+'.png',size);
-          await write(file+'.json',{fixture:fingerprint,month:save.t,rng,boxes,anchors,baseline,errors:[]});
+          // Render the actual HUD on transparency, keeping the layout and backdrop filters.
+          const mask=await page.screenshot({omitBackground:true,animations:'disabled',
+            style:'html,body { background:transparent !important } #scene { visibility:hidden !important }'});
+          const alpha=await sharp(mask).ensureAlpha().extractChannel(3).raw().toBuffer();
+          let visible=0;
+          for(const a of alpha) if(a<=limits.maxUiAlpha) visible++;
+          await write(file+'.json',{fixture:fingerprint,month:save.t,rng,boxes,anchors,fonts,
+            sceneVisible:visible/alpha.length,baseline,errors:[]});
           console.log('Web',size,lang,scene.id,'brightness',baseline.brightness.toFixed(3),'saturation',baseline.saturation.toFixed(3));
         }
         const scene=manifest.scenes[0],save=await json(path.join(fixtures,scene.save));
@@ -127,20 +141,35 @@ async function compare(size,lang,scene) {
     check(name+'.rgb',err/(a.length*255),limits.regionRgb);
   }
   check("camera.projection",Math.max(...web.anchors.flatMap((p,i)=>p.map((v,j)=>Math.abs(v-unity.anchors[i][j])))),limits.camera);
-  for(const key of parts){
+  const zoom=Math.min(1.3,w/1280,h/720);
+  for(const key of Object.keys(parts)){
     const a=web.boxes[key],b=unity.boxes[key];
-    if(!a && !b && key==='modal' && !scene.action)continue;
-    if(!a || !b){errors.push('Missing '+key+' bounds');continue;}
-    for(const [i,axis] of ['x','y','width','height'].entries())
-      check(key+'.'+axis,Math.abs(a[i]-b[i])/(i%2?h:w),i<2?limits.boxPosition:limits.boxSize);
+    if(!expectedPart(key,scene) && !a && !b)continue;
+    if(!a || !b || !expectedPart(key,scene)){errors.push('Unexpected or missing '+key+' bounds');continue;}
+    const [position,size]=limits.boxes[key];
+    for(const [i,axis] of ['x','y','width','height'].entries()){
+      const reference=a[2+i%2];
+      const tolerance=limits.boxFloorPx*zoom+reference*(i<2?position:size);
+      check(key+'.'+axis+' (px)',Math.abs(a[i]-b[i]),tolerance);
+    }
   }
+  for(const key of Object.keys(bodyText)){
+    const a=web.fonts?.[key], b=unity.fonts?.[key];
+    if(!expectedPart(key==='choice' || key==='dialog'?'modal':key,scene) && a==null && b==null) continue;
+    if(!(a>0 && b>0)){errors.push('Missing '+key+' font sample');continue;}
+    check('font.'+key+' (relative difference)',Math.abs(b/a-1),limits.fontRatioError);
+  }
+  for(const [source,capture] of [['web',web],['unity',unity]])
+    if(!(typeof capture.sceneVisible==='number' && capture.sceneVisible>=0 && capture.sceneVisible<=1))
+      errors.push('Missing or invalid '+source+' UI alpha measurement');
+  check('visible scene (fraction)',Math.abs(web.sceneVisible-unity.sceneVisible),limits.sceneVisible);
   const pass=errors.length===0&&checks.every(row=>row.pass);
   const label=html(scene.id+' · '+size+' · '+lang);
   const title=Buffer.from(`<svg width="${2*w}" height="40" xmlns="http://www.w3.org/2000/svg"><rect width="100%" height="100%" fill="#171c26"/><g fill="${pass?'white':'#ff7878'}" font-family="sans-serif" font-size="22"><text x="14" y="28">Web · ${label}</text><text x="${w+14}" y="28">Unity · ${label}</text></g></svg>`);
   const pair=path.join('pairs',size+'-'+lang+'-'+scene.id+'.png');
   await sharp({create:{width:2*w,height:h+40,channels:3,background:'#171c26'}}).composite([
     {input:title,left:0,top:0},...files.map((file,i)=>({input:file+'.png',left:i*w,top:40}))]).png().toFile(path.join(output,pair));
-  return {size,lang,scene:scene.id,pass,pair,observations:audit.observations||[],web:scores[0],unity:scores[1],boxes:{web:web.boxes,unity:unity.boxes},checks,errors};
+  return {size,lang,scene:scene.id,pass,pair,sceneVisible:{web:web.sceneVisible,unity:unity.sceneVisible},fonts:{web:web.fonts,unity:unity.fonts},observations:audit.observations||[],web:scores[0],unity:scores[1],boxes:{web:web.boxes,unity:unity.boxes},checks,errors};
 }
 
 await fs.mkdir(output,{recursive:true});console.log(output);

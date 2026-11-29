@@ -211,10 +211,16 @@ namespace Liandan.Shell
             catch(RemoteCeoProvider.ProviderFailure error) {return Ai("failed")+" · "+error.Message;}
             catch {return Ai("failed")+" · "+Ai("net");}
         }
-        internal void CeoDetail(VisualElement card,string id)
+        internal void CeoDetail(VisualElement card,JsonObject ceo)
         {
-            Avatar(card,Look.Of(id,"biz"),36);
-            Button(card,"ceo:"+id,Ai("opinion"),()=>Local("ceo:"+id,parent=>DrawCeoDetail(parent,id)));
+            string id=ceo["id"]!.ToString();
+            var button=Button(card,"ceo:"+id,"",()=>Local("ceo:"+id,parent=>DrawCeoDetail(parent,id)));
+            button.AddToClassList("ceo-detail");
+            button.tooltip=Ai("opinion");
+            Avatar(button,Look.Of(id,"biz"),36);
+            var lines=Box(button,"ceo-lines");
+            Label(lines,ceo["style"]+" · "+ceo["opinion"],"ceo-opinion");
+            Label(lines,ceo["recent"]!.ToString(),"ceo-recent");
         }
         void DrawCeoDetail(VisualElement parent,string id)
         {

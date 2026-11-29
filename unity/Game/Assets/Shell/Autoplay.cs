@@ -110,7 +110,7 @@ namespace Liandan.Shell
                     if(rect.width<=0 || rect.height<=0 || Outside(rect,bounds) || prior.Any(other=>Math.Min(other.xMax,rect.xMax)-Math.Max(other.xMin,rect.xMin)>1 && Math.Min(other.yMax,rect.yMax)-Math.Max(other.yMin,rect.yMin)>1))
                         throw new InvalidOperationException($"顶栏或页签越界/重叠：{item.name} {rect}，容器 {bounds}");
                     prior.Add(rect);
-                    if(item.Q<Label>(className:"button-caption") is Label caption){
+                    if(item.Q<Label>(className:"button-caption") is Label caption && caption.resolvedStyle.display!=DisplayStyle.None){
                         var size=caption.MeasureTextSize(caption.text,0,VisualElement.MeasureMode.Undefined,0,VisualElement.MeasureMode.Undefined);
                         if(Outside(caption.worldBound,rect) || caption.contentRect.width+1<size.x)
                             throw new InvalidOperationException($"页签文字被挤压：{caption.text}，需要 {size.x}，实际 {caption.contentRect.width}");

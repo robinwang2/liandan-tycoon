@@ -97,10 +97,16 @@ namespace Liandan.Shell
                 Mathf.Clamp((int)((x-root.xMin) * frame.width / root.width), 0, frame.width-1),
                 Mathf.Clamp(frame.height-1-(int)((y-root.yMin) * frame.height / root.height), 0, frame.height-1));
             var bar = game.Root.Q(className:"bar");
-            var border = Sample(bar.worldBound.center.x, bar.worldBound.yMin + bar.resolvedStyle.borderTopWidth / 2);
-            var expected = bar.resolvedStyle.borderTopColor;
-            if (Mathf.Max(Mathf.Abs(border.r-expected.r), Mathf.Abs(border.g-expected.g), Mathf.Abs(border.b-expected.b)) > .08f)
-                throw new InvalidOperationException($"Offscreen HUD top edge missing from {AuditSize}: {border}");
+            var next=bar.Q<Button>("month");
+            var expected=next.resolvedStyle.backgroundColor;
+            int painted=0;
+            for(int y=1;y<5;y++) for(int x=1;x<9;x++)
+            {
+                var r=next.worldBound;
+                var pixel=Sample(r.x+r.width*x/9,r.y+r.height*y/5);
+                if(Mathf.Max(Mathf.Abs(pixel.r-expected.r),Mathf.Abs(pixel.g-expected.g),Mathf.Abs(pixel.b-expected.b))<.08f) painted++;
+            }
+            if(painted<8) throw new InvalidOperationException($"Offscreen HUD primary button missing from {AuditSize}");
 
             var stage = game.Root.Q(className:"stage").worldBound;
             float darkest = 1, brightest = 0;
@@ -148,14 +154,14 @@ namespace Liandan.Shell
             if(game.ScreenId!=screen || game.Language.English!=auditEnglish)
                 throw new InvalidOperationException($"Expected {name} on {screen}, found {game.ScreenId}");
             var root=game.Root;
-            var reference = GameShell.UiReferenceResolution;
+            var reference = (Vector2)AuditSize / GameShell.UiZoom(AuditSize);
             void Inside(Rect item, Rect container, string control, bool scrollsVertically = false)
             {
                 if (!(item.width > 0 && item.height > 0 && item.xMin >= container.xMin - 1 && item.xMax <= container.xMax + 1 &&
                       (scrollsVertically || item.yMin >= container.yMin - 1 && item.yMax <= container.yMax + 1)))
                     throw new InvalidOperationException($"{name}: {control} {item} outside {container}");
             }
-            // Every capture format is 16:9. These are panel units, independent of target pixels.
+            // Render target pixels and logical panel units diverge above the web zoom cap.
             if (Mathf.Abs(root.layout.width - reference.x) > 1 || Mathf.Abs(root.layout.height - reference.y) > 1)
                 throw new InvalidOperationException($"{name}: {AuditSize} target has logical layout {root.layout}, expected {reference}");
             var panel=root.Q(className:"panel");
@@ -174,9 +180,15 @@ namespace Liandan.Shell
                 var bounds=panel!=null && panel.Contains(button)?panel.worldBound:root.worldBound;
                 Inside(button.worldBound,bounds,button.name);
             }
+            var bar=root.Q(className:"bar");
+            var hud=root.Q(className:"body");
+            var sprint=root.Q(className:"sprint-panel");
             foreach(var text in root.Query<TextElement>().ToList())
-                if(text.worldBound.width>0 && text.worldBound.height>0 && !string.IsNullOrWhiteSpace(text.text) && text.resolvedStyle.fontSize<13)
-                    throw new InvalidOperationException($"{name}: font below 13 for {text.text}");
+            {
+                bool compact=bar?.Contains(text)==true || hud?.Contains(text)==true || sprint?.Contains(text)==true || text.ClassListContains("save-corner");
+                if(text.worldBound.width>0 && text.worldBound.height>0 && !string.IsNullOrWhiteSpace(text.text) && text.resolvedStyle.fontSize<(compact?10:13))
+                    throw new InvalidOperationException($"{name}: font below the layout minimum for {text.text}");
+            }
             if(screen=="main")
             {
                 CheckHudLayout();
@@ -246,6 +258,29 @@ namespace Liandan.Shell
             if(failures.Count!=0)throw new InvalidOperationException(string.Join("\n",failures));
         }
 
+        // Exercise the same slot-return path that failed on the 1080p Chinese audit.
+        // Stable content must keep its viewport and wrapping width across later layout passes.
+        private IEnumerator CheckSettledLayout(string page)
+        {
+            yield return null;
+            yield return null;
+            var scrolls=game.Root.Query<ScrollView>().ToList();
+            var viewports=scrolls.Select(s=>s.contentViewport.worldBound).ToArray();
+            var contents=scrolls.Select(s=>s.contentContainer.worldBound.size).ToArray();
+            for(int frame=0;frame<3;frame++)
+            {
+                yield return null;
+                for(int i=0;i<scrolls.Count;i++)
+                {
+                    var rect=scrolls[i].contentViewport.worldBound;
+                    if((rect.position-viewports[i].position).sqrMagnitude>1 ||
+                       (rect.size-viewports[i].size).sqrMagnitude>1 ||
+                       (scrolls[i].contentContainer.worldBound.size-contents[i]).sqrMagnitude>1)
+                        throw new InvalidOperationException($"{page}: scroll layout continued changing after settling");
+                }
+            }
+        }
+
         private IEnumerator AuditScreens()
         {
             game.SetLanguage(auditEnglish);
@@ -267,11 +302,16 @@ namespace Liandan.Shell
             AuditShot("event","event"); Click("slots"); Click("save:1");
             yield return null;
             AuditShot("slots","slots"); Click("back");
+            var settled=CheckSettledLayout("slot return");
+            while(settled.MoveNext()) yield return settled.Current;
             while(game.ScreenId!="main") { AdvanceAudit(); yield return null; }
+            settled=CheckSettledLayout("first dashboard");
+            while(settled.MoveNext()) yield return settled.Current;
             AuditShot("main","main");
             var sweep=AuditOrbit(); while(sweep.MoveNext())yield return sweep.Current;
             Click("focus:expand"); yield return null;
-            AuditShot("monthly-focus","main"); Click("focus:expand");
+            Click("focus:expand"); yield return null;
+            AuditShot("monthly-focus","main");
             foreach(var side in new[]{"board","chain","team","safe","perks","fin","log"})
             {
                 Click(side=="fin"?"tab:ideo":"tab:rd");

@@ -52,9 +52,19 @@ namespace Liandan.Shell
         {
             var rows=State.Leaderboard(includeCeo:true); var min=rows.Min(row=>Num(row,"bench"))-6; var max=rows.Max(row=>Num(row,"bench")); int rank=0;
             foreach(var row in rows){
-                var card=Box(list,"card"); Label(card,++rank+"   "+row!["name"]+"   "+Fixed(Num(row,"bench"),1),Flag(row,"me")?"good":"copy");
-                Label(card,row["model"]!.ToString()); Meter(card,Math.Max(4,(Num(row,"bench")-min)/(max-min)*100));
-                if(row["ceo"] is JsonObject ceo){Label(card,ceo["style"]+" · "+ceo["opinion"]); Label(card,ceo["recent"]!.ToString()); game.CeoDetail(card,(string)ceo["id"]!);}
+                var card=Box(list,"rank-card");
+                var line=Box(card,"rank-line");
+                Label(line,(++rank).ToString(),"rank-index");
+                var names=Box(line,"rank-names");
+                Label(names,row!["name"]!.ToString(),"rank-company");
+                Label(names,row["model"]!.ToString(),"rank-model");
+                var fill=Box(Box(line,"meter"),"fill");
+                fill.style.width=Length.Percent((float)Math.Max(4,(Num(row,"bench")-min)/(max-min)*100));
+                var ceo=row["ceo"] as JsonObject;
+                var color=ceo==null ? Data["co"]?["brand"] : Data["rivals"]!.AsArray().FirstOrDefault(r=>r!["id"]?.ToString()==ceo["id"]?.ToString())?["color"];
+                if(UnityEngine.ColorUtility.TryParseHtmlString(color?.ToString()??"#888888",out var tint)) fill.style.backgroundColor=tint;
+                Label(line,Fixed(Num(row,"bench"),1),"rank-score");
+                if(ceo!=null) game.CeoDetail(card,ceo);
             }
             Label(list,Text(Flag(Data,"ownModel")?"ui.board.note.own":"ui.board.note",("前沿",Fixed(State.Frontier(Num(Data,"t")),1)),("火候",Fixed(State.MyCap,1))));
         }

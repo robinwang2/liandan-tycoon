@@ -52,7 +52,7 @@ async function run() {
     const before=visual && extra.length===1 && extra[0]==='before-light';
     if (!input || (extra.length && !before)) throw new Error('用法：'+mode+' <空截图目录>'+(visual?' [before-light]':''));
     const { auditPages, writeOverview } = await import('./ui-audit-overview.mjs');
-    const sizes = manifest?.sizes ?? ['1280x720','1920x1080','2560x1440','3840x2160'];
+    const sizes = manifest?.sizes ?? shotSizes;
     const languages = manifest?.languages ?? ['zh','en'];
     const dest=resolve(input);
     mkdirSync(dest,{recursive:true});
@@ -61,7 +61,7 @@ async function run() {
       const build=spawnSync(process.execPath,[fileURLToPath(import.meta.url),'build-game'],{cwd:root,stdio:'inherit'});
       if(build.error || build.status!==0) throw build.error || new Error('验收播放器构建失败');
     }
-    const visualFailures=[];
+    const failures=[];
     for(const size of sizes) for(const lang of languages) {
       const folder=join(dest,size,lang), [width,height]=size.split('x');
       mkdirSync(folder,{recursive:true});
@@ -73,12 +73,12 @@ async function run() {
         {cwd:project,stdio:'inherit',timeout:15*60*1000});
       const report=existsSync(log)?readFileSync(log,'utf8'):'';
       const completed=!result.error && result.status===0 && report.includes('Liandan autoplay OK:') && !report.includes('Liandan autoplay FAILED:');
-      if(!completed && !visual)throw result.error || new Error('UI 截图失败：'+log);
+      if(!completed && !visual){ failures.push(log); continue; }
       if(visual) {
         const observations=report.split(/\r?\n/).filter(line=>line.includes('Office audit ') || line.includes('Office traffic loop ') || line.includes('Liandan autoplay FAILED:'));
         const sweepPassed=completed && observations.filter(line=>line.includes('Office audit zoom=')).length===6 && observations.some(line=>line.includes('Office traffic loop '));
         writeFileSync(join(folder,'capture.json'),JSON.stringify({fixture:fixtureId(),sweepPassed,lighting:before?'before':'current',observations}));
-        if(!sweepPassed){visualFailures.push(log);continue;}
+        if(!sweepPassed){failures.push(log);continue;}
         for(const scene of manifest.scenes) {
           checkPng(join(folder,scene.id+'.png'),size);
           if(!existsSync(join(folder,scene.id+'.json')))throw Error('Missing scene observations: '+scene.id);
@@ -90,7 +90,7 @@ async function run() {
       await writeOverview(folder, overview, size, lang);
       console.log('拼图总览：'+overview);
     }
-    if(visualFailures.length)throw Error("Visual capture failed: "+visualFailures.join(", "));
+    if(failures.length)throw Error(mode+" failed: "+failures.join(", "));
     if(visual){console.log("Unity visual captures: "+dest);return;}
     const groups = sizes.length * languages.length;
     console.log(`UI 验收截图完成：${auditPages.length * groups} 张原图，${groups} 张拼图，${dest}`);

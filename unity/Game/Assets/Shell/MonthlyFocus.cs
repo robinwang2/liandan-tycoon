@@ -39,7 +39,7 @@ namespace Liandan.Shell
             Button(panel,"focus:off",Text("focus.off"),()=>Answer(0));
         }
 
-        private bool briefingExpanded;
+        private bool briefingExpanded=true;
 
         private void DrawBriefing(VisualElement parent)
         {
@@ -48,27 +48,23 @@ namespace Liandan.Shell
             var h=Advice.Count>0?Advice[0]:null;
             if(FocusVisible)
             {
-                var head=Box(card,"briefing-head");
-                var toggle=Button(head,"focus:expand",(briefingExpanded?"▾  ":"▸  ")+Text("focus.heading")
-                    +(h==null?"":"  ·  "+h["title"]),()=>{briefingExpanded=!briefingExpanded;Draw();});
+                var toggle=Button(card,"focus:expand",Text("focus.heading"),()=>{briefingExpanded=!briefingExpanded;Draw();});
                 toggle.AddToClassList("briefing-toggle");
-                if(h!=null) FocusActions(head,h);
+                if(h!=null) Label(card,h["title"]!.ToString(),"focus-title");
+                if(briefingExpanded) Label(card,h?["text"]?.ToString()??Text((bool?)State.Snapshot["tut"]?["on"]==true?"focus.mentorEmpty":"focus.empty"),"focus-body");
+                if(h!=null) FocusActions(Box(card,"briefing-head"),h);
             }
-            if(!briefingExpanded && State.TutorialTip==null && theme=="default") return;
-            card.EnableInClassList("briefing-open",briefingExpanded || State.TutorialTip!=null);
-            card.EnableInClassList("briefing-with-tip",State.TutorialTip!=null);
+            if(State.TutorialTip==null && theme=="default") return;
+            card.AddToClassList("briefing-with-tip");
             var details=Scroll(card);
-            details.AddToClassList("briefing-details");
-            if(briefingExpanded && FocusVisible)
-                Label(details,h?["text"]?.ToString()??Text((bool?)State.Snapshot["tut"]?["on"]==true?"focus.mentorEmpty":"focus.empty"));
             DrawTutorial(details);
-            if (State.TutorialTip != null) Button(card,"tip",Text("ui.tutor.ok"),DismissFocusTip);
+            if(State.TutorialTip!=null) Button(card,"tip",Text("ui.tutor.ok"),DismissFocusTip);
         }
 
         private void FocusActions(VisualElement buttons,JsonNode h)
         {
             string id = h["id"]!.ToString();
-            Button(buttons,"hint:"+id,Text("focus.go"),()=>LocateFocus(h));
+            Button(buttons,"hint:"+id,Text("focus.go"),()=>LocateFocus(h)).AddToClassList("primary");
             Button(buttons,"mute:"+id,Text("focus.ignore"),()=>{
                 State.FinishFocus(id);
                 Store.SaveGame(State);

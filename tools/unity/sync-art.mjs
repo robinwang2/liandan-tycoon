@@ -18,9 +18,7 @@ const manifest={colors:BRAND_COLORS};
 const colors=[...BRAND_COLORS];for(const region of ['cn','us'])colors.push(JSON.parse(await readFile(join(root,`src/data/tables/ideology_${region}.json`),'utf8')).VER.brand);
 for(const [region,marks] of Object.entries(LOGOS)){manifest[region]=marks.map(({id,name})=>({id,name}));for(const {id} of marks)for(const color of colors)await svg(`logo-${id}-${color.slice(1)}`,logoSVG(id,color,64));}
 // 员工和创始人头像由 Unity 的 Avatar.cs 按 uid 现场画，不再出图；旧的 avatar-/founder- 图片由下方清理删掉。
-const ui=await readFile(join(root,'src/ui/ui.js'),'utf8');
-for(const key of ['longhair','streamer']){const source=ui.match(new RegExp('const '+key.toUpperCase()+" = [`'](<svg[^\\n]+?</svg>)[`'];"));if(!source)throw Error('未找到剧情头像：'+key);await svg('portrait-'+key,source[1]);}
-for(const key of ['settings','building','board','pin','team','safe','cards','ledger','news','flask','people','coins','megaphone','gear','flag'])await svg('icon-'+key,icon(key,48).replaceAll('currentColor','#e7e9ef'));
+for(const key of ['settings','building','board','pin','team','safe','cards','ledger','news','flask','people','coins','megaphone','gear','flag','cash','valuation','users','trophy','pie','code','rocket','swap','puzzle','paper'])await svg('icon-'+key,icon(key,48).replaceAll('currentColor','#e7e9ef'));
 await save('brand.json',Buffer.from(JSON.stringify(manifest)));
 for(const name of await readdir(dest))if(/^(art-|logo-|avatar-|founder-|icon-).+\.(jpg|png)$/.test(name)&&!expected.has(name))await unlink(join(dest,name));
 console.log(`已同步 ${expected.size} 个界面资源`);
