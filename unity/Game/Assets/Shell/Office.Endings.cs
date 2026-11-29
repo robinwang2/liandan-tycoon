@@ -24,7 +24,7 @@ namespace Liandan.Shell
             if(endingFilm==null)return;
             endingFilm.Close(); endingFilm=null; Frame();
         }
-        internal void SetEndingFxMuted(bool muted) => endingFilm?.SetFxMuted(muted);
+        public void SetEndingFxMuted(bool muted) => endingFilm?.SetFxMuted(muted);
 
         sealed class EndingFilm
         {
