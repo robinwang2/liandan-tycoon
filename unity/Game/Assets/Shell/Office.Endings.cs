@@ -80,6 +80,8 @@ namespace Liandan.Shell
                     "jail"=>Investigation(), "giant"=>Tower(),
                     "agi_good"=>AlignmentDawn(), "agi_bad"=>OptimizedOut(),
                     "acquired"=>BuyoutContract(), "sellout"=>BackdoorExit(),
+                    "unicorn"=>UnicornPhoto(), "small"=>ClockOutLights(),
+                    "zombie"=>DustyOffice(), "banned"=>StorefrontTakedown(),
                     _=>throw new ArgumentOutOfRangeException(nameof(id))
                 };
             }
@@ -1200,6 +1202,881 @@ namespace Liandan.Shell
                     var exitFocus=Vector3.Lerp(new Vector3(-layout.w*.5f-2.4f,floorY+.8f,doorZ),car.localPosition+Vector3.up*.9f,Beat(p,.28f,.50f));
                     var staffFocus=officeCenter+Vector3.up*.95f;
                     CameraAt(Vector3.Lerp(exitFocus,staffFocus,Beat(p,.48f,.74f)),Mathf.Lerp(3.9f,2.9f,Beat(p,.50f,.80f)));
+                };
+            }
+
+            Vector3[] SafePath(Vector3 start,Vector3 end,List<Bounds>? midUsed=null)
+            {
+                var mid=Vector3.Lerp(start,end,.5f);
+                var b=new Bounds(new Vector3(mid.x,mid.y+.91f,mid.z),new Vector3(.82f,1.82f,.82f));
+                bool blocked=!IsClearOfObstacles(b,obstacles,.04f);
+                if(!blocked && midUsed!=null)foreach(var u in midUsed)if(Overlaps3D(b,u,.05f)){blocked=true;break;}
+                if(!blocked)
+                {
+                    midUsed?.Add(b);
+                    return new[]{start,end};
+                }
+                var safeMid=ClearSpot(mid,.41f,.41f,1.82f,midUsed);
+                midUsed?.Add(new Bounds(new Vector3(safeMid.x,safeMid.y+.91f,safeMid.z),new Vector3(.82f,1.82f,.82f)));
+                return new[]{start,safeMid,end};
+            }
+
+            List<(GameObject desk,Action<bool> setOn)> AttachDeskMonitorSurface(Material onMat,HashSet<Transform>? skipDesks=null)
+            {
+                var controllers=new List<(GameObject desk,Action<bool> setOn)>();
+                var desks=office.props.Where(p=>p && p.activeInHierarchy && p.name=="desk_set" && (skipDesks==null || !skipDesks.Contains(p.transform)))
+                    .OrderByDescending(p=>p.transform.position.z).ThenBy(p=>p.transform.position.x).ToList();
+                bool probed=false;
+                Vector3 monCenter=new Vector3(0f,1.03f,-.06f);
+                Vector2 monSize=new Vector2(.54f,.30f);
+                foreach(var desk in desks)
+                {
+                    bool boundSlot=false;
+                    foreach(var r in desk.GetComponentsInChildren<Renderer>(true))
+                    {
+                        var mats=r.sharedMaterials;
+                        for(int s=0;s<mats.Length;s++)
+                        {
+                            if(!mats[s])continue;
+                            if(mats[s].name.IndexOf("screen",StringComparison.OrdinalIgnoreCase)<0 &&
+                               r.gameObject.name.IndexOf("screen",StringComparison.OrdinalIgnoreCase)<0)continue;
+                            var orig=mats[s];
+                            var rr=r; int slot=s;
+                            cleanup.Add(()=>{ if(!rr)return; var arr=rr.sharedMaterials; if(slot<arr.Length){arr[slot]=orig;rr.sharedMaterials=arr;} });
+                            controllers.Add((desk,on=>{
+                                if(!rr)return;
+                                var arr=rr.sharedMaterials;
+                                arr[slot]=on?onMat:orig;
+                                rr.sharedMaterials=arr;
+                                if(on)rr.SetPropertyBlock(null,slot);
+                            }));
+                            boundSlot=true;
+                        }
+                    }
+                    if(boundSlot)continue;
+                    if(!probed)
+                    {
+                        probed=true;
+                        float minX=1e9f,maxX=-1e9f,minY=1e9f,maxY=-1e9f,minZ=1e9f;
+                        bool any=false;
+                        foreach(var mf in desk.GetComponentsInChildren<MeshFilter>())
+                        {
+                            if(mf.name.Contains("_LOD1") || mf.name.Contains("_LOD2"))continue;
+                            var mesh=mf.sharedMesh;
+                            if(!mesh || !mesh.isReadable)continue;
+                            var m=desk.transform.worldToLocalMatrix*mf.transform.localToWorldMatrix;
+                            var verts=mesh.vertices;
+                            for(int v=0;v<verts.Length;v++)
+                            {
+                                var pt=m.MultiplyPoint3x4(verts[v]);
+                                if(pt.y<.88f)continue;
+                                any=true;
+                                if(pt.x<minX)minX=pt.x; if(pt.x>maxX)maxX=pt.x;
+                                if(pt.y<minY)minY=pt.y; if(pt.y>maxY)maxY=pt.y;
+                                if(pt.z<minZ)minZ=pt.z;
+                            }
+                        }
+                        if(any && maxX-minX>.25f && maxY-minY>.15f)
+                        {
+                            monCenter=new Vector3((minX+maxX)*.5f,(minY+maxY)*.5f,minZ-.014f);
+                            monSize=new Vector2((maxX-minX)*.88f,(maxY-minY)*.82f);
+                        }
+                    }
+                    var quad=GameObject.CreatePrimitive(PrimitiveType.Quad);
+                    StripCollider(quad);
+                    quad.name="MonitorGlow";
+                    quad.transform.SetParent(desk.transform,false);
+                    quad.transform.localPosition=monCenter;
+                    quad.transform.localRotation=Quaternion.identity;
+                    quad.transform.localScale=new Vector3(monSize.x,monSize.y,1f);
+                    var mr=quad.GetComponent<Renderer>();
+                    mr.sharedMaterial=onMat;
+                    mr.shadowCastingMode=ShadowCastingMode.Off;
+                    quad.SetActive(false);
+                    var qRef=quad;
+                    cleanup.Add(()=>{ if(qRef)Remove(qRef); });
+                    controllers.Add((desk,on=>{ if(qRef)qRef.SetActive(on); }));
+                }
+                return controllers;
+            }
+
+            List<Action<bool>> AttachTvWallSurface(Material onMat)
+            {
+                var controllers=new List<Action<bool>>();
+                var tv=office.props.FirstOrDefault(p=>p && p.activeInHierarchy && p.name=="tv_wall");
+                if(!tv)return controllers;
+                foreach(var r in tv.GetComponentsInChildren<Renderer>(true))
+                {
+                    var mats=r.sharedMaterials;
+                    for(int s=0;s<mats.Length;s++)
+                    {
+                        if(!mats[s])continue;
+                        if(mats[s].name!="M_tv_wall_Screen" &&
+                           mats[s].name.IndexOf("screen",StringComparison.OrdinalIgnoreCase)<0 &&
+                           r.gameObject.name.IndexOf("screen",StringComparison.OrdinalIgnoreCase)<0)continue;
+                        var orig=mats[s];
+                        var rr=r; int slot=s;
+                        cleanup.Add(()=>{ if(!rr)return; var arr=rr.sharedMaterials; if(slot<arr.Length){arr[slot]=orig;rr.sharedMaterials=arr;} rr.SetPropertyBlock(null,slot); });
+                        controllers.Add(on=>{
+                            if(!rr)return;
+                            var arr=rr.sharedMaterials;
+                            arr[slot]=on?onMat:orig;
+                            rr.sharedMaterials=arr;
+                            if(on)
+                            {
+                                office.block.Clear();
+                                office.block.SetVector(MapST,new Vector4(1,1,0,0));
+                                rr.SetPropertyBlock(office.block,slot);
+                            }
+                            else rr.SetPropertyBlock(null,slot);
+                        });
+                    }
+                }
+                return controllers;
+            }
+
+            Material MakeScreenMaterial(Texture2D tex,Color emissionTint)
+            {
+                var mat=new Material(surface);
+                mat.SetTexture("_BaseMap",tex);
+                mat.SetColor("_BaseColor",Color.white);
+                mat.EnableKeyword("_EMISSION");
+                mat.SetTexture("_EmissionMap",tex);
+                mat.SetColor("_EmissionColor",emissionTint);
+                ownedAssets.Add(mat);
+                return mat;
+            }
+
+            Texture2D MakeWorkdayScreenTexture()
+            {
+                const int W=128, H=72;
+                var tex=new Texture2D(W,H,TextureFormat.RGBA32,false){wrapMode=TextureWrapMode.Clamp,filterMode=FilterMode.Bilinear};
+                var bg=new Color(.10f,.16f,.23f,1f);
+                var bar=new Color(.16f,.25f,.35f,1f);
+                var lineA=new Color(.24f,.66f,.68f,1f);
+                var lineB=new Color(.82f,.62f,.24f,1f);
+                var px=new Color[W*H];
+                for(int y=0;y<H;y++)for(int x=0;x<W;x++)
+                {
+                    Color c=y>=H-12?bar:bg;
+                    if(x>=10 && x<=44 && y>=14 && y<=H-18 && (y%7==0 || y%7==1))c=lineA;
+                    if(x>=54 && x<=114 && y>=16 && y<=H-22 && ((x-54)%14<8) && y<16+(x-54)/2)c=lineB;
+                    px[y*W+x]=c;
+                }
+                tex.SetPixels(px); tex.Apply(false,true);
+                ownedAssets.Add(tex);
+                return tex;
+            }
+
+            Texture2D MakeDustyScreenTexture(bool activePage)
+            {
+                const int W=128, H=72;
+                var tex=new Texture2D(W,H,TextureFormat.RGBA32,false){wrapMode=TextureWrapMode.Clamp,filterMode=FilterMode.Bilinear};
+                var bg=activePage?new Color(.19f,.20f,.21f,1f):new Color(.11f,.12f,.13f,1f);
+                var dust=new Color(.34f,.35f,.34f,1f);
+                var textCol=new Color(.52f,.53f,.50f,1f);
+                var px=new Color[W*H];
+                for(int y=0;y<H;y++)for(int x=0;x<W;x++)
+                {
+                    Color c=(y%9==0)?Color.Lerp(bg,dust,.22f):bg;
+                    if(activePage)
+                    {
+                        if(y>=H-14 && y<=H-4 && x>=6 && x<=W-7)c=dust;
+                        if((y>=40 && y<=44 && x>=14 && x<=90) || (y>=28 && y<=31 && x>=14 && x<=74) || (y>=18 && y<=21 && x>=14 && x<=58))c=textCol;
+                    }
+                    else if(x<4 || x>=W-4 || y<4 || y>=H-4) c=dust*.7f;
+                    px[y*W+x]=c;
+                }
+                tex.SetPixels(px); tex.Apply(false,true);
+                ownedAssets.Add(tex);
+                return tex;
+            }
+
+            Texture2D MakeDustMoteTexture()
+            {
+                const int N=64;
+                var tex=new Texture2D(N,N,TextureFormat.RGBA32,false){wrapMode=TextureWrapMode.Clamp};
+                var px=new Color[N*N];
+                for(int y=0;y<N;y++)for(int x=0;x<N;x++)
+                {
+                    float u=(x+.5f)/N*2-1, v=(y+.5f)/N*2-1;
+                    float r=Mathf.Sqrt(u*u+v*v);
+                    float a=r>=1f?0f:Mathf.Pow(1f-r,1.8f)*.72f;
+                    px[y*N+x]=new Color(.76f,.75f,.71f,a);
+                }
+                tex.SetPixels(px); tex.Apply(false,true);
+                ownedAssets.Add(tex);
+                return tex;
+            }
+
+            Texture2D MakeAppStoreTexture()
+            {
+                var tex=new Texture2D(256,144,TextureFormat.RGBA32,false){wrapMode=TextureWrapMode.Clamp,filterMode=FilterMode.Bilinear};
+                ownedAssets.Add(tex);
+                PaintAppStoreTexture(tex,0);
+                return tex;
+            }
+
+            void PaintAppStoreTexture(Texture2D tex,int vanished)
+            {
+                const int W=256, H=144;
+                var bg=new Color(.08f,.11f,.16f,1f);
+                var header=new Color(.13f,.18f,.26f,1f);
+                var emptySlot=new Color(.05f,.07f,.10f,1f);
+                var emptyBorder=new Color(.18f,.22f,.28f,1f);
+                var redOut=new Color(.88f,.18f,.16f,1f);
+                var redBg=new Color(.22f,.05f,.05f,1f);
+                Color[] palette={
+                    new Color(.16f,.68f,.74f,1f), new Color(.88f,.44f,.24f,1f), new Color(.32f,.70f,.44f,1f), new Color(.56f,.42f,.86f,1f),
+                    new Color(.88f,.66f,.20f,1f), new Color(.26f,.52f,.86f,1f), new Color(.82f,.32f,.52f,1f), new Color(.22f,.64f,.56f,1f),
+                    new Color(.76f,.52f,.26f,1f), new Color(.40f,.64f,.86f,1f), new Color(.64f,.72f,.28f,1f), new Color(.72f,.36f,.78f,1f),
+                };
+                var px=new Color[W*H];
+                for(int y=0;y<H;y++)for(int x=0;x<W;x++)
+                {
+                    Color c=y>=H-20?header:bg;
+                    // Top status bar with takedown progress indicator
+                    if(y>=H-13 && y<=H-8 && x>=14 && x<=242)
+                    {
+                        int fillX=14+(int)((242-14)*Mathf.Clamp01(vanished/12f));
+                        c=x<=fillX?redOut:new Color(.20f,.28f,.38f,1f);
+                    }
+                    px[y*W+x]=c;
+                }
+                const int cols=4, rows=3, padX=22, padY=12, gapX=14, gapY=10;
+                const int cellW=42, cellH=30;
+                for(int r=0;r<rows;r++)for(int c=0;c<cols;c++)
+                {
+                    int idx=r*cols+c;
+                    int x0=padX+c*(cellW+gapX);
+                    int y0=H-22-padY-(r+1)*cellH-r*gapY;
+                    bool gone=idx<vanished-1 || vanished>=12;
+                    bool removing=vanished>0 && vanished<12 && idx==vanished-1;
+                    Color iconCol=palette[idx%palette.Length];
+                    for(int dy=0;dy<cellH;dy++)for(int dx=0;dx<cellW;dx++)
+                    {
+                        bool corner=(dx<3 || dx>=cellW-3) && (dy<3 || dy>=cellH-3);
+                        if(corner)continue;
+                        bool edge=dx<2 || dx>=cellW-2 || dy<2 || dy>=cellH-2;
+                        Color outCol;
+                        if(gone)
+                        {
+                            outCol=edge && ((dx+dy)%6<3)?emptyBorder:emptySlot;
+                        }
+                        else if(removing)
+                        {
+                            float u=(dx+.5f)/cellW, v=(dy+.5f)/cellH;
+                            bool cross=Mathf.Abs(u-v)<.11f || Mathf.Abs(u-(1f-v))<.11f;
+                            outCol=edge||cross?redOut:redBg;
+                        }
+                        else
+                        {
+                            // Vibrant app icon tile with contrasting inner glyph emblem
+                            bool glyph=dx>=11 && dx<=cellW-12 && dy>=8 && dy<=cellH-9 &&
+                                (((idx%3==0) && (dx<=17 || dy<=13)) ||
+                                 ((idx%3==1) && Mathf.Abs(dx-cellW/2)+Mathf.Abs(dy-cellH/2)<=9) ||
+                                 ((idx%3==2) && (dy>=12 && dy<=18 || dx>=18 && dx<=24)));
+                            outCol=glyph?Color.Lerp(iconCol,new Color(.94f,.95f,.96f,1f),.62f):iconCol;
+                        }
+                        px[(y0+dy)*W+(x0+dx)]=outCol;
+                    }
+                }
+                tex.SetPixels(px); tex.Apply(false,false);
+            }
+
+            Texture2D MakeTarpTexture()
+            {
+                const int W=128, H=128;
+                var tex=new Texture2D(W,H,TextureFormat.RGBA32,false){wrapMode=TextureWrapMode.Clamp,filterMode=FilterMode.Bilinear};
+                var baseCol=new Color(.42f,.45f,.47f,1f);
+                var seamCol=new Color(.27f,.30f,.33f,1f);
+                var sealRed=new Color(.76f,.16f,.14f,1f);
+                var sealGold=new Color(.86f,.68f,.24f,1f);
+                var px=new Color[W*H];
+                for(int y=0;y<H;y++)for(int x=0;x<W;x++)
+                {
+                    // Vertical draped pleats + fine woven canvas grain
+                    float fold=.90f+.10f*Mathf.Sin(x*Mathf.PI*2f/18f);
+                    float weave=((x+y)%4==0)?.96f:1.02f;
+                    Color c=baseCol*(fold*weave);
+                    if(x<5 || x>=W-5 || y<5 || y>=H-5)c=seamCol;
+                    // Horizontal red regulatory seal band across mid-tarp
+                    if(y>=56 && y<=72)
+                    {
+                        bool stripe=y<59 || y>69;
+                        c=stripe?sealGold:sealRed;
+                    }
+                    c.a=1f;
+                    px[y*W+x]=c;
+                }
+                tex.SetPixels(px); tex.Apply(false,true);
+                ownedAssets.Add(tex);
+                return tex;
+            }
+
+            // ── 10. unicorn（独角兽）：前台摆上雕塑感独角兽奖杯，创始人和团队从办公区围到前台合影留念 ──
+            Action<float> UnicornPhoto()
+            {
+                var layout=office.active;
+                var counter=office.props.FirstOrDefault(p=>p && p.activeInHierarchy && p.name=="reception")
+                    ?? office.props.FirstOrDefault(p=>p && p.activeInHierarchy && p.name is "meeting_table" or "tea_table" or "coffee_bar")
+                    ?? office.props.FirstOrDefault(p=>p && p.activeInHierarchy && p.name=="desk_set");
+                Bounds cb;
+                if(counter!=null && TrySolidBounds(counter,out cb)) { }
+                else
+                {
+                    var spawnPos=ClearSpot(new Vector3(-4.2f,floorY,-layout.d*.5f+1.8f),1.5f,.6f,1.2f);
+                    var spawned=Prop("reception",set,spawnPos,Quaternion.Euler(0,180,0));
+                    cb=spawned && TrySolidBounds(spawned.gameObject,out var sb)
+                        ? sb
+                        : new Bounds(spawnPos+Vector3.up*.54f,new Vector3(2.8f,1.08f,.9f));
+                }
+                var counterCenter=new Vector3(cb.center.x,cb.max.y,cb.center.z);
+                // Sculpted golden unicorn bust trophy resting solidly on the reception countertop (min.y == cb.max.y).
+                var trophy=Child("Unicorn trophy",set).transform;
+                trophy.localPosition=counterCenter;
+                var walnut=new Color(.24f,.15f,.09f);
+                var pearlGold=new Color(.90f,.78f,.44f);
+                Shape("PedestalBase",new Vector3(0,.04f,0),new Vector3(.42f,.08f,.30f),walnut,parent:trophy);
+                Shape("Nameplate",new Vector3(0,.045f,-.154f),new Vector3(.24f,.036f,.010f),gold,parent:trophy);
+                Shape("PedestalTop",new Vector3(0,.105f,0),new Vector3(.30f,.05f,.22f),gold,parent:trophy);
+                Shape("Chest",new Vector3(0,.22f,0),new Vector3(.17f,.09f,.17f),pearlGold,PrimitiveType.Cylinder,trophy);
+                var neck=Shape("Neck",new Vector3(0,.38f,-.02f),new Vector3(.12f,.13f,.14f),pearlGold,PrimitiveType.Capsule,trophy);
+                neck.localRotation=Quaternion.Euler(-18,0,0);
+                var head=Shape("Head",new Vector3(0,.50f,-.08f),new Vector3(.14f,.14f,.22f),pearlGold,PrimitiveType.Sphere,trophy);
+                head.localRotation=Quaternion.Euler(14,0,0);
+                var muzzle=Shape("Muzzle",new Vector3(0,.465f,-.19f),new Vector3(.085f,.075f,.085f),pearlGold,PrimitiveType.Capsule,trophy);
+                muzzle.localRotation=Quaternion.Euler(76,0,0);
+                var earL=Shape("Ear L",new Vector3(-.052f,.60f,-.04f),new Vector3(.032f,.06f,.032f),warmGold,PrimitiveType.Capsule,trophy);
+                earL.localRotation=Quaternion.Euler(-12,0,16);
+                var earR=Shape("Ear R",new Vector3(.052f,.60f,-.04f),new Vector3(.032f,.06f,.032f),warmGold,PrimitiveType.Capsule,trophy);
+                earR.localRotation=Quaternion.Euler(-12,0,-16);
+                Shape("Mane 0",new Vector3(0,.52f,.04f),new Vector3(.07f,.09f,.09f),gold,PrimitiveType.Sphere,trophy);
+                Shape("Mane 1",new Vector3(0,.42f,.07f),new Vector3(.065f,.09f,.09f),gold,PrimitiveType.Sphere,trophy);
+                Shape("Mane 2",new Vector3(0,.32f,.08f),new Vector3(.06f,.085f,.085f),gold,PrimitiveType.Sphere,trophy);
+                var horn=GlowShape("Horn",new Vector3(0,.64f,-.15f),new Vector3(.030f,.14f,.030f),richGold,.42f,PrimitiveType.Cylinder,trophy);
+                horn.transform.localRotation=Quaternion.Euler(-34,0,0);
+                GlowShape("Horn tip",new Vector3(0,.76f,-.23f),new Vector3(.026f,.026f,.026f),richGold,.45f,PrimitiveType.Sphere,trophy);
+
+                // Subtle warm accent light aimed gently at the trophy (low intensity to stay well under exposure caps).
+                var trophyLight=AddLight("Trophy gleam",counterCenter+new Vector3(.35f,1.25f,-.85f),warmGold,.55f,5.2f);
+                var usedEnd=new List<Bounds>();
+                // Grounded camera tripod in front-right of reception pointing toward the group photo.
+                var tripodPos=ClearSpot(new Vector3(cb.max.x+.65f,floorY,cb.center.z+.25f),.32f,.32f,1.35f,usedEnd);
+                usedEnd.Add(new Bounds(tripodPos+Vector3.up*.68f,new Vector3(.68f,1.36f,.68f)));
+                var tripod=Child("Photo tripod",set).transform;
+                tripod.localPosition=tripodPos;
+                var toCounter=counterCenter-tripodPos; toCounter.y=0;
+                if(toCounter.sqrMagnitude>1e-4f)tripod.localRotation=Quaternion.LookRotation(toCounter);
+                for(int leg=0;leg<3;leg++)
+                {
+                    float ang=leg*120f*Mathf.Deg2Rad;
+                    float fx=Mathf.Cos(ang)*.22f, fz=Mathf.Sin(ang)*.22f;
+                    Shape("Foot "+leg,new Vector3(fx,.015f,fz),new Vector3(.045f,.03f,.045f),ink,parent:tripod);
+                    var strut=Shape("Leg "+leg,new Vector3(fx*.5f,.54f,fz*.5f),new Vector3(.032f,1.04f,.032f),ink,parent:tripod);
+                    strut.localRotation=Quaternion.FromToRotation(Vector3.up,new Vector3(-fx,1.02f,-fz));
+                }
+                Shape("Camera body",new Vector3(0,1.12f,0),new Vector3(.22f,.15f,.16f),ink,parent:tripod);
+                var lens=Shape("Camera lens",new Vector3(0,1.12f,.10f),new Vector3(.09f,.08f,.09f),new Color(.24f,.28f,.34f),PrimitiveType.Cylinder,tripod);
+                lens.localRotation=Quaternion.Euler(90,0,0);
+                var flashLamp=GlowShape("Flash lamp",new Vector3(.06f,1.22f,.08f),new Vector3(.07f,.045f,.03f),warmGold,.15f,parent:tripod);
+
+                // Founder and 4 staff gather around the reception counter for the group photo.
+                var endWants=new[]{
+                    new Vector3(cb.center.x-.95f,floorY,cb.max.z+.55f),
+                    new Vector3(cb.center.x+.95f,floorY,cb.max.z+.55f),
+                    new Vector3(cb.min.x-.62f,floorY,cb.center.z+.35f),
+                    new Vector3(cb.max.x+.62f,floorY,cb.max.z+.95f),
+                    new Vector3(cb.center.x+.15f,floorY,cb.max.z+1.45f),
+                };
+                var staff=Crowd(4);
+                var actors=new List<Transform>();
+                var startSpots=new List<Vector3>();
+                var endSpots=new List<Vector3>();
+                var usedStart=new List<Bounds>(usedEnd);
+                var usedMid=new List<Bounds>(usedEnd);
+                var paths=new List<Vector3[]>();
+
+                var bossEnd=ClearSpot(endWants[0],.38f,.38f,1.82f,usedEnd);
+                usedEnd.Add(new Bounds(bossEnd+Vector3.up*.91f,new Vector3(.82f,1.82f,.82f)));
+                var bossStart=ClearSpot(bossEnd+new Vector3(-.6f,0,1.45f),.38f,.38f,1.82f,usedStart);
+                usedStart.Add(new Bounds(bossStart+Vector3.up*.91f,new Vector3(.82f,1.82f,.82f)));
+                var boss=Actor(-1,bossStart);
+                actors.Add(boss); startSpots.Add(bossStart); endSpots.Add(bossEnd);
+                paths.Add(SafePath(bossStart,bossEnd,usedMid));
+
+                for(int i=0;i<staff.Length;i++)
+                {
+                    var wantEnd=endWants[Math.Min(i+1,endWants.Length-1)];
+                    var ePos=ClearSpot(wantEnd,.38f,.38f,1.82f,usedEnd);
+                    usedEnd.Add(new Bounds(ePos+Vector3.up*.91f,new Vector3(.82f,1.82f,.82f)));
+                    var sPos=ClearSpot(ePos+new Vector3((i-1.5f)*.7f,0,1.85f),.38f,.38f,1.82f,usedStart);
+                    usedStart.Add(new Bounds(sPos+Vector3.up*.91f,new Vector3(.82f,1.82f,.82f)));
+                    staff[i].localPosition=sPos;
+                    actors.Add(staff[i]); startSpots.Add(sPos); endSpots.Add(ePos);
+                    paths.Add(SafePath(sPos,ePos,usedMid));
+                }
+
+                // Celebratory confetti ribbons (Confetti* prefix is explicitly allowed in air by Office.Audit).
+                var chips=Enumerable.Range(0,22).Select(i=>Shape("Confetti "+i,counterCenter+Vector3.up*2.1f,new Vector3(.08f,.12f,.018f),i%3==0?gold:i%3==1?aqua:new Color(.90f,.44f,.34f))).ToArray();
+
+                return p=>{
+                    float reveal=Beat(p,0f,.26f);
+                    trophy.localScale=Vector3.one*Mathf.Lerp(.86f,1f,reveal);
+                    trophy.localRotation=Quaternion.Euler(0,Mathf.Sin(p*Mathf.PI)*16f,0);
+                    float gather=Beat(p,.04f,.54f);
+                    for(int i=0;i<actors.Count;i++)
+                    {
+                        float u=Mathf.Clamp01(gather*1.12f-i*.04f);
+                        if(u<1f)
+                        {
+                            WalkPath(actors[i],paths[i],u,elapsed+i*.4f);
+                        }
+                        else
+                        {
+                            actors[i].localPosition=endSpots[i];
+                            // Face camera/front with slight inward turn toward the unicorn trophy.
+                            float turn=(endSpots[i].x<counterCenter.x?-14f:14f);
+                            actors[i].localRotation=Quaternion.Euler(0,turn,0);
+                            actors[i].Find("rig/leg_l").localRotation=Quaternion.identity;
+                            actors[i].Find("rig/leg_r").localRotation=Quaternion.identity;
+                        }
+                        bool poseReady=p>=.56f;
+                        float cheer=poseReady?Beat(p,.56f,.74f):0f;
+                        float wave=poseReady?Mathf.Sin(elapsed*7f+i)*14f:0f;
+                        actors[i].Find("rig/arm_l").localRotation=Quaternion.Euler(cheer*(128f+wave),0,-16f*cheer);
+                        actors[i].Find("rig/arm_r").localRotation=Quaternion.Euler(cheer*(128f-wave),0,16f*cheer);
+                    }
+                    // Gentle camera flash pulse mid-pose (peak between frame 2 and frame 3, keeping frame exposure safe).
+                    float flashPulse=Mathf.Exp(-Mathf.Pow((p-.79f)/.045f,2f));
+                    SetGlow(flashLamp,warmGold,.18f+flashPulse*.55f);
+                    trophyLight.intensity=.52f+flashPulse*.65f;
+                    for(int i=0;i<chips.Length;i++)
+                    {
+                        chips[i].gameObject.SetActive(p>.58f);
+                        float age=Mathf.Repeat((p-.58f)*1.6f+i*.091f,1f);
+                        chips[i].localPosition=new Vector3(counterCenter.x+Mathf.Sin(i*5+age*2.2f)*1.85f,floorY+3.2f-age*1.35f,counterCenter.z+.55f+Mathf.Cos(i*9)*.75f);
+                        chips[i].localRotation=Quaternion.Euler(i*13+age*220f,age*150f,i*19);
+                    }
+                    var focusStart=counterCenter+new Vector3(0,.36f,.15f);
+                    var focusEnd=counterCenter+new Vector3(.15f,.42f,.65f);
+                    CameraAt(Vector3.Lerp(focusStart,focusEnd,Beat(p,.12f,.78f)),Mathf.Lerp(2.35f,3.65f,Beat(p,.10f,.82f)),Mathf.Lerp(-8f,14f,p));
+                };
+            }
+
+            // ── 11. small（小而美）：六点下班，员工背上包沿走廊走出大门，办公区灯光和屏幕一排排熄灭 ──
+            Action<float> ClockOutLights()
+            {
+                var layout=office.active;
+                RealDoorPos(out float doorZ);
+                var workMat=MakeScreenMaterial(MakeWorkdayScreenTexture(),new Color(.24f,.36f,.44f));
+                var deskCtrls=AttachDeskMonitorSurface(workMat);
+                muteExtraFx.Add(muted=>{ if(muted)foreach(var d in deskCtrls)d.setOn(false); });
+                // Group desks into back-to-front rows along Z.
+                var rows=deskCtrls
+                    .GroupBy(d=>Mathf.RoundToInt(d.desk.transform.position.z/1.5f))
+                    .OrderByDescending(g=>g.Key)
+                    .Select(g=>g.ToList())
+                    .ToList();
+                var rowLights=new List<Light>();
+                for(int r=0;r<rows.Count;r++)
+                {
+                    var avg=Vector3.zero;
+                    foreach(var item in rows[r])avg+=item.desk.transform.position;
+                    avg/=Math.Max(1,rows[r].Count);
+                    var rl=AddLight("Row light "+r,new Vector3(avg.x,floorY+2.25f,avg.z),new Color(1f,.84f,.58f),.42f,6.2f);
+                    rowLights.Add(rl);
+                }
+                // Proven clear corridor & doorway path (same clearance geometry as Liquidation).
+                var beforeDoor=ClearSpot(new Vector3(-layout.w*.5f+1.05f,floorY,doorZ-.24f),.40f,.40f,1.82f);
+                var door=ClearSpot(new Vector3(-layout.w*.5f,floorY,doorZ-.10f),.36f,.36f,1.82f);
+                var afterDoor=ClearSpot(new Vector3(-layout.w*.5f-.78f,layout.groundY,doorZ-.24f),.40f,.40f,1.82f);
+
+                var staff=Crowd(4);
+                var usedStarts=new List<Bounds>();
+                var usedEnds=new List<Bounds>();
+                var commuters=new List<(Transform actor,Vector3[] path,float t0,float t1)>();
+                // Queue strictly from closest-to-door to back of line so departing staff never cross or overtake each other.
+                float[] startXs={-7.2f,-5.6f,-4.0f,-2.4f};
+                float[] departStart={.04f,.14f,.26f,.36f};
+                float[] departEnd={.46f,.58f,.70f,.76f};
+                var endWants=new[]{
+                    new Vector3(-layout.w*.5f-2.6f,layout.groundY,doorZ-1.85f),
+                    new Vector3(-layout.w*.5f-1.6f,layout.groundY,doorZ-1.65f),
+                    new Vector3(-layout.w*.5f-2.5f,layout.groundY,doorZ-.85f),
+                    new Vector3(-layout.w*.5f-1.55f,layout.groundY,doorZ-.75f),
+                };
+                for(int i=0;i<staff.Length;i++)
+                {
+                    var sPos=ClearSpot(new Vector3(startXs[i%startXs.Length],floorY,doorZ-.08f),.38f,.38f,1.82f,usedStarts);
+                    usedStarts.Add(new Bounds(sPos+Vector3.up*.91f,new Vector3(.82f,1.82f,.82f)));
+                    var ePos=ClearSpot(endWants[i%endWants.Length],.38f,.38f,1.82f,usedEnds);
+                    usedEnds.Add(new Bounds(ePos+Vector3.up*.91f,new Vector3(.82f,1.82f,.82f)));
+                    staff[i].localPosition=sPos;
+                    // Small tidy commuter backpack on employee's back.
+                    Shape("Backpack",new Vector3(0,.98f,.22f),new Vector3(.28f,.36f,.14f),i%2==0?new Color(.20f,.28f,.38f):new Color(.34f,.24f,.18f),parent:staff[i]);
+                    commuters.Add((staff[i],new[]{sPos,beforeDoor,door,afterDoor,ePos},departStart[i%departStart.Length],departEnd[i%departEnd.Length]));
+                }
+                // Founder starts at the back of the queue, walks to the doorway switch after staff exit, flips off the final row, then strolls out.
+                var bossStart=ClearSpot(new Vector3(-.8f,floorY,doorZ-.08f),.38f,.38f,1.82f,usedStarts);
+                var bossSwitch=ClearSpot(new Vector3(-layout.w*.5f+1.05f,floorY,doorZ-.24f),.38f,.38f,1.82f);
+                var bossEnd=ClearSpot(new Vector3(-layout.w*.5f-.78f,layout.groundY,doorZ-.24f),.38f,.38f,1.82f,usedEnds);
+                var boss=Actor(-1,bossStart);
+                Shape("Briefcase",new Vector3(.25f,.52f,-.08f),new Vector3(.09f,.26f,.34f),new Color(.22f,.16f,.11f),parent:boss);
+
+                float[] rowCut={.10f,.30f,.52f,.74f};
+                return p=>{
+                    int rowsOff=0;
+                    for(int r=0;r<rows.Count;r++)
+                    {
+                        float cut=r<rowCut.Length?rowCut[r]:Mathf.Lerp(.10f,.74f,(r+.5f)/Mathf.Max(1,rows.Count));
+                        bool on=p<cut;
+                        if(!on)rowsOff++;
+                        foreach(var item in rows[r])item.setOn(on);
+                        rowLights[r].intensity=on?.42f:0f;
+                    }
+                    // Turn off server racks / wall screens in step with the rows.
+                    Blackout(Beat(p,.08f,.78f));
+                    TintFurnace(Color.Lerp(aqua,new Color(.12f,.18f,.22f),Beat(p,.12f,.80f)),Mathf.Lerp(.42f,.06f,Beat(p,.12f,.80f)),Mathf.Lerp(.9f,.15f,Beat(p,.12f,.80f)));
+                    // Shift from warm 6 PM late afternoon (deltaLum ~ 0 on frame 0) to cozy readable dusk twilight.
+                    float dusk=Beat(p,.08f,.92f);
+                    if(hadSun && sunLight!=null)
+                    {
+                        sunLight.color=Color.Lerp(origSunColor,new Color(.62f,.68f,.86f),dusk);
+                        sunLight.intensity=origSunIntensity*Mathf.Lerp(1f,.48f,dusk);
+                    }
+                    RenderSettings.ambientSkyColor=Color.Lerp(origAmbSky,new Color(.30f,.35f,.46f),dusk);
+                    RenderSettings.ambientEquatorColor=Color.Lerp(origAmbEq,new Color(.22f,.25f,.33f),dusk);
+                    RenderSettings.ambientGroundColor=Color.Lerp(origAmbGnd,new Color(.15f,.16f,.20f),dusk);
+
+                    for(int i=0;i<commuters.Count;i++)
+                    {
+                        var (actor,path,t0,t1)=commuters[i];
+                        float u=Beat(p,t0,t1);
+                        WalkPath(actor,path,u,elapsed+i*.6f);
+                    }
+                    // Founder walks to the doorway switch, clicks off the final row, then strolls out.
+                    if(p<.68f)
+                    {
+                        WalkPath(boss,new[]{bossStart,bossSwitch},Beat(p,.46f,.68f),elapsed);
+                    }
+                    else if(p<.78f)
+                    {
+                        boss.localPosition=bossSwitch;
+                        boss.localRotation=Quaternion.Euler(0,90,0);
+                        boss.Find("rig/leg_l").localRotation=Quaternion.identity;
+                        boss.Find("rig/leg_r").localRotation=Quaternion.identity;
+                        float flick=Mathf.Sin(Beat(p,.68f,.78f)*Mathf.PI);
+                        boss.Find("rig/arm_l").localRotation=Quaternion.Euler(78f*flick,0,-12f*flick);
+                    }
+                    else
+                    {
+                        boss.Find("rig/arm_l").localRotation=Quaternion.identity;
+                        WalkPath(boss,new[]{bossSwitch,door,afterDoor,bossEnd},Beat(p,.78f,.98f),elapsed);
+                    }
+                    var camStart=new Vector3(-1.8f,floorY+.9f,.3f);
+                    var camEnd=new Vector3(-7.4f,floorY+.9f,doorZ-.1f);
+                    CameraAt(Vector3.Lerp(camStart,camEnd,Beat(p,.14f,.92f)),Mathf.Lerp(5.4f,4.35f,Beat(p,.20f,.92f)));
+                };
+            }
+
+            // ── 12. zombie（僵尸企业）：整体去饱和 + 飘散灰尘（不压黑），空荡工位里只剩创始人一人独坐 ──
+            Action<float> DustyOffice()
+            {
+                var layout=office.active;
+                // Pick a prominent front-middle desk & chair for the lone founder.
+                var founderDesk=office.props
+                    .Where(p=>p && p.activeInHierarchy && p.name=="desk_set")
+                    .OrderBy(p=>Vector2.Distance(new Vector2(p.transform.position.x,p.transform.position.z),new Vector2(-1.7f,-2.13f)))
+                    .FirstOrDefault();
+                GameObject? founderChair=null;
+                if(founderDesk!=null)
+                {
+                    founderChair=office.props
+                        .Where(p=>p && p.activeInHierarchy && p.name=="office_chair")
+                        .OrderBy(p=>Vector3.Distance(p.transform.position,founderDesk.transform.position))
+                        .FirstOrDefault();
+                }
+                if(founderChair!=null)
+                {
+                    ignoredProps.Add(founderChair.transform);
+                    obstacles.Clear();
+                    obstacles.AddRange(office.EndingSceneObstacles(ignoredProps));
+                }
+                Vector3 seatPos=founderChair!=null
+                    ? new Vector3(founderChair.transform.position.x,floorY,founderChair.transform.position.z+.06f)
+                    : ClearSpot(new Vector3(-1.7f,floorY,-1.4f),.38f,.38f,1.82f);
+                var boss=Actor(-1,seatPos);
+                boss.localRotation=Quaternion.identity;
+                if(founderDesk!=null && TrySolidBounds(founderDesk,out var fdb) && TrySolidBounds(boss.gameObject,out var bdb) && Overlaps3D(bdb,fdb,.02f))
+                    boss.localPosition=seatPos+Vector3.forward*.14f;
+                // Seated posture matching OfficeStaff.cs.
+                var bossRig=boss.Find("rig");
+                bossRig.localPosition=Vector3.up*.14f;
+                boss.Find("rig/leg_l").localRotation=Quaternion.Euler(86f,0,0);
+                boss.Find("rig/leg_r").localRotation=Quaternion.Euler(86f,0,0);
+                boss.Find("rig/arm_l").localRotation=Quaternion.Euler(62f,0,0);
+                boss.Find("rig/arm_r").localRotation=Quaternion.Euler(62f,0,0);
+
+                // Dim dusty screens on empty desks; faded old-blog screen on founder's desk only.
+                var skipFounder=new HashSet<Transform>();
+                if(founderDesk!=null)skipFounder.Add(founderDesk.transform);
+                var emptyMat=MakeScreenMaterial(MakeDustyScreenTexture(false),new Color(.05f,.05f,.05f));
+                var founderMat=MakeScreenMaterial(MakeDustyScreenTexture(true),new Color(.20f,.21f,.20f));
+                var emptyScreens=AttachDeskMonitorSurface(emptyMat,skipFounder);
+                var founderScreens=new List<Action<bool>>();
+                if(founderDesk!=null)
+                {
+                    var onlyFounder=new HashSet<Transform>(office.props.Where(p=>p && p.name=="desk_set" && p!=founderDesk).Select(p=>p.transform));
+                    foreach(var item in AttachDeskMonitorSurface(founderMat,onlyFounder))founderScreens.Add(item.setOn);
+                }
+                muteExtraFx.Add(muted=>{
+                    if(!muted)return;
+                    foreach(var item in emptyScreens)item.setOn(false);
+                    foreach(var fn in founderScreens)fn(false);
+                });
+
+                // Drifting translucent dust motes & pale haze shafts (FxGlow* exempt from solid audit).
+                var moteTex=MakeDustMoteTexture();
+                var moteMat=MakeTransparentGlowMaterial(moteTex,new Color(.76f,.75f,.71f,.58f),.06f);
+                var motes=new (Transform tr,Vector3 home,float speed,float phase)[36];
+                for(int i=0;i<motes.Length;i++)
+                {
+                    var q=GameObject.CreatePrimitive(PrimitiveType.Quad);
+                    StripCollider(q);
+                    q.name="FxGlowDust "+i;
+                    q.transform.SetParent(set,false);
+                    float gx=((i*37)%100/100f-.5f)*12.5f-1.2f;
+                    float gy=floorY+.55f+((i*53)%100/100f)*2.55f;
+                    float gz=((i*71)%100/100f-.5f)*8.5f+.2f;
+                    float sz=.065f+(i%4)*.022f;
+                    q.transform.localPosition=new Vector3(gx,gy,gz);
+                    q.transform.localScale=new Vector3(sz,sz,1f);
+                    var r=q.GetComponent<Renderer>();
+                    r.sharedMaterial=moteMat;
+                    r.shadowCastingMode=ShadowCastingMode.Off;
+                    r.receiveShadows=false;
+                    motes[i]=(q.transform,new Vector3(gx,gy,gz),.22f+(i%5)*.06f,i*.73f);
+                }
+                var beamMat=MakeTransparentGlowMaterial(moteTex,new Color(.74f,.73f,.70f,.20f),.03f);
+                var beams=new Transform[3];
+                for(int b=0;b<beams.Length;b++)
+                {
+                    var q=GameObject.CreatePrimitive(PrimitiveType.Quad);
+                    StripCollider(q);
+                    q.name="FxGlowDustBeam "+b;
+                    q.transform.SetParent(set,false);
+                    q.transform.localPosition=new Vector3(-5.2f+b*3.6f,floorY+1.65f,-.4f+b*1.3f);
+                    q.transform.localRotation=Quaternion.Euler(14,-28,24);
+                    q.transform.localScale=new Vector3(2.8f,4.2f,1f);
+                    var r=q.GetComponent<Renderer>();
+                    r.sharedMaterial=beamMat;
+                    r.shadowCastingMode=ShadowCastingMode.Off;
+                    r.receiveShadows=false;
+                    beams[b]=q.transform;
+                }
+
+                // URP ColorAdjustments desaturation: bleach color into dusty monochrome while preserving brightness.
+#if UNITY_6000_0_OR_NEWER || LIANDAN_URP
+                UnityEngine.Rendering.Universal.ColorAdjustments? grade=null;
+                float origSat=-12f,origContrast=0f,origExp=.48f;
+                bool hadGrade=false;
+                var vol=office.view.GetComponent<Volume>();
+                if(vol && vol.profile && vol.profile.TryGet(out grade) && grade!=null)
+                {
+                    hadGrade=true;
+                    origSat=grade.saturation.value;
+                    origContrast=grade.contrast.value;
+                    origExp=grade.postExposure.value;
+                    cleanup.Add(()=>{
+                        if(!grade)return;
+                        grade.saturation.Override(origSat);
+                        grade.contrast.Override(origContrast);
+                        grade.postExposure.Override(origExp);
+                    });
+                    muteExtraFx.Add(muted=>{
+                        if(!grade || !muted)return;
+                        grade.saturation.Override(origSat);
+                        grade.contrast.Override(origContrast);
+                        grade.postExposure.Override(origExp);
+                    });
+                }
+#endif
+
+                return p=>{
+                    float dust=Beat(p,.02f,.88f);
+#if UNITY_6000_0_OR_NEWER || LIANDAN_URP
+                    if(hadGrade && grade!=null)
+                    {
+                        grade.saturation.Override(Mathf.Lerp(origSat,-86f,dust));
+                        grade.contrast.Override(Mathf.Lerp(origContrast,-14f,dust));
+                        grade.postExposure.Override(Mathf.Lerp(origExp,origExp-.05f,dust));
+                    }
+#endif
+                    // Dusty pale overcast light: stays bright & legible (never crushed black!).
+                    if(hadSun && sunLight!=null)
+                    {
+                        sunLight.color=Color.Lerp(origSunColor,new Color(.84f,.83f,.80f),dust);
+                        sunLight.intensity=origSunIntensity*Mathf.Lerp(1f,.90f,dust);
+                    }
+                    RenderSettings.ambientSkyColor=Color.Lerp(origAmbSky,new Color(.47f,.48f,.48f),dust);
+                    RenderSettings.ambientEquatorColor=Color.Lerp(origAmbEq,new Color(.39f,.39f,.39f),dust);
+                    RenderSettings.ambientGroundColor=Color.Lerp(origAmbGnd,new Color(.30f,.30f,.29f),dust);
+
+                    Blackout(Beat(p,0f,.38f));
+                    TintFurnace(Color.Lerp(aqua,new Color(.26f,.26f,.25f),dust),Mathf.Lerp(.35f,.06f,dust),Mathf.Lerp(.6f,.12f,dust));
+                    foreach(var item in emptyScreens)item.setOn(true);
+                    foreach(var fn in founderScreens)fn(true);
+
+                    // Drift dust motes lazily and billboard them toward the camera.
+                    moteMat.SetColor("_BaseColor",new Color(.76f,.75f,.71f,Mathf.Lerp(.20f,.64f,dust)));
+                    beamMat.SetColor("_BaseColor",new Color(.74f,.73f,.70f,Mathf.Lerp(.05f,.22f,dust)));
+                    var camRot=office.view.transform.rotation;
+                    for(int i=0;i<motes.Length;i++)
+                    {
+                        var (tr,home,speed,phase)=motes[i];
+                        float driftX=Mathf.Sin(elapsed*.45f+phase)*.55f+p*.65f;
+                        float driftY=-Mathf.Repeat(p*speed+phase*.1f,1f)*.95f;
+                        tr.localPosition=home+new Vector3(driftX,driftY,Mathf.Cos(elapsed*.35f+phase)*.35f);
+                        tr.rotation=camRot;
+                    }
+                    for(int b=0;b<beams.Length;b++)
+                        beams[b].localPosition=new Vector3(-5.2f+b*3.6f+Mathf.Sin(p*2.4f+b)*.35f,floorY+1.65f,-.4f+b*1.3f);
+
+                    // Lone founder sighs and looks slowly around the empty dusty room.
+                    float yaw=Mathf.Sin(p*Mathf.PI*2f)*24f;
+                    float pitch=Mathf.Lerp(14f,28f,dust)+Mathf.Sin(elapsed*1.4f)*4f;
+                    boss.Find("rig/head").localRotation=Quaternion.Euler(pitch,yaw,0);
+                    bossRig.localPosition=Vector3.up*(.14f+Mathf.Sin(elapsed*1.6f)*.008f);
+
+                    var closeFocus=boss.localPosition+new Vector3(0,.88f,-.25f);
+                    var wideFocus=new Vector3(-1.4f,floorY+1.0f,.4f);
+                    CameraAt(Vector3.Lerp(closeFocus,wideFocus,Beat(p,.14f,.95f)),Mathf.Lerp(2.35f,5.4f,Beat(p,.10f,.95f)),Mathf.Lerp(-8f,16f,p));
+                };
+            }
+
+            // ── 13. banned（一纸封杀）：大屏和工位屏幕上的应用商店图标逐个熄灭消失，镜头切到门头招牌被盖上帆布 ──
+            Action<float> StorefrontTakedown()
+            {
+                var layout=office.active;
+                var storeTex=MakeAppStoreTexture();
+                var storeMat=MakeScreenMaterial(storeTex,new Color(.56f,.58f,.62f));
+                var tvCtrls=AttachTvWallSurface(storeMat);
+                var deskCtrls=AttachDeskMonitorSurface(storeMat);
+                muteExtraFx.Add(muted=>{
+                    if(!muted)return;
+                    foreach(var fn in tvCtrls)fn(false);
+                    foreach(var d in deskCtrls)d.setOn(false);
+                });
+
+                // Founder and 2 staff standing near the wall screen watching app icons vanish.
+                var tvObj=office.props.FirstOrDefault(p=>p && p.activeInHierarchy && p.name=="tv_wall");
+                Vector3 tvPos=tvObj!=null?tvObj.transform.position:new Vector3(-layout.w*.5f+.05f,floorY+1.2f,.6f);
+                var used=new List<Bounds>();
+                var bossPos=ClearSpot(new Vector3(-layout.w*.5f+2.0f,floorY,tvPos.z-.25f),.38f,.38f,1.82f,used);
+                used.Add(new Bounds(bossPos+Vector3.up*.91f,new Vector3(.82f,1.82f,.82f)));
+                var boss=Actor(-1,bossPos);
+                var bossLook=tvPos-bossPos; bossLook.y=0;
+                if(bossLook.sqrMagnitude>1e-4f)boss.localRotation=Quaternion.LookRotation(-bossLook);
+
+                var watchers=Crowd(2);
+                for(int i=0;i<watchers.Length;i++)
+                {
+                    var wPos=ClearSpot(bossPos+new Vector3(.65f,0,(i==0?-1.1f:1.1f)),.38f,.38f,1.82f,used);
+                    used.Add(new Bounds(wPos+Vector3.up*.91f,new Vector3(.82f,1.82f,.82f)));
+                    watchers[i].localPosition=wPos;
+                    var wl=tvPos-wPos; wl.y=0;
+                    if(wl.sqrMagnitude>1e-4f)watchers[i].localRotation=Quaternion.LookRotation(-wl);
+                }
+
+                // Exterior parapet sign (grounded on parapetY) + pleated canvas tarp unfurling over the company name.
+                bool multi=layout.floors>1 && layout.floor<0;
+                float parapetY=multi?layout.groundY+layout.floors*layout.floorHeight:layout.groundY+layout.h;
+                float signZ=multi?layout.d*.5f-.68f:layout.d*.5f-.08f;
+                float signCenterX=multi?-layout.w*.12f:-layout.w*.5f+6.1f;
+                var signBase=new Vector3(signCenterX,parapetY,signZ);
+                const float signW=6.2f, signH=1.65f, legH=.52f;
+                var font=SignFont();
+                var signRoot=BuildParapetSign("Banned parapet sign",signBase,signW,signH,
+                    new Color(.82f,.80f,.74f),new Color(.86f,.36f,.22f),ink,companyName,font);
+
+                // Pleated canvas tarp as a child of signRoot so the entire sign+cover stays grounded at min.y == parapetY.
+                var tarpTex=MakeTarpTexture();
+                var tarpMat=new Material(surface);
+                tarpMat.SetTexture("_BaseMap",tarpTex);
+                tarpMat.SetColor("_BaseColor",Color.white);
+                ownedAssets.Add(tarpMat);
+                float topY=legH+signH+.12f;
+                // Rolled bundle resting on top edge of the sign frame.
+                var topRoll=Shape("Tarp roll",new Vector3(0,topY+.02f,-.02f),new Vector3(signW+.34f,.12f,.28f),new Color(.38f,.41f,.44f),parent:signRoot);
+                var drapePivot=Child("Tarp drape",signRoot).transform;
+                drapePivot.localPosition=new Vector3(0,topY,-.135f);
+                const int pleats=7;
+                float fullDrop=signH+.22f;
+                float stripW=(signW+.34f)/pleats;
+                for(int k=0;k<pleats;k++)
+                {
+                    float px=(k-(pleats-1)*.5f)*stripW;
+                    float zRipple=(k%2==0?-.018f:.010f);
+                    var panel=GameObject.CreatePrimitive(PrimitiveType.Cube);
+                    StripCollider(panel);
+                    panel.name="Pleat "+k;
+                    panel.transform.SetParent(drapePivot,false);
+                    panel.transform.localPosition=new Vector3(px,-fullDrop*.5f,zRipple);
+                    panel.transform.localScale=new Vector3(stripW+.03f,fullDrop,.045f);
+                    panel.GetComponent<Renderer>().sharedMaterial=tarpMat;
+                }
+                // Crimson regulatory seal strip spanning the pleated cover.
+                Shape("Seal tape",new Vector3(0,-fullDrop*.52f,-.038f),new Vector3(signW+.36f,.24f,.018f),crimson,parent:drapePivot);
+                // Bottom rope ties securing the covered tarp to the sign legs once fully draped.
+                var ropeL=Shape("Rope L",new Vector3(-signW*.38f,legH-.06f,-.12f),new Vector3(.05f,.24f,.05f),new Color(.24f,.20f,.16f),parent:signRoot);
+                var ropeR=Shape("Rope R",new Vector3(signW*.38f,legH-.06f,-.12f),new Vector3(.05f,.24f,.05f),new Color(.24f,.20f,.16f),parent:signRoot);
+                ropeL.gameObject.SetActive(false);
+                ropeR.gameObject.SetActive(false);
+
+                int lastVanished=-1;
+                return p=>{
+                    // Phase 1 (p 0..0.52): App store icons vanish one by one (0 -> 12).
+                    int vanished=Mathf.Clamp(Mathf.FloorToInt(Beat(p,.04f,.50f)*12.99f),0,12);
+                    if(vanished!=lastVanished)
+                    {
+                        lastVanished=vanished;
+                        PaintAppStoreTexture(storeTex,vanished);
+                    }
+                    bool screensAlive=p<.60f;
+                    foreach(var fn in tvCtrls)fn(screensAlive);
+                    foreach(var d in deskCtrls)d.setOn(screensAlive);
+                    if(!screensAlive)Blackout(Beat(p,.56f,.92f));
+                    TintFurnace(Color.Lerp(aqua,crimson,Beat(p,.10f,.55f)),Mathf.Lerp(.45f,.12f,Beat(p,.48f,.90f)),Mathf.Lerp(.8f,.20f,Beat(p,.48f,.90f)));
+
+                    // Shocked founder gesture while icons disappear.
+                    float shock=Beat(p,.16f,.48f);
+                    boss.Find("rig/arm_r").localRotation=Quaternion.Euler(112f*shock,0,18f*shock);
+                    boss.Find("rig/head").localRotation=Quaternion.Euler(-8f+14f*shock,Mathf.Sin(elapsed*4f)*8f*shock,0);
+
+                    // Phase 2 (p 0.50..0.92): Pleated canvas cloth unfurls down over the exterior storefront sign.
+                    float cover=Beat(p,.50f,.90f);
+                    drapePivot.gameObject.SetActive(cover>.01f);
+                    drapePivot.localScale=new Vector3(1f,Mathf.Lerp(.05f,1f,cover),1f);
+                    topRoll.localScale=new Vector3(signW+.34f,Mathf.Lerp(.14f,.07f,cover),.28f);
+                    bool tied=cover>=.84f;
+                    ropeL.gameObject.SetActive(tied);
+                    ropeR.gameObject.SetActive(tied);
+
+                    // Slightly sober overcast sky as the storefront is covered (keeps deltaLum <= 0).
+                    float gloom=Beat(p,.45f,.95f);
+                    if(hadSun && sunLight!=null)
+                    {
+                        sunLight.color=Color.Lerp(origSunColor,new Color(.82f,.84f,.88f),gloom);
+                        sunLight.intensity=origSunIntensity*Mathf.Lerp(1f,.84f,gloom);
+                    }
+                    RenderSettings.ambientSkyColor=Color.Lerp(origAmbSky,new Color(.42f,.45f,.50f),gloom);
+
+                    // Frames 0-1: angled cleanly at tv_wall + desk monitors; Frames 2-3: pan up to the exterior parapet sign being draped.
+                    float pan=Beat(p,.42f,.60f);
+                    var screenFocus=new Vector3(tvPos.x+1.35f,floorY+1.30f,tvPos.z-.15f);
+                    var signFocus=signBase+new Vector3(0,1.32f,-.60f);
+                    CameraAt(Vector3.Lerp(screenFocus,signFocus,pan),Mathf.Lerp(2.85f,3.65f,pan),Mathf.Lerp(-24f,0f,pan));
                 };
             }
         }

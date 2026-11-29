@@ -19,7 +19,7 @@ namespace Liandan.EditorTools
             Directory.CreateDirectory(folder);
             string root=Environment.GetEnvironmentVariable("LIANDAN_REPO")??Path.Combine(Application.dataPath,"../../..");
             var specs=JsonNode.Parse(File.ReadAllText(Path.Combine(root,"src/data/tables/defs.json")))!["ENDINGS"]!;
-            var ids=new[]{"bankrupt","ipo","ousted","jail","giant","agi_good","agi_bad","acquired","sellout"};
+            var ids=new[]{"bankrupt","ipo","ousted","jail","giant","agi_good","agi_bad","acquired","sellout","unicorn","small","zombie","banned"};
             var failures=new List<string>();
             foreach(string id in ids)
             {

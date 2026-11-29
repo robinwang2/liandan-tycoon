@@ -28,12 +28,16 @@ namespace Liandan.Kernel
                     break;
                 case "selfdev":
                     Snapshot["ownModel"] = true; E = 0; Snapshot["furnace"] = Obj(("on", true), ("data", "open"), ("months", 0));
+                    if (Snapshot["endingJournal"] is JsonObject selfdevJournal)
+                        ((JsonArray)(selfdevJournal["press"] ??= new JsonArray())).Add(Obj(("t", t), ("kind", "selfdev")));
                     News(ActionText("selfdev.news")); break;
                 case "paper": Fx(); foreach (var r in Rivals) r.Drift += p.N("对手进步"); break;
                 case "headhunt": RefreshCandidates(p.N("候选人加成")); break;
                 case "teambuild": Fx("morale", p.N("士气") + RoundJs(A.N("mgmt") / p.N("每几点管理加一"))); break;
                 case "office":
                     Co["office"] = NextOffice; Fx(); List("fxq").Add(new JsonArray("levelup"));
+                    if (Snapshot["endingJournal"] is JsonObject officeJournal)
+                        ((JsonArray)(officeJournal["press"] ??= new JsonArray())).Add(Obj(("t", t), ("kind", "office")));
                     News(ActionText("office.news", ("公司", Company.Name), ("办公室", OfficeName())));
                     return Said(Floors((int)Company.Office) != null ? ActionText("office.done.tower", ("分法", ActionText(Company.Office == MaxOffice ? "office.done.top" : "office.done.split"))) : ActionText("office.done", ("办公室", OfficeName())));
                 case "ipo":

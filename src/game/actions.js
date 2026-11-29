@@ -170,7 +170,7 @@ const HOOKS = {
     show: ({ S }) => !S.ownModel,
     cost: ({ S, p }) => Math.max(p.最少, p.月数 * unit(S)),
     block: ({ S, p, T }) => (S.stage < p.轮次 ? T('selfdev.block', { 轮次: STAGES[p.轮次].name }) : null),
-    run: ({ S, T }) => { S.ownModel = true; S.E = 0; S.furnace = { on: true, data: 'open', months: 0 }; news(S, T('selfdev.news')); return T('selfdev.done'); },
+    run: ({ S, T }) => { S.ownModel = true; S.E = 0; S.furnace = { on: true, data: 'open', months: 0 }; if (S.endingJournal) (S.endingJournal.press ??= []).push({ t: S.t, kind: 'selfdev' }); news(S, T('selfdev.news')); return T('selfdev.done'); },
   },
   sprint: {
     desc: ({ S, T }) => (S.sprint ? T('sprint.busy', { 功能: FEAT[S.sprint.id].name, 进度: Math.round(S.sprint.done / S.sprint.need * 100) }) : undefined),
@@ -221,7 +221,7 @@ const HOOKS = {
     block: ({ S, T }) => (S.co.office >= MAX_OFFICE ? T('office.block') : null),
     run: x => {
       const { S, T } = x;
-      S.co.office++; x.fx(); S.fxq.push(['levelup']); news(S, T('office.news', { 公司: playerName(S, 'coName'), 办公室: officeName(S) }));
+      S.co.office++; x.fx(); S.fxq.push(['levelup']); if (S.endingJournal) (S.endingJournal.press ??= []).push({ t: S.t, kind: 'office' }); news(S, T('office.news', { 公司: playerName(S, 'coName'), 办公室: officeName(S) }));
       return floorsOf(S.co.office) ? T('office.done.tower', { 分法: T(S.co.office === MAX_OFFICE ? 'office.done.top' : 'office.done.split') }) : T('office.done', { 办公室: officeName(S) });
     },
   },

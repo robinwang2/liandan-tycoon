@@ -610,15 +610,16 @@ export function endMonth(S) {
   }
   // 3. 用户与钱
   growUsers(S);
-  const rv = revenue(S), cs = costs(S);
+  const rv = revenue(S), cs = costs(S), net = rv.total - cs.total;
   if (S.endingJournal) {
     S.endingJournal.expenses.push({ t: S.t, cs });
+    if (net > 0) (S.endingJournal.profits ??= []).push({ t: S.t, net });
     const safety = (S.endingJournal.safety ??= { strict: 0, std: 0, loose: 0 });
     const tier = String(S.policies.safety || 'std');
     if (tier in safety) safety[tier]++;
   }
-  S.cash += rv.total - cs.total;
-  S.last = { rev: rv.total, cost: cs.total, net: rv.total - cs.total, rv, cs };
+  S.cash += net;
+  S.last = { rev: rv.total, cost: cs.total, net, rv, cs };
   S.streak.profit = rv.total > cs.total ? S.streak.profit + 1 : 0;
   S.streak.x996 = String(S.policies.work) === '996' ? S.streak.x996 + 1 : 0;
   if (S.streak.x996 && S.streak.x996 % P['work.dirtMonths'] === 0) addDirt(S, 'overwork');

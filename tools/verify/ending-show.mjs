@@ -41,12 +41,15 @@ if(process.argv.includes('--frequency')) {
 const dir=mkdtempSync(join(tmpdir(),'liandan-endings-'));
 const baseline=JSON.parse(readFileSync(new URL('../parity/baseline.json',import.meta.url)));
 const cases=[
-  ...['bankrupt','ipo','ousted','jail','giant'].map(id=>({name:id,id,key:baseline.games.find(g=>g.end===id).key,mode:null})),
+  ...['bankrupt','ipo','ousted','jail','giant','unicorn','banned'].map(id=>({name:id,id,key:baseline.games.find(g=>g.end===id).key,mode:null})),
+  {name:'banned_sz',id:'banned',key:baseline.games.find(g=>g.end==='banned' && g.key.startsWith('sz/')).key,mode:null},
   {name:'agi_good',id:'agi_good',key:'bay/model/companion/clean#26',mode:'agi_good'},
   {name:'agi_bad',id:'agi_bad',key:'bay/model/companion/clean#21',mode:'agi_bad'},
   {name:'acquired',id:'acquired',key:'bay/model/chat/clean#0',mode:'acquired'},
   {name:'sellout',id:'sellout',key:'bay/model/chat/clean#2',mode:'sellout'},
   {name:'sellout_probe',id:'sellout',key:'bay/model/chat/shady#10',mode:'sellout_probe'},
+  {name:'small',id:'small',key:'sz/app/chat/clean#0',mode:'small'},
+  {name:'zombie',id:'zombie',key:'bay/app/code/clean#1',mode:'zombie'},
 ];
 try {
   for(const {name,id,key,mode} of cases) {
@@ -55,7 +58,7 @@ try {
     assert.equal(endingPhase(state),'prelude');
     const zh=endingCard(state);
     assert.ok(zh.history.length>=1 && zh.history.length<=3);
-    if(['jail','bankrupt','ousted','agi_good','agi_bad','acquired','sellout'].includes(id))assert.ok(zh.choice,name+' choice');
+    if(['jail','bankrupt','ousted','agi_good','agi_bad','acquired','sellout','banned'].includes(id))assert.ok(zh.choice,name+' choice');
     setLang('en');const en=endingCard(state);setLang('zh');
     assert.doesNotMatch(JSON.stringify(en),/\p{Script=Han}/u,name+' residual Han: '+JSON.stringify(en));
     assert.ok(en.history.every(line=>!line.includes('{')),name+' unresolved placeholder');
