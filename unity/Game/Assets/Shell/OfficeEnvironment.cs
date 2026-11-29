@@ -434,8 +434,8 @@ namespace Liandan.Shell
 
             if (volume.profile.TryGet<UnityEngine.Rendering.Universal.ColorAdjustments>(out var grade))
             {
-                float exposure = 0.48f + envNight * 0.14f;
-                float sat = -12f + envNight * 6f - envAlert * 24f;
+                float exposure = 0.55f + envNight * 0.14f + (title ? 0.3f : wizard ? 0.45f : 0f);
+                float sat = -12f + envNight * 6f - envAlert * 24f + (title ? 40f : 0f);
                 grade.postExposure.Override(exposure);
                 grade.saturation.Override(sat);
                 grade.colorFilter.Override(Color.Lerp(Color.white, new Color(1.06f, 0.88f, 0.86f, 1f), envAlert * 0.45f));

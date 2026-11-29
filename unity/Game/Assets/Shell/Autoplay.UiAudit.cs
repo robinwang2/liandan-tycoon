@@ -238,7 +238,7 @@ namespace Liandan.Shell
                 var previewImage = root.Q<Image>(className:"wizard-avatar-image");
                 if (previewImage == null || previewImage.image == null || previewImage.worldBound.width <= 0 || previewImage.worldBound.height <= 0)
                     throw new InvalidOperationException($"{name}: wizard 3D founder preview missing");
-                foreach (var field in form.Query<VisualElement>(className:"unity-base-field").ToList())
+                foreach (var field in form.contentContainer.Query<VisualElement>(className:"unity-base-field").ToList())
                     if (field.worldBound.width > 0) Inside(field.worldBound, form.contentViewport.worldBound, string.IsNullOrEmpty(field.name) ? field.GetType().Name : field.name, scrollsVertically: true);
                 var foot = root.Q(className:"wizard-foot");
                 if (foot == null) throw new InvalidOperationException($"{name}: wizard footer missing");
@@ -269,7 +269,7 @@ namespace Liandan.Shell
                 if (panel == null || panel.worldBound.height > root.worldBound.height * 0.90f)
                     throw new InvalidOperationException($"{name}: settings panel height {panel?.worldBound.height} exceeds 90% of {root.worldBound.height}");
                 var scroll = panel.Q<ScrollView>();
-                foreach (var field in scroll.Query<VisualElement>(className:"unity-base-field").ToList())
+                foreach (var field in scroll.contentContainer.Query<VisualElement>(className:"unity-base-field").ToList())
                     if (field.worldBound.width > 0) Inside(field.worldBound, scroll.contentViewport.worldBound, string.IsNullOrEmpty(field.name) ? field.GetType().Name : field.name, scrollsVertically: true);
                 if (name == "settings-game" && (root.Q<Button>("lang:zh") == null || root.Q<Button>("lang:en") == null))
                     throw new InvalidOperationException($"{name}: missing language controls");

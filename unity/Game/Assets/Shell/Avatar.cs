@@ -3,6 +3,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using UnityEngine.Rendering;
+using UnityEngine.Rendering.Universal;
 using UnityEngine;
 using UnityEngine.UIElements;
 
@@ -153,7 +154,9 @@ namespace Liandan.Shell
                 previewTarget=new RenderTexture(256,300,24,RenderTextureFormat.ARGB32){name="FounderPreview",hideFlags=HideFlags.DontSave};
                 previewTarget.Create();
             }
-            if(previewRig==null || previewOutfit!=outfit)
+            // Room rebuilds release the shared mesh cache, which leaves the studio actor without geometry; rebuild it then.
+            bool previewBroken=previewActor!=null && previewActor.GetComponentsInChildren<MeshFilter>(true).Any(filter=>!filter.sharedMesh);
+            if(previewRig==null || previewOutfit!=outfit || previewBroken)
             {
                 if(previewCamera!=null)previewCamera.targetTexture=null;
                 Remove(previewRig);
@@ -199,6 +202,11 @@ namespace Liandan.Shell
                 previewCamera.allowHDR=false;
                 previewCamera.allowMSAA=false;
                 previewCamera.useOcclusionCulling=false;
+                // Keep the studio camera out of the backdrop depth-of-field and other global volumes used behind the wizard.
+                var previewData=previewCamera.GetUniversalAdditionalCameraData();
+                previewData.renderPostProcessing=false;
+                previewData.volumeLayerMask=0;
+                previewData.renderShadows=false;
                 previewOutfit=outfit;
             }
             if(previewActor!=null)previewActor.transform.localRotation=Quaternion.Euler(0f,previewYaw,0f);
@@ -272,6 +280,8 @@ namespace Liandan.Shell
             var image=new Image{image=office?.FounderPreview(outfit),scaleMode=ScaleMode.ScaleToFit,pickingMode=PickingMode.Ignore};
             image.AddToClassList("wizard-avatar-image");
             parent.Add(image);
+            // The preview texture can be released when the shell redraws between wizard steps; re-acquire it while visible.
+            image.schedule.Execute(()=>{ if(image.panel==null || ScreenId!="wizard")return; var tex=office?.FounderPreview(outfit); if(image.image!=tex)image.image=tex; }).Every(200);
             return image;
         }
     }

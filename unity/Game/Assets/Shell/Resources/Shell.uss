@@ -265,7 +265,7 @@
 .title-layer { position: absolute; left: 0; right: 0; top: 0; bottom: 0; justify-content: center; align-items: flex-start; padding-left: 5%; }
 .title-screen { width: 430px; max-width: 90%; }
 .shell .title-heading {
-    margin: 0; padding: 0; font-size: 76px; -unity-font-style: bold;
+    margin: 0 0 -4px; padding: 0; font-size: 76px; -unity-font-style: bold;
     color: #f4cc7b; letter-spacing: 3px; white-space: normal;
     text-shadow: 0 3px 16px rgba(0, 0, 0, .55);
 }
@@ -321,7 +321,7 @@
 .shell .title-screen .title-btn-last { margin-bottom: 0; }
 .shell .title-screen .title-warning { margin: 0 0 10px; padding: 6px 10px; font-size: 12px; color: #ffd38a; background-color: rgba(60, 40, 8, .65); border-width: 1px; border-color: rgba(242, 196, 109, .35); border-radius: 8px; }
 .shell .title-fine {
-    align-self: flex-start; max-width: 410px; margin: 26px 0 11px; padding: 10px 14px;
+    align-self: flex-start; max-width: 410px; margin: 26px 0 11px; padding: 10px 14px 24px;
     background-color: var(--glass); border-width: 1px; border-color: rgba(255, 255, 255, .10); border-radius: 14px;
 }
 .shell .title-fine-text { font-size: 10.5px; color: #9aa4b5; white-space: normal; margin: 0; padding: 0; -unity-paragraph-spacing: 3px; }
