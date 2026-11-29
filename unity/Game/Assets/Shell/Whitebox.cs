@@ -4,17 +4,6 @@ namespace Liandan.Shell
 {
     public static class Whitebox
     {
-        // 对应网页标题页的第 3 档办公室：W=16、D=11.5、机房宽 4.2；以地面中心为坐标原点。
-        public static readonly Vector3 FurnacePosition = new Vector3(16f/2-4.2f/2, .06f, -11.5f/2+5.9f);
-        public static GameObject PlaceFurnace(bool original)
-        {
-            var asset = Resources.Load<GameObject>(original ? "Furnaces/Original/SM_FurnaceOriginal" : "Furnaces/Tripo/SM_Furnace");
-            if (!asset) return null!;
-            var instance = Object.Instantiate(asset, FurnacePosition, Quaternion.identity);
-            instance.transform.localScale = Vector3.one * 1.3f;
-            return instance;
-        }
-
         public static Camera Create(bool placeFurnace = true, bool batch = false, int eggRows = 0)
         {
             var camera = new GameObject("Office Camera").AddComponent<Camera>();

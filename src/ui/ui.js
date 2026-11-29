@@ -3,9 +3,10 @@ import './ending-show.css';
 import { beginEndingJournal, endingCard, endingPhase } from '../game/ending-show.js';
 import { slotMenu } from './save-slots.js';
 import './save-slots.css';
+import { historyText } from '../i18n/history-text.js';
 import { unmark } from '../game/save-slots.js';
 import { dialogView, restoreDialog } from './dialog-view.js';
-// 《炼丹大亨》界面层：DOM 浮层，负责渲染、接收点击、调度引擎和 3D 场景。
+// 《大模型大亨》界面层：DOM 浮层，负责渲染、接收点击、调度引擎和 3D 场景。
 import * as G from '../game/engine.js';
 import { diplomaticMenu, diplomacyLines, executeDiplomacy, dipText, treatyDurations } from '../game/diplomacy.js';
 import { rivalCeoView, rivalLogText } from '../game/rival-ceo.js';
@@ -13,7 +14,7 @@ import * as A from '../game/actions.js';
 import './monthly-focus.css';
 import { finishFocus } from '../game/monthly-focus.js';
 import { monthlyFocus } from '../game/advice.js';
-import { ATTRS, REGIONS, ROUTES, TRACKS, TRAITS, TRAIT, OUTFITS, officeName, ROLES, STAFF_QUIRKS, POLICIES, PERK, FEAT, STAGES, DATA_SOURCES, DIRT, ENDINGS, ACHIEVEMENTS, META_SHOP, CAT, MONTHS, START_YEAR, MOD_NAME, KIND_NAME, floorsOf, DEPTS, IDEO_FLAG_MODS, P } from '../data/defs.js';
+import { AGI_CAP, ATTRS, REGIONS, ROUTES, TRACKS, TRAITS, TRAIT, OUTFITS, officeName, ROLES, STAFF_QUIRKS, POLICIES, PERK, FEAT, STAGES, DATA_SOURCES, DIRT, ENDINGS, ACHIEVEMENTS, META_SHOP, CAT, MONTHS, MOD_NAME, KIND_NAME, floorsOf, DEPTS, IDEO_FLAG_MODS, P } from '../data/defs.js';
 import { CHAINS } from '../data/events_chains.js';
 import * as IDEO from '../game/ideology.js';
 import { LOGOS, BRAND_COLORS, logoSVG, logoDataURL } from './logos.js';
@@ -68,13 +69,13 @@ function rollName(wizard, field) {
   wizard.autoNames |= nameBits[field];
 }
 const TITLE_STAFF = ['res', 'eng', 'eng', 'ops', 'biz', 'legal', 'res'].map((role, i) => ({ id: 't' + i, role, mood: 60 + i * 5 }));
-const brandLogo = (co, size) => (co?.logo ? logoSVG(co.logo, co.brand, size) : '⚗️');
+const brandLogo = (co, size) => (co?.logo ? logoSVG(co.logo, co.brand, size) : '🖥️');
 
 // ───────── 标题 / 建角 / 局外 ─────────
 const langButton = () => `<button class="btn lang-toggle" data-a="lang" aria-label="${getLang() === 'en' ? '切换到中文' : 'Switch to English'}">${getLang() === 'en' ? '中' : 'EN'}</button>`;
 function title() {
   const auto = G.inspectSlot(0), save = G.openSlot(auto);
-  return `<section class="title"><h1>${uh('ui.title.name')}</h1><p class="sub">${uh('ui.title.sub', { 起: START_YEAR, 止: START_YEAR + MONTHS / 12 - 1 })}</p>
+  return `<section class="title"><h1>${uh('ui.title.name')}</h1>${text('ui.title.sub') ? `<p class="sub">${uh('ui.title.sub')}</p>` : ''}
   <div class="tbtns"><button class="btn big go" data-a="new">${uh('ui.title.new')}</button>
   ${save ? `<button class="btn big" data-a="continue">${uh('ui.title.continue')}<small>${esc(playerName(save, 'coName'))} · ${G.dateStr(save.t)}</small></button>` : ''}
   ${!save && auto.status !== 'empty' ? '<small>'+uh('slots.'+auto.status)+'</small>' : ''}
@@ -219,7 +220,7 @@ function ideoPanel() {
     <p class="note">${esc(IDEO.leanText(S))}</p>
     <p class="note">${ivh('ideo.page.rule')}<br>${ivh('ideo.page.equity', { 股权: `<b class="${S.equity < IDEO.IDEO_EQUITY ? 'bad' : S.equity < P['ideo.equityWarn'] ? 'warn' : 'good'}">${S.equity.toFixed(0)}%</b>`, 底线: IDEO.IDEO_EQUITY })}${heatLine() ? `<br>${heatLine()}` : ''}${reds ? `<br>${ivh('ideo.page.reds', { 人数: reds })}` : ''}</p>
     <h4>${ivh('ideo.page.cast')}</h4><div class="cast">${['rep', 'red', 'cap'].map(k => `<div class="${k}"><b>${esc(C[k].name)}</b><small>${esc(C[k].role)}</small><p>${esc(C[k].desc)}</p></div>`).join('')}</div>`;
-    if (I.picks.length) h += `<h4>${ivh('ideo.page.picks')}</h4><ul class="ipicks">${I.picks.slice(-6).reverse().map(p => `<li class="${p.side}"><small>${ivh('ideo.page.pickN', { 级: p.n })}</small>${esc(tr(p.label))}</li>`).join('')}</ul>`;
+    if (I.picks.length) h += `<h4>${ivh('ideo.page.picks')}</h4><ul class="ipicks">${I.picks.slice(-6).reverse().map(p => `<li class="${p.side}"><small>${ivh('ideo.page.pickN', { 级: p.n })}</small>${esc(historyText(S, p.label))}</li>`).join('')}</ul>`;
     return h;
   }
   const R = RESULT_OF(I.result), st = [];
@@ -263,7 +264,7 @@ function chainTab() {
   }).join('');
   const logs = Object.values(S.chains).sort((a, b) => (a.done ? 1 : 0) - (b.done ? 1 : 0) || b.t - a.t).map(c => {
     const ch = chainInfo(c.id) || { title: c.id, icon: '📜' };
-    return `<div class="chainlog ${c.done ? 'done' : ''}"><b>${ch.icon} ${ch.title}</b>${c.done ? `<i>${uh('ui.chain.done')}</i>` : ''}${c.notes.slice().reverse().map(n => `<p><small>${G.dateStr(n.t)}</small>${esc(n.text)}</p>`).join('')}</div>`;
+    return `<div class="chainlog ${c.done ? 'done' : ''}"><b>${ch.icon} ${ch.title}</b>${c.done ? `<i>${uh('ui.chain.done')}</i>` : ''}${c.notes.slice().reverse().map(n => `<p><small>${G.dateStr(n.t)}</small>${esc(historyText(S, n.text))}</p>`).join('')}</div>`;
   }).join('');
   return (proj || `<p class="empty">${uh('ui.proj.none')}</p>`) + (logs ? `<h4>${uh('ui.chain.log')}</h4>${logs}` : '');
 }
@@ -317,10 +318,10 @@ function bottom() {
   const items = [];
   if (S.ownModel && isOpen(S, 'model')) {
     const free = Math.max(0, S.gpu - G.inferNeed(S)), gain = S.furnace?.on ? free * G.researchEff(S) * DATA_SOURCES[S.furnace.data].mult : 0, cur = G.myCap(S), nxt = G.capOf(G.baseE(S.t) + S.E + gain);
-    // 火候够了就能直接点出炉；炉子凉了点一下去租卡
+    // 模型达标时点这里发布，集群空闲时点这里租卡
     const rel = actOpen(S, 'release') && !A.actionState(S, A.ACT.release).why, cold = gain <= 0 && ltabOpen(S, 'ops');
     const link = rel ? ` data-a="act:release" title="${uh('ui.w.release.tip')}"` : cold ? ` data-a="ltab:ops" title="${uh('ui.w.cold.tip')}"` : '';
-    items.push(`<div class="w furnace ${gain > 0 ? 'on' : ''}${rel ? ' ready' : ''}"${link}><span class="big">${gain > 0 ? '🔥' : '🪨'}</span><div><b>${uh('ui.w.furnace', { 火候: cur.toFixed(1) })}</b> <small>${rel ? uh('ui.w.ready') : gain > 0 ? uh('ui.w.gain', { 涨: (nxt - cur).toFixed(2) }) : uh('ui.w.cold')}</small><br><small>${uh('ui.w.stats', { 现役: S.model ? S.model.cap.toFixed(1) : '—', 榜首: Math.max(...S.rivals.map(r => r.bench)).toFixed(1), 数据: DATA_SOURCES[S.furnace?.data || 'open'].name })}</small></div></div>`);
+    items.push(`<div class="w furnace ${gain > 0 ? 'on' : ''}${rel ? ' ready' : ''}"${link}><span class="big">${gain > 0 ? '🖥️' : '⏸'}</span><div><b>${uh('ui.w.furnace', { 火候: cur.toFixed(1) })}</b> <small>${rel ? uh('ui.w.ready') : gain > 0 ? uh('ui.w.gain', { 涨: (nxt - cur).toFixed(2) }) : uh('ui.w.cold')}</small><br><small>${uh('ui.w.stats', { 现役: S.model ? S.model.cap.toFixed(1) : '—', 榜首: Math.max(...S.rivals.map(r => r.bench)).toFixed(1), 数据: DATA_SOURCES[S.furnace?.data || 'open'].name })}</small></div></div>`);
   }
   if (isOpen(S, 'product')) {                                                // 研发空着：点一下直接开下一个功能冲刺
     const idle = !S.sprint && actOpen(S, 'sprint') && !A.ACT.sprint.block(S), now = idle && S.ap >= A.ACT.sprint.ap;
@@ -574,16 +575,15 @@ function syncScene() {
   if (!office) return;
   const rect = s => ui.querySelector(s)?.getBoundingClientRect();
   if (S && ['play', 'prelude', 'end'].includes(V.screen)) {
-    const free = Math.max(0, S.gpu - G.inferNeed(S));
     office.sync({
       mode: V.screen === 'end' ? 'end' : 'play', t: S.t, region: S.co.region, level: S.co.office, sign: playerName(S, 'coName'),
       logo: S.co.logo ? logoDataURL(S.co.logo, S.co.brand) : undefined, brand: S.co.brand, founder: { outfit: S.founder.outfit || 'turtleneck' },
       staff: S.staff.map(e => ({ id: e.uid, role: e.role, mood: G.clamp(S.morale + (parseInt(e.uid.slice(1), 10) * 7) % 21 - 10, 0, 100) })),
       racks: previewRacks ?? (S.ownModel ? G.clamp(Math.ceil(Math.log2(S.gpu / 8 + 1)), 0, 12) : 0),
       motion: !V.themeFxOff && !reducedMotion?.matches, onRackImpact, session: sceneSession,
-      furnace: S.ownModel && S.furnace?.on && free > 0 ? { heat: G.clamp(0.25 + free / Math.max(1, G.quota(S)) * 0.75, 0, 1) } : null,
+      furnace: S.ownModel ? { heat: S.over?.id?.startsWith('agi_') ? 1 : G.clamp(G.myCap(S) / AGI_CAP, 0, 1) } : null,
       night: String(S.policies.work) === '996', alert: crisisNow() >= 2, floor: floorNow(), bci: !!S.flags.bci_ok,
-      district: S.founder.traits.find(id => id.startsWith('d_')), own: !!S.ownModel, track: S.co.track,   // 开局的差异：落脚点决定起步的房子和街区，套壳派没有丹炉，产品赛道有各自的摆设
+      district: S.founder.traits.find(id => id.startsWith('d_')), own: !!S.ownModel, track: S.co.track,   // 开局的差异：落脚点决定起步的房子和街区，套壳派没有训练集群，产品赛道有各自的摆设
     });
     const L = rect('.left'), R = rect('.right'), T = rect('.top'), B = rect('.bottom');
     office.setInsets(V.screen === 'play' && L ? { left: L.right + 8, right: R ? innerWidth - R.left + 8 : 16, top: T.bottom + 8, bottom: B ? innerHeight - B.top + 8 : 16 } : { left: 0, right: 0, top: 0, bottom: 0 });
@@ -598,7 +598,7 @@ function syncScene() {
     office.setInsets({ left: box ? box.right + 8 : 0, right: 0, top: 0, bottom: 0 });
   }
 }
-// 特效：多层楼里出炉、炸炉时电梯自动去研究院；总览时彩蛋人物出场，先去老板那层
+// 特效：多层楼里发布模型、训练崩溃时电梯自动去研究院；总览时彩蛋人物出场，先去老板那层
 const playFx = () => {
   if (!S || !office) return;
   for (const [n, d] of S.fxq.splice(0)) {
@@ -746,7 +746,7 @@ const CMD = {
   slot(op,id) { return V.slots?.command(op,id); },
   retryEnding: enterEnding,
   finishEnding() { G.finishEnding(S); V.screen = endingPhase(S); render(); },
-  lang() { setLang(getLang() === 'zh' ? 'en' : 'zh'); if (V.dlg?.local) { const reopen = V.reopen; V.dlg = null; reopen(); } else render(); },
+  lang() { V.actionLine = null; setLang(getLang() === 'zh' ? 'en' : 'zh'); if (V.dlg?.local) { const reopen = V.reopen; V.dlg = null; reopen(); } else render(); },
   new() { V.W = newWizard(); V.screen = 'wizard'; V.dlg = null; render(); },
   continue() { const slot = G.inspectSlot(0); if (slot.state) resumeSlot(slot); else render(); },
   meta() { V.screen = 'meta'; render(); },
@@ -929,7 +929,7 @@ export function boot(root, scene) {
   onLanguage(() => {
     document.documentElement.lang = getLang() === 'en' ? 'en' : 'zh-CN';
     document.body.classList.toggle('lang-en', getLang() === 'en');
-    document.title = tr('炼丹大亨 · AI 创业肉鸽模拟器');
+    document.title = text('ui.title.sub') || text('ui.title.name');
     document.querySelector('.rotate-hint')?.remove();
     document.body.insertAdjacentHTML('beforeend', `<div class="rotate-hint"><b>↻</b><span>${uh('ui.rotate.h')}</span><small>${uh('ui.rotate.tip')}</small></div>`);
   });

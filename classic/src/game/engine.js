@@ -1,4 +1,4 @@
-// 《炼丹大亨》数值引擎：纯逻辑、无 DOM。状态 S 是可序列化的普通对象。
+// 《大模型大亨》数值引擎：纯逻辑、无 DOM。状态 S 是可序列化的普通对象。
 import {
   MONTHS, START_YEAR, AGI_CAP, REGIONS, TRACKS, TRAIT, OFFICES, officeName, ROLES, STAFF_QUIRKS, POLICIES,
   PERKS, PERK, FEAT, RIVALS, STAGES, DATA_SOURCES, DIRT, ENDINGS, ACHIEVEMENTS, NAMES, ATTR_NAME, META_SHOP, MOD_NAME,
@@ -50,7 +50,7 @@ export const EofCap = c => 20 * (2 ** (c / 6.16) - 1);
 export const frontierE = t => 11500 * 2.2 ** ((t - 1) / 12);       // 巨头的有效算力：每年翻 2.2 倍
 export const frontier = t => capOf(frontierE(t));                  // 行业前沿能力
 export const baseE = t => frontierE(t) / 8;                        // 开源基座：人人都能白嫖的起点
-export const myCap = S => capOf(baseE(S.t) + S.E);                 // 丹炉火候 = 开源基座 + 自己炼的
+export const myCap = S => capOf(baseE(S.t) + S.E);                 // 模型能力 = 开源基座 + 自己训练的
 export function power(S, role) {
   let p = 0;
   for (const e of S.staff) if (e.role === role) p += e.skill * (STAFF_QUIRKS[e.quirk]?.out ?? 1);
@@ -463,8 +463,8 @@ export function staffImpact(S, e) {
   const a = probe(rest), b = probe([...rest, e]);
   S.staff = real;
   const lines = [], dm = mod(S, 'devMult'), gm = TRACKS[S.co.track].growth * mod(S, 'growthMult') ** 0.5;
-  if (e.role === 'res') { lines.push(`炼丹效率 +${((b.res / a.res - 1) * 100).toFixed(0)}%`, '研究类特殊项目推进更快'); if (!S.ownModel) lines.push('公司还没有自研模型，暂时用不上'); }
-  if (e.role === 'eng') { const d = b.eng - a.eng; lines.push(`产品体验每月多涨约 ${(d * 0.08 * dm * Math.max(0, 1 - S.quality / qCeil(S))).toFixed(1)}`, `功能开发进度 +${(d * dm).toFixed(1)}/月`); if (S.ownModel) lines.push(`炸炉概率 -${(d / 6).toFixed(1)}%`); }
+  if (e.role === 'res') { lines.push(`训练效率 +${((b.res / a.res - 1) * 100).toFixed(0)}%`, '研究类特殊项目推进更快'); if (!S.ownModel) lines.push('公司还没有自研模型，暂时用不上'); }
+  if (e.role === 'eng') { const d = b.eng - a.eng; lines.push(`产品体验每月多涨约 ${(d * 0.08 * dm * Math.max(0, 1 - S.quality / qCeil(S))).toFixed(1)}`, `功能开发进度 +${(d * dm).toFixed(1)}/月`); if (S.ownModel) lines.push(`训练崩溃概率 -${(d / 6).toFixed(1)}%`); }
   if (e.role === 'ops') { const d = b.ops - a.ops; lines.push(`每月多带来约 ${fmtUsers(d / 10 * gm * (0.5 + S.t / 36))} 新用户`, `用户增长率 +${((Math.min(0.02, b.ops / 1000) - Math.min(0.02, a.ops / 1000)) * gm * 100).toFixed(2)}%/月`); }
   if (e.role === 'biz') lines.push(`企业订单收入 ${money(S, b.b2b - a.b2b, true)}/月`, '工程类之外的商务特殊项目也靠他');
   if (e.role === 'legal') lines.push(`每张黑料的曝光概率 -${((1 - (1 + a.legal / 12) / (1 + b.legal / 12)) * 100).toFixed(0)}%`, '出事的时候更容易摆平');
@@ -512,14 +512,14 @@ export function fxLines(S, fx) {
 
 export function endMonth(S) {
   if (S.over) return;
-  // 1. 算力：推理优先，剩下的进丹炉
+  // 1. 算力：推理优先，剩下的进训练集群
   const need = inferNeed(S), free = Math.max(0, S.gpu - need);
   S.outage = need > S.gpu ? 1 - S.gpu / need : 0;
   if (S.outage > 0.05) news(S, `🔥 显卡不够用，用户看到的是「服务器繁忙，请稍后再试」（缺口 ${Math.round(S.outage * 100)}%）。`);
   if (S.ownModel && S.furnace?.on) {
     let gain = free * researchEff(S) * DATA_SOURCES[S.furnace.data].mult;
     const pBoom = clamp(0.07 - power(S, 'eng') / 600, 0.015, 0.07) * mod(S, 'boomMult');
-    if (free > 0 && S.t > 3 && rnd(S) < pBoom) { gain = -S.E * 0.12; S.fxq.push(['boom']); news(S, '💥 炸炉了！loss 一夜之间变成 NaN，一部分火候灰飞烟灭。'); }
+    if (free > 0 && S.t > 3 && rnd(S) < pBoom) { gain = -S.E * 0.12; S.fxq.push(['boom']); news(S, '💥 训练崩了！loss 一夜之间变成 NaN，只好回滚模型。'); }
     S.E = Math.max(0, S.E + gain); S.furnace.months++;
     if (S.furnace.data === 'distill') S.E = Math.min(S.E, Math.max(0, EofCap(Math.max(...S.rivals.map(r => r.cap)) - 2) - baseE(S.t)));
   }

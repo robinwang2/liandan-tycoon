@@ -497,7 +497,7 @@ export const EVENTS_PACK = [
     text: '白房子宣布：高端 AI 芯片对华出口再收紧。英伟大连夜推出「X20 青春版」，性能砍半，价格不变。供应商发来消息：「老板，现货不多了，明天这个价都没有。」',
     options: [
       { label: '高价囤卡', req: { cash: 3 }, text: '你把半个机房塞满了现货。供应商感动地说：下次还找你。', fx: { cash: -3, quota: 20, temp: { key: 'gpuPriceMult', mult: 1.3, months: 8 } } },
-      { label: '换国产「昇天 910」', hint: '稳，但炼丹变慢', text: '国产卡到货，驱动文档只有 4 页，其中 3 页是免责声明。研究员们开始了漫长的适配。', fx: { quota: 10, rep: 4, temp: [{ key: 'researchMult', mult: 0.75, months: 10 }, { key: 'gpuPriceMult', mult: 0.8, months: 10 }] } },
+      { label: '换国产「昇天 910」', hint: '稳，但训练变慢', text: '国产卡到货，驱动文档只有 4 页，其中 3 页是免责声明。研究员们开始了漫长的适配。', fx: { quota: 10, rep: 4, temp: [{ key: 'researchMult', mult: 0.75, months: 10 }, { key: 'gpuPriceMult', mult: 0.8, months: 10 }] } },
       { label: '找「特殊渠道」', hint: '华强北有的是办法', text: '三天后，一批贴着「海鲜冻品」标签的箱子到了。你没问来路，对方也没开发票。', fx: { cash: -1.5, quota: 35, dirt: 'smuggle', flag: 'smuggled', follow: { id: 'lobster_gpu', in: 7 } } },
     ],
   },
@@ -865,7 +865,7 @@ export const EVENTS_PACK = [
     id: 'fengshui', title: '机房缺一只貔貅', icon: '🧿', cat: 'wacky', when: { region: 'sz', ownModel: true },
     text: '风水大师看完机房，说服务器朝向犯了「算力煞」，必须贴符、摆貔貅，再把最贵的机柜旋转八度。研究员说无法证伪，财务说价格很可验证。',
     options: [
-      O('照做玄学炼丹', 0.45, '调整后训练恰好稳定，团队立刻尊称大师为首席超参官，貔貅开始参加周会。', { morale: 9, temp: { key: 'researchMult', mult: 1.25, months: 6 }, flag: 'fengshui_gpu' }, '搬机柜时碰松电源，训练中断。大师说这正是邪气反扑，并建议加购铜葫芦。', { cash: -1.5, morale: -5, bench: -1 }),
+      O('请大师调超参', 0.45, '调整后训练恰好稳定，团队立刻尊称大师为首席超参官，貔貅开始参加周会。', { morale: 9, temp: { key: 'researchMult', mult: 1.25, months: 6 }, flag: 'fengshui_gpu' }, '搬机柜时碰松电源，训练中断。大师说这正是邪气反扑，并建议加购铜葫芦。', { cash: -1.5, morale: -5, bench: -1 }),
       F('只摆小貔貅', '你花最少的钱满足行政的宇宙观，机房没变化，群头像多了一张吉祥物。', { cash: -0.2, morale: 5 }),
       F('请大师看财务', '大师盯着现金流说西北方漏财，财务指出那正是 GPU 供应商办公室的方向。', { rep: 3, attr: { luck: 1 } }),
     ],

@@ -1,6 +1,7 @@
+import { buildTrainingCluster, updateCluster } from '../scene/training-cluster.js';
 import { tr, getLang } from '../i18n/index.js';
 import { fill } from '../data/text.js';
-// 3A 版办公室：剖开的房间（两面后墙）、工位、机房、丹炉、招牌、小人和特效。
+// 3A 版办公室：剖开的房间（两面后墙）、工位、机房、训练集群、招牌、小人和特效。
 // 布局规则沿用经典版（同一套 LEVELS），但所有东西都换成了 PBR 材质 + 高精度道具，静态部分全部合批。
 import * as THREE from 'three';
 import { FX } from './stage.js';
@@ -127,8 +128,8 @@ export function createRoom(stage, k, PROPS, art, traffic) {
   let owned = [], bakes = [], ticks = [], seats = [], stands = [], pace = [new THREE.Vector3(), new THREE.Vector3()], rackOwned = [];
   const door = new THREE.Vector3(); let beaconMat = null;
   const own = x => { owned.push(x); return x; };
-  // 灯：夜里才亮。两盏室内暖光、炉火、警报灯、两盏街灯
-  const lampA = new THREE.PointLight(0xffd6a0, 0, 18, 2), lampB = new THREE.PointLight(0xffd6a0, 0, 18, 2), fireLight = new THREE.PointLight(0xff8a3c, 0, 9, 2);
+  // 灯：夜里才亮。两盏室内暖光、集群负载、警报灯、两盏街灯
+  const lampA = new THREE.PointLight(0xffd6a0, 0, 18, 2), lampB = new THREE.PointLight(0xffd6a0, 0, 18, 2), fireLight = new THREE.PointLight(0x36d9dc, 0, 9, 2);
   world.add(lampA, lampB, fireLight);
 
   // ── 屏幕：几张会动的画布轮流贴在显示器上 ──
@@ -515,7 +516,7 @@ export function createRoom(stage, k, PROPS, art, traffic) {
     if (!signTex || key === st.signKey) return; st.signKey = key;
     const x = signTex.image.getContext('2d'), paint = img => {
       x.fillStyle = '#fffdf7'; x.fillRect(0, 0, 1024, 246); x.fillStyle = v.brand || '#ff6b4a'; x.fillRect(0, 228, 1024, 18);
-      const name = v.sign || tr('炼丹大亨'), lw = img ? 200 : 0; let fs = 132; x.font = `900 ${fs}px "PingFang SC","Microsoft YaHei",sans-serif`;
+      const name = v.sign || tr('大模型大亨'), lw = img ? 200 : 0; let fs = 132; x.font = `900 ${fs}px "PingFang SC","Microsoft YaHei",sans-serif`;
       while (x.measureText(name).width > 1024 - lw - 90 && fs > 40) { fs -= 6; x.font = `900 ${fs}px "PingFang SC","Microsoft YaHei",sans-serif`; }
       const tw = x.measureText(name).width, x0 = (1024 - tw - lw) / 2;
       if (img) x.drawImage(img, x0, 28, 170, 170);
@@ -575,7 +576,7 @@ export function createRoom(stage, k, PROPS, art, traffic) {
     buildCore(); buildRacks();
     furnaceG.position.y = rackG.position.y = tw.F[tw.res].y; fireLight.position.y += tw.F[tw.res].y;
   }
-  // 每层的工位怎么分：几个部门按人多人少分工位列；研究院排在最右，挨着机房和丹炉
+  // 每层的工位怎么分：几个部门按人多人少分工位列；研究院排在最右，挨着机房和训练集群
   function layoutFloor(F) {
     const L = st.L, { W, D } = L, work = F.depts.filter(d => WORK[d]), dx0 = -W / 2 + 2.6, dz0 = -D / 2 + 2.4;
     F.zones = []; F.seats = {}; F.stands = {};
@@ -819,16 +820,15 @@ export function createRoom(stage, k, PROPS, art, traffic) {
     if (tw.doorT > 0) { tw.doorT = Math.max(0, tw.doorT - dt); const o = tw.doorT > 1.35 ? (1.7 - tw.doorT) / 0.35 : tw.doorT > 0.45 ? 1 : tw.doorT / 0.45; tw.doors[0].position.z = -0.4 - o * 0.42; tw.doors[1].position.z = 0.4 + o * 0.42; }
     towerVis();
   }
-  // 到站：灯挪过来；排着队的丹炉特效（出炉、炸炉）这会儿再放
+  // 到站：灯挪过来；排着队的训练集群特效（发布模型、训练崩溃）这会儿再放
   function arrive() {
     if (tw.open >= 0) { const y = tw.F[tw.open].y + st.L.H + 0.6; lampA.position.y = lampB.position.y = y; }
     const now = tw.pending.splice(0); for (const [n, d] of now) play(n, d);
   }
 
-  // ── 丹炉：八卦石台上的三足青铜鼎，炉口有火，机柜的线缆通到炉下 ──
+  // ── 训练集群：三台 GPU 机柜共用一组状态灯 ──
   let furnace = null, furnaceBakes = [];
-  const fireMat = new THREE.MeshStandardMaterial({ color: 0xffb347, emissive: 0xff6a1a, emissiveIntensity: 0.2, roughness: 0.6 });
-  // 屋子正中摆什么：自己炼模型的是丹炉；套壳派（还没立项自研）是一颗套了壳的蛋
+  // 屋子正中摆什么：自己训练模型的是训练集群；套壳派（还没立项自研）是一颗套了壳的蛋
   const buildCore = () => (st.view.own === false ? buildEgg() : buildFurnace());
   // ── 套壳派：品牌色的蛋壳里，是别人家的模型在发光；一根线从墙上的「上游 API」接进来。上半个壳悬着，一呼一吸 ──
   let egg = null;
@@ -870,32 +870,11 @@ export function createRoom(stage, k, PROPS, art, traffic) {
     fireLight.color.setHex(0x59c8ff); fireLight.position.set(rx, 2.3 * s, rz + 0.5);
   }
   function buildFurnace() {
-    for (const b of furnaceBakes) b.userData.dispose?.(); furnaceBakes = []; furnaceG.clear(); egg = null; fireLight.color.setHex(0xff8a3c);
+    for (const b of furnaceBakes) b.userData.dispose?.(); furnaceBakes = []; furnaceG.clear(); egg = null; fireLight.color.setHex(0x36d9dc);
     const L = st.L, s = st.view.level >= 3 ? 1.3 : 1.12, root = k.group(furnaceG, L.W / 2 - L.rz / 2, 0.06, clamp(-L.D / 2 + 5.9, -L.D / 2 + 4.2, L.D / 2 - 2.2));
     root.scale.setScalar(s);
-    const bz = { metal: 0.9, rough: 0.4, tex: 'bronze' }, bronze = '#8f6b3a', dark = '#5c4526', patina = '#4f8f7c', gold = k.mat('#e2b84a', { metal: 1, rough: 0.28 }), stone = { rough: 0.85, tex: 'stone' };
-    const base = k.group();
-    k.cyl(1.32, 1.4, 0.12, '#8f8a82', base, 0, 0.06, 0, { seg: 8, ...stone }); k.cyl(1.12, 1.2, 0.12, '#a8a297', base, 0, 0.18, 0, { seg: 8, ...stone });
-    const TRI = [7, 3, 5, 1, 6, 2, 4, 0];                                                 // 八卦：每个三位二进制是一卦，1 = 阳爻（整根），0 = 阴爻（断开）
-    for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4 + Math.PI / 8, tg = k.group(base, Math.sin(a) * 1.22, 0.245, Math.cos(a) * 1.22, a); for (let r = 0; r < 3; r++) { if ((TRI[i] >> r) & 1) k.box(0.3, 0.012, 0.035, gold, tg, 0, 0, -0.07 + r * 0.07); else for (const sx of [-1, 1]) k.box(0.12, 0.012, 0.035, gold, tg, sx * 0.09, 0, -0.07 + r * 0.07); } }
-    const bb = k.bake(base); furnaceBakes.push(bb); root.add(bb);
-    const body = k.group(null, 0, 0.24, 0);
-    for (let i = 0; i < 3; i++) { const a = i * Math.PI * 2 / 3 + 0.5, leg = k.group(body, Math.sin(a) * 0.52, 0, Math.cos(a) * 0.52, a); k.lathe([[0.07, 0], [0.11, 0.04], [0.09, 0.3], [0.15, 0.52], [0.19, 0.66]], bronze, leg, 0, 0, 0, { ...bz, rx: 0.14 }); k.ball(0.13, dark, leg, 0, 0.52, 0.09, { ...bz, sy: 0.8 }); }
-    k.lathe([[0, 0.5], [0.42, 0.52], [0.7, 0.66], [0.84, 0.9], [0.88, 1.14], [0.82, 1.36], [0.7, 1.5], [0.66, 1.56], [0.72, 1.6], [0.72, 1.66], [0.62, 1.66]], bronze, body, 0, 0, 0, bz);
-    k.torus(0.885, 0.04, dark, body, 0, 1.14, 0, { rx: Math.PI / 2, ...bz }); k.torus(0.8, 0.03, patina, body, 0, 1.38, 0, { rx: Math.PI / 2, metal: 0.5, rough: 0.55, tex: 'bronze' }); k.torus(0.78, 0.03, patina, body, 0, 0.82, 0, { rx: Math.PI / 2, metal: 0.5, rough: 0.55, tex: 'bronze' });
-    for (let i = 0; i < 18; i++) { const a = i * Math.PI / 9; k.ball(0.045, gold, body, Math.sin(a) * 0.9, 1.26, Math.cos(a) * 0.9); }
-    for (const sx of [-1, 1]) { k.torus(0.2, 0.045, bronze, body, sx * 0.78, 1.72, 0, { ry: Math.PI / 2, arc: Math.PI, ...bz }); k.box(0.1, 0.16, 0.2, dark, body, sx * 0.76, 1.66, 0, bz); }
-    for (let i = 0; i < 6; i++) { const a = i * Math.PI / 3 + 0.2; k.ball(0.085, fireMat, body, Math.sin(a) * 0.86, 1.0, Math.cos(a) * 0.86, { cast: false }); }
-    k.cyl(0.6, 0.6, 0.06, fireMat, body, 0, 1.62, 0, { cast: false });
-    const bodyB = k.bake(body); furnaceBakes.push(bodyB); root.add(bodyB);
-    const lid = k.group(null, 0, 1.9, 0);
-    k.lathe([[0.7, 0], [0.66, 0.08], [0.5, 0.2], [0.28, 0.3], [0.1, 0.34], [0.12, 0.42], [0.06, 0.5], [0, 0.52]], bronze, lid, 0, 0, 0, bz); k.ball(0.07, gold, lid, 0, 0.54, 0);
-    for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2 + 0.4; k.cyl(0.05, 0.05, 0.03, dark, lid, Math.sin(a) * 0.4, 0.26, Math.cos(a) * 0.4, { rx: 0.5, ...bz }); }
-    const lidB = k.bake(lid); furnaceBakes.push(lidB); root.add(lidB);
-    const glow = glowSprite(0xff8a3c, 3.2); glow.position.set(0, 2.2, 0); root.add(glow);
-    const sparks = []; for (let i = 0; i < 14; i++) { const m = new THREE.Mesh(k.geo('spark', () => new THREE.BoxGeometry(0.05, 0.05, 0.05)), fireMat); m.layers.set(FX); m.userData.p = i / 14; root.add(m); sparks.push(m); }
-    const smokeM = k.mat('#9aa0a8', { alpha: 0.45, rough: 1 }), smoke = []; for (let i = 0; i < 4; i++) { const m = k.ball(0.16, smokeM, root, 0, 2, 0, { cast: false, receive: false }); m.layers.set(FX); m.userData.p = i / 4; smoke.push(m); }
-    furnace = { g: root, body: bodyB, lid: lidB, glow, sparks, smoke, s };
+    furnace = buildTrainingCluster(k, root);
+    furnaceBakes.push(furnace.shell, furnace.indicators);
     fireLight.position.set(root.position.x, 2.6 * s, root.position.z + 0.5);
   }
   // ── 机柜：指示灯全部实例化（一个 draw call），随机闪 ──
@@ -1086,7 +1065,7 @@ export function createRoom(stage, k, PROPS, art, traffic) {
   function scareAll() { for (const a of actors.values()) a.scare = 0.7 + Math.random() * 0.3; if (founder) founder.scare = 0.8; }
   function play(name, data = {}) {
     const L = st.L, by = baseY(), fy = furnaceG.position.y;
-    // 多层楼：电梯还在路上时特效先排队（出炉、炸炉、撒花……），到站再放
+    // 多层楼：电梯还在路上时特效先排队（发布模型、训练崩溃、撒花……），到站再放
     if (tw.on && tw.ride && name !== 'alarm') { tw.pending.push([name, data]); if (name === 'boom') stage.shake(0.3); return; }
     if (name === 'confetti' || name === 'money') rain(name);
     else if (name === 'alarm') { st.alarm = 3; stage.shake(0.35); scareAll(); }
@@ -1094,7 +1073,7 @@ export function createRoom(stage, k, PROPS, art, traffic) {
       stage.shake(0.7); scareAll();
       if (furnace) for (let i = 0; i < 16; i++) spawn(k.ball(0.3, k.mat('#3a3d45', { alpha: 0.7, rough: 1 }), null, 0, 0, 0, { cast: false, receive: false }), furnace.g.position.x + (Math.random() - 0.5) * 0.8, fy + 2 + Math.random(), furnace.g.position.z + (Math.random() - 0.5) * 0.8, (Math.random() - 0.5) * 1.6, 1.4 + Math.random() * 1.6, (Math.random() - 0.5) * 1.6, 2 + Math.random(), { g: -0.4, spin: 0.5, grow: 1.4, fl: fy - 0.2 });
     } else if (name === 'levelup') { st.pop = 1; for (let i = 0; i < 5; i++) burst((Math.random() - 0.5) * L.W, by + L.H * 0.6, (Math.random() - 0.5) * L.D, 12, ['#ffd23f', '#fff6c2', '#ff9736'], 4.5); }
-    else if (name === 'release' && (furnace || egg)) { const c = furnace || egg; st.release = 1.6; burst(c.g.position.x, fy + 2.6, c.g.position.z, 26, furnace ? ['#ffe9a8', '#ffb347', '#ffffff'] : ['#bff3ff', '#59c8ff', '#ffffff'], 5); }
+    else if (name === 'release' && (furnace || egg)) { const c = furnace || egg; st.release = 1.6; burst(c.g.position.x, fy + 2.6, c.g.position.z, 26, furnace ? ['#68f4eb', '#36d9dc', '#ffffff'] : ['#bff3ff', '#59c8ff', '#ffffff'], 5); }
     else if (name === 'say') {
       const here = a => !tw.on || a?.floor === tw.open, list = [...actors.values()].filter(here), pick = data.who === 'founder' ? founder : actors.get(data.who) || list[Math.random() * list.length | 0] || (here(founder) ? founder : null);
       if (pick) say(pick, data.text || '……', false);
@@ -1131,15 +1110,12 @@ export function createRoom(stage, k, PROPS, art, traffic) {
     const red = st.alarm > 0 ? (Math.sin(t * 12) * 0.5 + 0.5) * Math.min(1, st.alarm) : 0;
     if (beaconMat) beaconMat.emissiveIntensity = 0.25 + (v.alert ? 4 * (Math.sin(t * 5) * 0.5 + 0.5) : 0) + red * 8;
     if (st.pop > 0) { st.pop = Math.max(0, st.pop - dt * 1.4); world.scale.setScalar(1 + Math.sin((1 - st.pop) * Math.PI) * 0.09 * st.pop); } else world.scale.setScalar(1);
-    // 丹炉：火越旺越亮，炉盖被顶得一跳一跳；出炉那一下炉盖掀起、金光大作
+    // 训练集群：模型能力控制指示灯亮度
     const rel = st.release > 0 ? (st.release = Math.max(0, st.release - dt)) / 1.6 : 0;
-    const heat = (st.heat = lerp(st.heat, v.furnace ? clamp(v.furnace.heat ?? 0.6, 0.15, 1) : 0, 1 - Math.exp(-dt * 3))) + rel * 1.5;
+    const heat = (st.heat = lerp(st.heat, v.furnace ? clamp(v.furnace.heat ?? 0.6, 0, 1) : 0, 1 - Math.exp(-dt * 3)));
     if (furnace) {
-      fireMat.emissiveIntensity = 0.12 + heat * 3.4 + Math.sin(t * 9) * 0.3 * heat; fireLight.intensity = tw.on && !furnaceG.visible ? 0 : heat * 7 * (0.85 + Math.sin(t * 11) * 0.15);
-      furnace.body.scale.setScalar(1 + Math.sin(t * 4) * 0.01 * heat); furnace.lid.position.y = 1.9 + Math.max(0, Math.sin(t * 7)) * 0.03 * heat + Math.sin(rel * Math.PI) * 1.1; furnace.lid.rotation.z = Math.sin(t * 13) * 0.02 * heat + rel * 0.6;
-      furnace.glow.material.opacity = clamp(heat * 0.55, 0, 1); furnace.glow.scale.setScalar(2.6 + heat * 1.6 + Math.sin(t * 8) * 0.15);
-      for (const s of furnace.sparks) { const p = (t * (0.35 + heat * 0.5) + s.userData.p) % 1, a = s.userData.p * 40; s.visible = heat > 0.08 && s.userData.p < 0.3 + heat * 0.7; s.position.set(Math.sin(a + p * 3) * 0.3 * (1 + p), 2.2 + p * 2.6, Math.cos(a * 1.3) * 0.3 * (1 + p)); s.scale.setScalar(1 - p); s.rotation.set(p * 9, p * 7, 0); }
-      for (const s of furnace.smoke) { const p = (t * 0.22 + s.userData.p) % 1; s.visible = heat < 0.08; s.position.set(Math.sin(p * 5 + s.userData.p * 9) * 0.15, 2.2 + p * 1.8, 0); s.scale.setScalar(0.5 + p * 1.2); }
+      updateCluster(furnace, fireLight, heat, rel);
+      if (!furnaceG.visible) fireLight.intensity = 0;
     }
     if (drops.length) {                                                       // 墙外的邻楼、幕墙：镜头转到它们背后时缩下去，别挡着屋里
       const az = stage.st.azNow ?? stage.st.az, cx = Math.sin(az), cz = Math.cos(az), kf = 1 - Math.exp(-dt * 6);
@@ -1168,7 +1144,7 @@ export function createRoom(stage, k, PROPS, art, traffic) {
   function sync(view) {
     const p = st.view, v = (st.view = { ...p, ...view, staff: view.staff || p.staff || [] });
     v.level = clamp(v.level | 0 || 1, 1, MAXLV);
-    // 什么变了要重盖房子：地区、档位、品牌色；起步那档还看落脚点；套壳派没丹炉；产品赛道的摆设（多层楼里没有）
+    // 什么变了要重盖房子：地区、档位、品牌色；起步那档还看落脚点；套壳派没训练集群；产品赛道的摆设（多层楼里没有）
     const key = `${getLang()}|${v.region}|${v.level}|${v.brand || ''}|${v.level === 1 ? startKind(v.region, v.district) : ''}|${v.own === false ? 'egg' : ''}|${FLOOR_PLANS[v.level] ? '' : v.track || ''}`, rebuilt = key !== st.key; let up = false;
     if (rebuilt) {
       delivery.cancel();
@@ -1197,14 +1173,14 @@ export function createRoom(stage, k, PROPS, art, traffic) {
   return {
     portraitModel(id,role) { return buildActor(id,role,id==='longhair'?'cameo':'staff',null,true).root; },
     sync, play, get L() { return st.L; }, get deliveryIdleSince() { return delivery.idleSince; },
-    // 手机档：关掉三盏点光源（室内暖灯、炉火），每个像素少算三盏灯；屏幕、招牌、炉火这些自发光照样亮
+    // 手机档：关掉三盏点光源（室内暖灯、集群负载），每个像素少算三盏灯；屏幕、招牌、集群负载这些自发光照样亮
     setLite(on) { lampA.visible = lampB.visible = fireLight.visible = !on; },
     // 电梯现在的状态：给界面上的楼层面板用
     lift: () => ({ on: tw.on, N: tw.N, open: tw.open, target: tw.target, pos: tw.cut, moving: !!tw.ride, dir: tw.ride ? Math.sign(tw.ride.to - tw.ride.from) : 0, eta: tw.ride ? Math.max(0, tw.ride.dur - tw.ride.t) : 0, res: tw.res, boss: tw.boss }),
     dispose() {
       delivery.cancel();
       off(); for (const b of bakes) b.userData.dispose?.(); for (const b of furnaceBakes) b.userData.dispose?.(); for (const x of owned) x.dispose?.(); for (const x of rackOwned) x.dispose?.();
-      for (const a of actors.values()) freeActor(a); if (founder) freeActor(founder); if (pool) { stage.scene.remove(pool.mesh); pool.dispose(); } for (const s of screens) { s.t.dispose(); s.m.dispose(); } for (const t of emojiTex.values()) t.dispose(); glowTex.dispose(); fireMat.dispose(); coreMat.dispose(); stage.scene.remove(world);
+      for (const a of actors.values()) freeActor(a); if (founder) freeActor(founder); if (pool) { stage.scene.remove(pool.mesh); pool.dispose(); } for (const s of screens) { s.t.dispose(); s.m.dispose(); } for (const t of emojiTex.values()) t.dispose(); glowTex.dispose(); coreMat.dispose(); stage.scene.remove(world);
     },
   };
 }

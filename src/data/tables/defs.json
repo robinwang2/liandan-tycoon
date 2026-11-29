@@ -1,6 +1,6 @@
 {
  "MODS":[
-  {"id":"researchMult","zh":"炼丹效率","ui":"炼丹效率","note":"炼丹（训练自研模型）的速度"},
+  {"id":"researchMult","zh":"炼丹效率","ui":"训练效率","note":"自研模型的训练速度"},
   {"id":"devMult","zh":"产品开发","ui":"产品开发","note":"产品体验提升和功能开发的速度"},
   {"id":"growthMult","zh":"用户增长","ui":"用户增长","note":"用户增长的速度"},
   {"id":"revMult","zh":"收入","ui":"收入","note":"全部收入"},
@@ -24,7 +24,7 @@
   {"id":"dirtGainMult","zh":"黑料加重","note":"新留下的黑料有多严重"},
   {"id":"scandalMult","zh":"丑闻损失","note":"黑料曝光时的口碑损失"},
   {"id":"regMult","zh":"监管增速","note":"监管压力上涨的幅度"},
-  {"id":"boomMult","zh":"炸炉概率","note":"丹炉炸炉的概率"},
+  {"id":"boomMult","zh":"炸炉概率","note":"训练中断的概率"},
   {"id":"vamMult","zh":"对赌惩罚","note":"对赌失败时让出的股权"},
   {"id":"repAdd","zh":"月口碑","note":"每月口碑的增减"},
   {"id":"regAdd","zh":"月监管","note":"每月监管压力的增减"},
@@ -34,7 +34,7 @@
   {"id":"checkAdd","zh":"检定加值","note":"所有属性检定的加值"}
  ],
  "MOD_NAME":{
-  "researchMult":"炼丹效率",
+  "researchMult":"训练效率",
   "devMult":"产品开发",
   "growthMult":"用户增长",
   "revMult":"收入",
@@ -50,7 +50,7 @@
   "hireSkill":"招人质量"
  },
  "ATTRS":[
-  {"id":"tech","name":"技术","icon":"🧠","desc":"炼丹效率、亲自写代码的效果"},
+  {"id":"tech","name":"技术","icon":"🧠","desc":"训练效率、亲自写代码的效果"},
   {"id":"cha","name":"口才","icon":"🎤","desc":"融资估值、炒作、舌战群儒"},
   {"id":"mgmt","name":"管理","icon":"📋","desc":"团队人数上限；{ap.mgmtLine} 点起每月多 {ap.mgmtBonus} 行动点"},
   {"id":"biz","name":"商业","icon":"💼","desc":"收入、谈判、企业订单"},
@@ -82,7 +82,7 @@
   }
  },
  "ROUTES":{
-  "model":{"id":"model","name":"炼丹派","icon":"⚗️","sub":"自己训练基础模型","desc":["开局自带一个开源微调的小模型和一座丹炉","烧卡如烧钱，但上限是 AGI","可以冲榜单、卖 API"]},
+  "model":{"id":"model","name":"自研派","icon":"🖥️","sub":"自己训练基础模型","desc":["开局自带一个用开源模型微调的小模型和一组训练机柜","烧卡如烧钱，但上限是 AGI","可以冲榜单、卖 API"]},
   "app":{
    "id":"app",
    "name":"套壳派",
@@ -115,7 +115,7 @@
     "id":"bootcamp",
     "name":"三个月速成班",
     "icon":"⏱️",
-    "desc":"商业 {商业}；产品开发 {产品开发}，炼丹 {炼丹效率}",
+    "desc":"商业 {商业}；产品开发 {产品开发}，训练 {炼丹效率}",
     "cost":2,
     "attr":{"biz":2},
     "mods":{"devMult":1.2,"researchMult":0.85}
@@ -164,7 +164,7 @@
    {"id":"none","name":"普通人","icon":"🙂","desc":"没有怪癖，也是一种怪癖"},
    {"id":"juan","name":"卷王","icon":"🌙","desc":"每月行动点 {行动点}；士气每月 {月士气}","mods":{"apAdd":1,"moraleAdd":-1}},
    {"id":"huyou","name":"大忽悠","icon":"🎈","desc":"炒作效果 {炒作效果}；黑料更重 {黑料加重}","mods":{"hypeGainMult":1.3,"dirtGainMult":1.25}},
-   {"id":"geek","name":"社恐技术宅","icon":"🦔","desc":"技术 {技术}，口才 {口才}；炼丹 {炼丹效率}","attr":{"tech":2,"cha":-2},"mods":{"researchMult":1.1}},
+   {"id":"geek","name":"社恐技术宅","icon":"🦔","desc":"技术 {技术}，口才 {口才}；训练 {炼丹效率}","attr":{"tech":2,"cha":-2},"mods":{"researchMult":1.1}},
    {"id":"foxi","name":"佛系","icon":"🍵","desc":"士气每月 {月士气}；团队产出 {团队产出}","mods":{"moraleAdd":1.5,"outputMult":0.92}},
    {"id":"gambler","name":"赌徒","icon":"🎲","desc":"运气 {运气}；但所有属性检定 {检定加值}","cost":4,"attr":{"luck":3},"mods":{"checkAdd":-1}}
   ],
@@ -240,7 +240,7 @@
    {"id":"v_agi","name":"「确保 AGI 造福全人类」","icon":"🌍","desc":"口碑每月 {月口碑}、炒作效果 {炒作效果}；监管更爱盯着你","mods":{"repAdd":0.3,"hypeGainMult":1.05,"regMult":1.1}},
    {"id":"v_tool","name":"「让每个人都用得起 AI」","icon":"🔧","desc":"用户增长 {用户增长}，订阅收入 {订阅收入}","mods":{"growthMult":1.08,"payMult":0.92}},
    {"id":"v_money","name":"「为股东创造价值」","icon":"💵","desc":"全部收入 {收入}，口碑每月 {月口碑}","mods":{"revMult":1.06,"repAdd":-0.2}},
-   {"id":"v_safe","name":"「安全第一」","icon":"🛡️","desc":"监管压力增长 {监管增速}，炼丹 {炼丹效率}","mods":{"regMult":0.8,"researchMult":0.95}},
+   {"id":"v_safe","name":"「安全第一」","icon":"🛡️","desc":"监管压力增长 {监管增速}，训练 {炼丹效率}","mods":{"regMult":0.8,"researchMult":0.95}},
    {"id":"v_fun","name":"「就是觉得好玩」","icon":"🎈","desc":"士气每月 {月士气}、运气 {运气}；融资估值 {融资估值}","attr":{"luck":1},"mods":{"moraleAdd":1,"raiseMult":0.95}}
   ]
  },
@@ -308,7 +308,7 @@
   "safety":{
    "name":"安全审核",
    "opts":{
-    "loose":{"name":"放飞自我","desc":"增长 {用户增长}、炼丹 {炼丹效率}；监管压力猛涨","mods":{"growthMult":1.15,"researchMult":1.1,"regAdd":0.9}},
+    "loose":{"name":"放飞自我","desc":"增长 {用户增长}、训练 {炼丹效率}；监管压力猛涨","mods":{"growthMult":1.15,"researchMult":1.1,"regAdd":0.9}},
     "std":{"name":"行业标准","desc":"不偏不倚"},
     "strict":{"name":"严防死守","desc":"口碑每月 {月口碑}、监管压力回落；增长 {用户增长}，成本 {总成本}","mods":{"repAdd":0.5,"regAdd":-0.8,"growthMult":0.9,"costMult":1.04}}
    }
@@ -324,13 +324,13 @@
   {"id":"esop","r":1,"name":"期权池","icon":"🥧","desc":"士气每月 {月士气}；立刻让出 {股权:去号}% 股权","mods":{"moraleAdd":2},"fx":{"equity":-3}},
   {"id":"gov","r":2,"name":"政府关系","icon":"🏛️","desc":"监管压力增长 {监管增速}，总成本 {总成本}","mods":{"regMult":0.5,"costMult":0.97}},
   {"id":"oss","r":1,"name":"开源社区","icon":"🌱","desc":"口碑每月 {月口碑}，招到的人更强，热度衰减更慢","mods":{"repAdd":0.6,"hireSkill":0.6,"hypeDecayMult":0.8}},
-  {"id":"data_mine","r":2,"name":"数据金矿","icon":"⛏️","desc":"炼丹效率 {炼丹效率}","mods":{"researchMult":1.25}},
+  {"id":"data_mine","r":2,"name":"数据金矿","icon":"⛏️","desc":"训练效率 {炼丹效率}","mods":{"researchMult":1.25}},
   {
    "id":"distill_master",
    "r":1,
    "name":"蒸馏大师",
    "icon":"🧪",
-   "desc":"炼丹 {炼丹效率}，产品开发 {产品开发}；黑料更重 {黑料加重}",
+   "desc":"训练 {炼丹效率}，产品开发 {产品开发}；黑料更重 {黑料加重}",
    "mods":{"researchMult":1.15,"devMult":1.1,"dirtGainMult":1.2}
   },
   {"id":"lean","r":1,"name":"精益创业","icon":"✂️","desc":"总成本 {总成本}","mods":{"costMult":0.9}},
@@ -350,8 +350,8 @@
    "desc":"口碑每月 {月口碑}，监管压力增长 {监管增速}，炒作效果 {炒作效果}",
    "mods":{"repAdd":0.8,"regMult":0.75,"hypeGainMult":0.9}
   },
-  {"id":"acc","r":1,"name":"加速主义","icon":"⏩","desc":"炼丹 {炼丹效率}、开发 {产品开发}；监管压力增长 {监管增速}","mods":{"researchMult":1.12,"devMult":1.12,"regMult":1.3}},
-  {"id":"fengshui","r":1,"name":"风水机房","icon":"🧿","desc":"运气 {运气}，炸炉概率减半","mods":{"boomMult":0.5},"fx":{"attr":{"luck":2}}},
+  {"id":"acc","r":1,"name":"加速主义","icon":"⏩","desc":"训练 {炼丹效率}、开发 {产品开发}；监管压力增长 {监管增速}","mods":{"researchMult":1.12,"devMult":1.12,"regMult":1.3}},
+  {"id":"fengshui","r":1,"name":"风水机房","icon":"🧿","desc":"运气 {运气}，训练崩溃概率减半","mods":{"boomMult":0.5},"fx":{"attr":{"luck":2}}},
   {"id":"ppt","r":1,"name":"PPT 之神","icon":"📊","desc":"口才 {口才}，融资估值 {融资估值}","mods":{"raiseMult":1.08},"fx":{"attr":{"cha":1}}},
   {"id":"cfo","r":2,"name":"华尔街 CFO","icon":"🧾","desc":"商业 {商业}，对赌失败的惩罚减半","mods":{"vamMult":0.5},"fx":{"attr":{"biz":2}}},
   {"id":"cto","r":2,"name":"扫地僧 CTO","icon":"🧹","desc":"技术 {技术}，产品开发 {产品开发}","mods":{"devMult":1.15},"fx":{"attr":{"tech":2}}},
@@ -425,7 +425,7 @@
   "nda":{"name":"带走前东家机密","sev":13,"blurb":"前东家的律师函到了，附件是你离职当晚的 U 盘拷贝日志。"},
   "coverup":{"name":"掩盖事故","sev":11,"blurb":"当年参与「内部处理」的员工离职了，他的告别信写了九千字。"},
   "unfair_fire":{"name":"违法辞退","sev":9,"blurb":"被开除的读书会成员把劳动仲裁申请书和公司的《价值观对齐通知》一起发上了围脖。"},
-  "fake_plan":{"name":"虚报计划完成","sev":10,"blurb":"有人对比了「超额完成」的报表和真实后台：多出来的那部分，是用 Excel 的填充柄拉出来的。"},
+  "fake_plan":{"name":"虚报计划完成","sev":10,"blurb":"有人对比了「超额完成」的报表和真实后台：多出来的那部分，是用表格的填充柄拉出来的。"},
   "bci_lab":{"name":"秘密人体实验","sev":14,"crime":1,"blurb":"一名员工在体检时被问起头上的压痕，随口说了句「公司地下二层的头盔」。记者第二天就到了楼下。"}
  },
  "ENDINGS":{
@@ -434,7 +434,7 @@
    "icon":"🔔",
    "good":1,
    "base":110,
-   "text":"钟声响起，{co} 的股票代码在大屏上跳动。你敲钟的手很稳——毕竟路演时已经练过四十次。开盘十分钟后，你妈发来微信：「这个能提现吗？」",
+   "text":"钟声响起，{co} 的股票代码在大屏上跳动。你敲钟的手很稳——毕竟路演时已经练过四十次。开盘十分钟后，你妈发来消息：「这个能提现吗？」",
    "title":"路演最后一站",
    "intro":"承销商收起报价单。这一站给公司的估值是 {估值}。",
    "historyOrder":"round profit",
@@ -520,7 +520,7 @@
   "comeback":{"name":"五日归来","icon":"↩️","desc":"被董事会开除后杀了回来"},
   "winter":{"name":"裸泳冠军","icon":"🩲","desc":"泡沫破裂时账上的钱不够烧 3 个月，却活到了最后"},
   "sewing":{"name":"缝纫机学徒","icon":"🧵","desc":"达成结局「踩缝纫机」"},
-  "agi":{"name":"造物主","icon":"✨","desc":"炼出 AGI"},
+  "agi":{"name":"造物主","icon":"✨","desc":"训练出 AGI"},
   "ipo":{"name":"敲钟人","icon":"🔔","desc":"达成结局「上市敲钟」"},
   "x996":{"name":"福报传人","icon":"🌃","desc":"连续 {ach.x996} 个月实行 996"},
   "leather":{"name":"皮衣之友","icon":"🧥","desc":"在皮衣教主最艰难的时候挺了他"},
@@ -565,7 +565,7 @@
    "desc":"一个只想造回形针的 AI，最后把整个宇宙都变成了回形针。先从这一盒开始。",
    "credit":"Nick Bostrom 的思想实验，2003"
   },
-  {"id":"gpu_ad","name":"「核弹」显卡广告","prop":"egg_gpu_ad","anchor":"机房门口","desc":"华强北老广告。2012 年的 AlexNet，就是用两张这一代的「核弹」炼出来的。","credit":"原创"},
+  {"id":"gpu_ad","name":"「核弹」显卡广告","prop":"egg_gpu_ad","anchor":"机房门口","desc":"华强北老广告。传说中的双卡小霸王，就是用两张这一代的「核弹」训练出来的。","credit":"原创"},
   {"id":"whiteboard","name":"写满梗的白板","prop":"egg_whiteboard","anchor":"会议室","desc":"strawberry 里到底有几个 r？9.11 和 9.9 谁大？大模型的考前必背。","credit":"原创"},
   {
    "id":"bbb",
@@ -578,7 +578,7 @@
   {"id":"attention","name":"装裱的论文","prop":"egg_attention","anchor":"老板办公室墙上","desc":"2017 年的一篇论文，标题后来成了整个行业的口头禅。","credit":"Vaswani 等，NeurIPS 2017"}
  ],
  "GOALS":{
-  "model":{"name":"炼出 AGI，然后上市","desc":""},
+  "model":{"name":"训练出 AGI，然后上市","desc":""},
   "app":{"name":"做出一亿人每天在用的 AI 产品","desc":""},
   "red":{
    "name":"为了共产主义乌托邦而制造 AGI",

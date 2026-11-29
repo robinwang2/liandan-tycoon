@@ -12,7 +12,8 @@ function inventory(root) {
       else if(entry.isFile()) files[key]=statSync(path).size;
     }
   }
-  if(!existsSync(join(root,'Liandan.exe')) || !existsSync(join(root,'Liandan_Data','StreamingAssets','tables','audio.json')))throw Error('请选择完整的 Liandan 播放器目录');
+  const player=['Model Mogul','Liandan'].find(name=>existsSync(join(root,name+'.exe')));
+  if(!player || !existsSync(join(root,player+'_Data','StreamingAssets','tables','audio.json')))throw Error('请选择完整的 Model Mogul 播放器目录');
   visit(root,'');
   return {backend:files['GameAssembly.dll']?'IL2CPP':'Mono',unity:createHash('sha256').update(readFileSync(join(root,'UnityPlayer.dll'))).digest('hex'),files};
 }

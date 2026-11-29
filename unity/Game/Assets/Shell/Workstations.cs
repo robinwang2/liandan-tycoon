@@ -13,7 +13,7 @@ namespace Liandan.Shell
         internal bool Open(string key)=>State.TutorialOpen(key);
         internal bool Allows(string group,string id)=>State.TutorialAllows(group,id);
         private void PrepareTutorial(){State.AdvanceTutorial();var tip=State.TutorialTip;if(lastTip!=tip){lastTip=tip;switch(tip){case "team":Tab="team";Side="team";break;case "product":Tab="rd";Side="fin";break;case "model":Tab="ops";Side="board";break;case "cap":Tab="cap";break;case "dirt":Side="safe";break;case "policy":Tab="ops";break;case "chain":case "perks":Side=tip;break;}}
-            if(!Allows("left",Tab))Tab="rd";if(!Allows("right",Side))Side=new[]{"board","chain","team","safe","perks","fin","log"}.FirstOrDefault(key=>Allows("right",key))??"board";}
+            if(!Allows("left",Tab))Tab="rd";if(!Allows("right",Side))Side=new[]{"board","diplomacy","chain","team","safe","perks","fin","log"}.FirstOrDefault(key=>Allows("right",key))??"board";}
         private void DrawTutorial(VisualElement block){if(theme!="default")Label(block,(theme=="soviet"?"★  ":theme=="rose"?"❀  ":"◇  ")+View.CompanyGoal()["name"],"medal");string? tip=State.TutorialTip;if(tip==null)return;string key="tut."+(tip=="model" && !(bool)State.Snapshot["ownModel"]!?"model.app":tip);
             string Line(string suffix)=>Text(key+suffix,("流血线",Rows["raise"]["p"]!["流血线"]!),("监管线",Tables.Parameter("reg.high")));
             Label(block,Text("ui.tutor.h",("标题",Line(".title"))),"section");Label(block,Line(".text"));
@@ -34,7 +34,7 @@ namespace Liandan.Shell
             }
             if((bool)data["ownModel"]! && Open("model")){bool ready=View.ActionState("release")["why"]==null,cold=View.FurnaceGain<=0;var source=data["furnace"]?["data"]?.ToString()??"open";
                 string stats=Text("ui.w.stats",("现役",data["model"] is JsonNode model?Fixed(Number(model["cap"]!),1):"—"),("榜首",Fixed(View.Rivals.Max(r=>r.Bench),1)),("数据",DisplayTables.Definition("DATA_SOURCES")[source]!["name"]!));
-                Widget("furnace",cold?"🪨":"🔥",Text("ui.w.furnace",("火候",Fixed(View.MyCap,1))),
+                Widget("furnace",cold?"⏸":"🖥",Text("ui.w.furnace",("火候",Fixed(View.MyCap,1))),
                     ready?Text("ui.w.ready"):cold?Text("ui.w.cold"):Text("ui.w.gain",("涨",Fixed(View.FurnaceCapChange,2))),
                     stats,()=>{if(ready)Act("release");else{Tab="ops";Draw();}},ready||cold);}
             if(Open("product")){bool idle=View.SprintIdle,now=idle && Number(data["ap"]!)>=Number(Rows["sprint"]["ap"]!);var track=DisplayTables.Definition("TRACKS")[data["co"]!["track"]!.ToString()]!;
@@ -42,7 +42,7 @@ namespace Liandan.Shell
                 Widget("product",track["icon"]!.ToString(),Text("ui.w.product",("赛道",track["name"]!),("体验",Fixed(Number(data["quality"]!),0))),
                     "",note,()=>{if(now)Act("sprint");else{Tab="rd";Draw();}},idle);}
             var projects=data["projects"]!.AsArray();if(projects.Count>0){var project=projects[0]!;Button(line,"station:project",Text("ui.w.proj",("个数",projects.Count))+"\n"+project["name"]+" "+Fixed(100*Number(project["done"]!)/Number(project["need"]!),0)+"%",()=>{Side="chain";Draw();});}
-            var headlines=new[]{ActionHeadline}.Where(text=>text.Length>0).Concat(data["log"]!.AsArray().Take(3).Select(row=>row!["msg"]!.ToString())).Take(3).ToArray();
+            var headlines=new[]{ActionHeadline}.Where(text=>text.Length>0).Concat(data["log"]!.AsArray().Take(3).Select(row=>Language.HistoryDates(row!["msg"]!.ToString()))).Take(3).ToArray();
             var ticker=Label(footer,headlines.FirstOrDefault()??"","ticker");
             if(headlines.Length>1)
             {

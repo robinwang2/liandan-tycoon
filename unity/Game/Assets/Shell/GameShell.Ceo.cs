@@ -39,7 +39,7 @@ namespace Liandan.Shell
             MockCeos=auto && mock;
             if (!auto || live!=null)
             {
-                string source=Path.Combine(Application.persistentDataPath,"ldt_ai_local.json");
+                string source=Path.Combine(PlayerDataDirectory,"ldt_ai_local.json");
                 if (!auto) aiPath=source;
                 try { if (File.Exists(source)) aiSettings=JsonNode.Parse(File.ReadAllText(source))!.AsObject(); }
                 catch { aiSettings=new JsonObject(); }

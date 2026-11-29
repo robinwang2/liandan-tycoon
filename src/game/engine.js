@@ -5,7 +5,7 @@ import { sourceField } from '../i18n/tables.js';
 import { playerName, playerModel } from '../data/player-names.js';
 // 《炼丹大亨》数值引擎：纯逻辑、无 DOM。状态 S 是可序列化的普通对象。
 import {
-  MONTHS, START_YEAR, AGI_CAP, REGIONS, TRACKS, TRAIT, OFFICES, officeName, ROLES, STAFF_QUIRKS, POLICIES,
+  MONTHS, AGI_CAP, REGIONS, TRACKS, TRAIT, OFFICES, officeName, ROLES, STAFF_QUIRKS, POLICIES,
   PERKS, PERK, FEAT, RIVALS, rivalDefs, STAGES, DATA_SOURCES, DIRT, ENDINGS, ACHIEVEMENTS, NAMES, ATTR_NAME, META_SHOP, MOD_NAME,
   GOALS, IDEO_FLAG_MODS, OLD_QUOTA_MULT, EAST_RIVALS, ROSE_RIVALS, P,
 } from '../data/defs.js';
@@ -15,7 +15,7 @@ import { EVENTS_CORE } from '../data/events_core.js';
 import { EVENTS_PACK } from '../data/events_pack.js';
 import { NEWS } from '../data/news.js';
 import { IDEO_DYN, IDEO_STATIC, ideoMonth, heatDrag } from './ideology.js';
-import { text, hasText } from '../data/text.js';
+import { text, hasText, dateStr } from '../data/text.js';
 import { initDiplomacy, settleDiplomacy, refreshDiplomacy, marketRate, talentBonus } from './diplomacy.js';
 import { initialRivalCeo, runRivalTurn } from './rival-ceo.js';
 export { rivalActionMenu, executeRivalAction } from './rival-ceo.js';
@@ -23,7 +23,7 @@ export { rivalActionMenu, executeRivalAction } from './rival-ceo.js';
 // 引擎自己说的话在 tables/文本.xlsx「引擎」里：tx(S, 键, 变量) 按公司所在地区挑说法
 const tx = (S, key, vars) => text(key, vars, S?.co?.region === 'bay');
 
-const months = 'Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec'.split(' ');
+export { dateStr };
 
 // 路线之争（深圳版 + 湾区版）：结局后的随机事件进随机池（靠 flag 限定）；链事件、红色恐慌和动态事件 weight 0，只能被排进来
 const ALL = [...EVENTS_CORE, ...EVENTS_CHAINS, ...EVENTS_PACK, ...IDEO_STATIC, ...IDEO_DYN];
@@ -43,7 +43,6 @@ export function money(S, x, sign = false) {
   return s + REGIONS[S.co.region].cur + body;
 }
 export const fmtUsers = x => getLang() === 'en' ? compact(x * 1e4) : (x >= 10000 ? (x / 10000).toFixed(2) + text('unit.yi') : x >= 100 ? Math.round(x) + text('unit.wan') : +x.toFixed(1) + text('unit.wan'));
-export const dateStr = t => getLang() === 'en' ? `${months[(t - 1) % 12]} ${START_YEAR + Math.floor((t - 1) / 12)}` : text('date', { 年: START_YEAR + Math.floor((t - 1) / 12), 月: ((t - 1) % 12) + 1 });
 export const news = (S, msg) => { S.log.unshift({ t: S.t, msg }); if (S.log.length > 60) S.log.length = 60; };
 export const award = (S, id) => { if (ACHIEVEMENTS[id] && !S.ach.includes(id)) { S.ach.push(id); news(S, tx(S, 'news.award', { 成就: ACHIEVEMENTS[id].name })); } };
 

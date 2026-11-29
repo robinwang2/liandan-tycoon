@@ -28,11 +28,12 @@ namespace Liandan.Shell
             switch(key) {
                 case "fin": Finance(); break;
                 case "board": Board(); break;
+                case "diplomacy": Diplomacy(list); break;
                 case "team": Team(); break;
                 case "chain": Projects(); break;
                 case "safe": Safe(); break;
                 case "perks": Cards(); break;
-                case "log": game.CeoReports(list); foreach(var entry in Data["log"]!.AsArray()) {var card=Box(list,"card"); Label(card,Date(entry!),"section"); Label(card,entry!["msg"]!.ToString());} break;
+                case "log": game.CeoReports(list); foreach(var entry in Data["log"]!.AsArray()) {var card=Box(list,"card"); Label(card,Date(entry!),"section"); Label(card,game.Language.HistoryDates(entry!["msg"]!.ToString()));} break;
             }
         }
         void Finance()
@@ -50,7 +51,7 @@ namespace Liandan.Shell
         }
         void Board()
         {
-            game.Button(list,"diplomacy",State.DiplomacyText("diplomacy"),()=>game.Local("diplomacy",Diplomacy));
+
             var rows=State.Leaderboard(includeCeo:true); var min=rows.Min(row=>Num(row,"bench"))-6; var max=rows.Max(row=>Num(row,"bench")); int rank=0;
             foreach(var row in rows){
                 var card=Box(list,"rank-card");

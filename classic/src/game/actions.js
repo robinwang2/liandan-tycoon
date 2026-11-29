@@ -6,7 +6,7 @@ const { rnd, rf, pick, money, fmtUsers, mod, power, unit, applyFx, addDirt, news
 const pct = (S, attr, dc) => Math.round(pCheck(S, attr, dc) * 100);
 
 export const TABS = [
-  { id: 'rd', name: '研发', icon: '⚗️' }, { id: 'team', name: '团队', icon: '👥' }, { id: 'cap', name: '资本', icon: '💰' },
+  { id: 'rd', name: '研发', icon: '🖥️' }, { id: 'team', name: '团队', icon: '👥' }, { id: 'cap', name: '资本', icon: '💰' },
   { id: 'pr', name: '公关', icon: '📣' }, { id: 'ops', name: '经营', icon: '🧭' },
 ];
 
@@ -50,7 +50,7 @@ function releaseDialog(S) {
   });
   return {
     dialog: {
-      kind: 'event', cat: 'tech', icon: '⚗️', art: 'leaderboard', title: '丹成：跑分怎么报？',
+      kind: 'event', cat: 'tech', icon: '🖥️', art: 'leaderboard', title: '模型就绪：跑分怎么报？',
       text: `内部评测显示，新模型的真实能力约 ${cap.toFixed(1)}（现役 ${S.model ? S.model.cap.toFixed(1) : '无'}，榜首跑分 ${top.toFixed(1)}）。\n\n市场部探头进来：「榜单成绩……要不要『优化』一下？」`,
       options: [
         { label: '老实报', hint: '跑分 = 真实能力', go: () => step2(0, null) },
@@ -137,7 +137,7 @@ export const ACTIONS = [
   // ── 研发 ──
   {
     id: 'code', tab: 'rd', name: '亲自写代码', icon: '⌨️', ap: 1,
-    desc: S => `产品体验 +${codeGain(S).toFixed(1)}（天花板 ${G.qCeil(S).toFixed(0)}，看模型能力）${S.ownModel ? '，丹炉多烧小半个月' : ''}`,
+    desc: S => `产品体验 +${codeGain(S).toFixed(1)}（天花板 ${G.qCeil(S).toFixed(0)}，看模型能力）${S.ownModel ? '，训练多跑小半个月' : ''}`,
     run: S => {
       S.quality = clamp(S.quality + codeGain(S), 0, 100);
       if (S.ownModel && S.furnace?.on) S.E += Math.max(6, Math.max(0, S.gpu - G.inferNeed(S)) * G.researchEff(S) * DATA_SOURCES[S.furnace.data].mult * 0.35);
@@ -145,17 +145,17 @@ export const ACTIONS = [
     },
   },
   {
-    id: 'release', tab: 'rd', name: '出炉发布', icon: '🚀', ap: 1, cd: 2, show: S => S.ownModel,
-    desc: S => `把丹炉里的新模型发布出去（火候 ${G.myCap(S).toFixed(1)}，现役 ${S.model ? S.model.cap.toFixed(1) : '无'}）`,
-    block: S => (G.myCap(S) - (S.model?.cap ?? 0) < 1.5 ? '火候不够：至少要比现役模型强 1.5' : null),
+    id: 'release', tab: 'rd', name: '发布模型', icon: '🚀', ap: 1, cd: 2, show: S => S.ownModel,
+    desc: S => `把训练集群里的新模型发布出去（模型能力 ${G.myCap(S).toFixed(1)}，现役 ${S.model ? S.model.cap.toFixed(1) : '无'}）`,
+    block: S => (G.myCap(S) - (S.model?.cap ?? 0) < 1.5 ? '模型能力不够：至少要比现役模型强 1.5' : null),
     run: S => releaseDialog(S),
   },
   {
-    id: 'furnace', tab: 'rd', name: '丹炉换料', icon: '🔥', ap: 1, show: S => S.ownModel,
-    desc: S => `换一种训练数据。现在烧的是「${DATA_SOURCES[S.furnace?.data || 'open'].name}」`,
+    id: 'furnace', tab: 'rd', name: '换训练数据', icon: '🔥', ap: 1, show: S => S.ownModel,
+    desc: S => `换一种训练数据。现在用的是「${DATA_SOURCES[S.furnace?.data || 'open'].name}」`,
     run: S => ({
       dialog: {
-        kind: 'event', cat: 'tech', icon: '🔥', art: 'furnace', title: '给丹炉换什么料？', text: '训练数据决定了火候涨得多快。路子越野越快，也越容易留下把柄。',
+        kind: 'event', cat: 'tech', icon: '🔥', art: 'furnace', title: '这次用哪种训练数据？', text: '训练数据决定了模型能力涨得多快。路子越野越快，也越容易留下把柄。',
         options: Object.entries(DATA_SOURCES).map(([k, d]) => ({
           label: (d.dirt ? '☠ ' : '') + d.name, hint: d.desc, disabled: S.furnace?.data === k, why: '正在用',
           go: () => { S.furnace = { on: true, data: k, months: 0 }; if (d.dirt) addDirt(S, d.dirt); return { text: FURNACE_TEXT[k] }; },
@@ -165,9 +165,9 @@ export const ACTIONS = [
   },
   {
     id: 'selfdev', tab: 'rd', name: '自研模型立项', icon: '🧬', ap: 2, show: S => !S.ownModel, cost: S => Math.max(150, 3 * unit(S)),
-    desc: () => '组建炼丹团队，摆脱上游。之后要自己租显卡、招研究员',
+    desc: () => '组建模型研发团队，摆脱上游。之后要自己租显卡、招研究员',
     block: S => (S.stage < 2 ? '融到 A 轮再说' : null),
-    run: S => { S.ownModel = true; S.E = 0; S.furnace = { on: true, data: 'open', months: 0 }; news(S, '🧬 自研模型立项，丹炉点火。'); return '你在全员会上宣布：「我们要有自己的模型。」研究员鼓掌，财务捂住了胸口。记得去「经营」里租显卡。'; },
+    run: S => { S.ownModel = true; S.E = 0; S.furnace = { on: true, data: 'open', months: 0 }; news(S, '🧬 自研模型立项，训练集群上线。'); return '你在全员会上宣布：「我们要有自己的模型。」研究员鼓掌，财务捂住了胸口。记得去「经营」里租显卡。'; },
   },
   {
     id: 'sprint', tab: 'rd', name: '功能冲刺', icon: '🧩', ap: 1,

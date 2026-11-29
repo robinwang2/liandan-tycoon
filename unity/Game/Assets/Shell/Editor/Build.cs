@@ -79,7 +79,7 @@ namespace Liandan.EditorTools
                 importer.SaveAndReimport();
             }
             var source = RequiredAsset<Font>(sourcePath);
-            foreach (char glyph in "中文与 English 混排，炼丹大亨 ¥1.23M · $999K / Jan 2023 — “AI”")
+            foreach (char glyph in "中文与 English 混排，大模型大亨 ¥1.23M · $999K / Jan 2023 — “AI”")
                 if (!source.HasCharacter(glyph)) throw new IOException($"Shell 字体缺少 U+{(int)glyph:X4} {glyph}");
             if (!File.Exists(fontPath))
             {
@@ -136,7 +136,7 @@ namespace Liandan.EditorTools
             try
             {
                 PlayerSettings.SetScriptingBackend(target, backend);
-                var report = BuildPipeline.BuildPlayer(new BuildPlayerOptions { scenes = new[] { Scene }, target = BuildTarget.StandaloneWindows64, options=options, locationPathName = "Build/" + folder + "/Liandan.exe" });
+                var report = BuildPipeline.BuildPlayer(new BuildPlayerOptions { scenes = new[] { Scene }, target = BuildTarget.StandaloneWindows64, options=options, locationPathName = "Build/" + folder + "/Model Mogul.exe" });
                 if (report.summary.result != BuildResult.Succeeded) throw new IOException("游戏构建失败：" + report.summary.result);
                 Debug.Log("Liandan build OK: " + folder);
             }

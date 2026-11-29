@@ -3,6 +3,7 @@ using System.Collections;
 using System.IO;
 using System.Linq;
 using System.Text.Json.Nodes;
+using System.Text.RegularExpressions;
 using Liandan.Kernel;
 using UnityEngine;
 using UnityEngine.UIElements;
@@ -51,6 +52,7 @@ namespace Liandan.Shell
             var file=Path.GetFullPath(visualManifest!);
             var manifest=JsonNode.Parse(File.ReadAllText(file))!.AsObject();
             var limits=JsonNode.Parse(File.ReadAllText(Path.Combine(Path.GetDirectoryName(file)!,"thresholds.json")))!;
+            var retiredTerm=new Regex(JsonNode.Parse(File.ReadAllText(Path.Combine(Path.GetDirectoryName(file)!,"rebrand-pattern.json")))!.ToString(),RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
             game.SetVisualGraphics();
             game.SetLanguage(auditEnglish);
             var office=auditCamera.GetComponent<Office>();
@@ -83,6 +85,9 @@ namespace Liandan.Shell
                     new Vector2(F(c["center"]![0]!),F(c["center"]![1]!)));
                 yield return null;
                 var errors=office.AuditView(id);
+                foreach(var label in game.Root.Query<TextElement>().ToList())
+                    if(!string.IsNullOrEmpty(label.text) && retiredTerm.IsMatch(label.text))
+                        errors.Add("Retired term in HUD: "+label.text);
                 var boxes=new JsonObject();
                 if(auditCamera.rect!=new Rect(0,0,1,1)) errors.Add("Office camera does not cover the screen");
                 foreach(var (key,cls) in new[]{("top","bar"),("left","left"),("right","right"),("focus","tutorial"),
@@ -103,6 +108,7 @@ namespace Liandan.Shell
                 var portraits=new JsonObject();
                 if(action=="")
                 {
+                    if(game.Root.Q<Button>("side:diplomacy")==null)errors.Add("Missing diplomacy tab");
                     foreach(var (key,cls) in new[]{("action","action-name"),("cash","metric-value"),("company","rank-company")})
                         headings[key]=HeadingSample(game.Root.Q<Label>(className:cls));
                     headings["month"]=HeadingSample(game.Root.Q<Button>("month").Q<Label>(className:"button-caption"));

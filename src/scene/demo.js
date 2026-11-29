@@ -76,7 +76,7 @@ const groups = [
   ['算力', [
     ['机柜 ＋', () => { state.racks = Math.min(12, state.racks + 1); }],
     ['机柜 －', () => { state.racks = Math.max(0, state.racks - 1); }],
-    ['炼丹开关', () => { state.furnace = state.furnace ? null : { heat: Number(document.querySelector('#heat').value) }; }]
+    ['训练开关', () => { state.furnace = state.furnace ? null : { heat: Number(document.querySelector('#heat').value) }; }]
   ]],
   ['氛围', [
     ['996 夜景', () => { state.night = !state.night; }],
@@ -101,7 +101,7 @@ for (const [title, items] of groups) {
 }
 
 const heatBlock = document.createElement('section');
-heatBlock.innerHTML = '<label for="heat">炉火 <output id="heat-value">68%</output></label><input id="heat" type="range" min="0" max="1" value="0.68" step="0.01">';
+heatBlock.innerHTML = '<label for="heat">集群负载 <output id="heat-value">68%</output></label><input id="heat" type="range" min="0" max="1" value="0.68" step="0.01">';
 controls.append(heatBlock);
 const heat = heatBlock.querySelector('input');
 heat.addEventListener('input', () => {
@@ -115,7 +115,7 @@ const fxLabel = document.createElement('label'); fxLabel.textContent = '一次�
 const fxRow = document.createElement('div'); fxRow.className = 'row effects';
 [
   ['🎊 彩带', 'confetti'], ['🪙 金币雨', 'money'], ['🚨 丑闻', 'alarm'],
-  ['💥 炸炉', 'boom'], ['⭐ 升级', 'levelup'], ['💬 发言', 'say'], ['🕶 乱入', 'cameo']
+  ['💥 训练崩溃', 'boom'], ['⭐ 升级', 'levelup'], ['💬 发言', 'say'], ['🕶 乱入', 'cameo']
 ].forEach(([label, name]) => addButton(label, () => {
   const data = name === 'cameo' ? { text: '你再也吃不到 Chepole 了！！！' } : name === 'say' ? { text: '这个需求很简单，今晚就上线！', who: 'founder' } : undefined;
   office.play(name, data);
@@ -127,7 +127,7 @@ const status = document.createElement('div'); status.className = 'status'; contr
 export function sync() {
   office.sync(state);
   document.body.classList.toggle('night',state.night);
-  status.textContent = `${state.region === 'sz' ? '深圳' : '湾区'} · L${state.level} · ${state.staff.length} 人 · ${state.racks} 机柜${state.furnace ? ' · 炼丹中' : ''}`;
+  status.textContent = `${state.region === 'sz' ? '深圳' : '湾区'} · L${state.level} · ${state.staff.length} 人 · ${state.racks} 机柜${state.furnace ? ' · 训练中' : ''}`;
   const selectedLabels = new Set([
     state.logo ? findLogo(selectedLogo)?.name : '无标志',
     state.brand ? ['珊瑚', '蓝', '青绿', '紫', '玫红', '金', '岩灰', '苔绿'][BRAND_COLORS.indexOf(state.brand)] : '默认装潢',

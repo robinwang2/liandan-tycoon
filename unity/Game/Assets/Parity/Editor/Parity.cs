@@ -15,7 +15,7 @@ namespace Liandan.EditorTools
         private const string Settings = "Assets/Settings";
         private const string ScenePath = "Assets/Parity/ParityProbe.unity";
 
-        [MenuItem("炼丹大亨/设置 URP")]
+        [MenuItem("大模型大亨/设置 URP")]
         public static void ConfigureUrp()
         {
             if (!AssetDatabase.IsValidFolder(Settings)) AssetDatabase.CreateFolder("Assets", "Settings");

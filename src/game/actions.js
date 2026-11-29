@@ -49,7 +49,7 @@ function launch(x, cap, infl, dirt, vol, costK, repK) {
   S.lastReleaseT = S.t;
   const rk = G.rank(S);
   applyFx(S, { hype: p.名次热度[rk - 1] * vol, usersPct: (p.名次用户基数 - rk) * p.每名次用户 * vol, rep: (infl === 0 && rk <= p.前排 ? p.老实加口碑 : 0) + repK });
-  S.fxq.push(['release']);                                              // 丹炉开盖、金光出炉（经典版场景没有这个特效，会直接忽略）
+  S.fxq.push(['release']);                                              // 集群满载，状态灯亮起（经典版场景没有这个特效，会直接忽略）
   if (rk <= p.撒花名次) S.fxq.push(['confetti']);
   news(S, T('release.news', { 公司: playerName(S, 'coName'), 模型: playerModel(S), 跑分: S.model.bench.toFixed(1), 名次: rk }));
   if (cap >= AGI_CAP) S.q.push({ type: 'event', id: 'agi' });

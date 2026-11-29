@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="dark light">
-  <title>炼丹大亨 · HUD 图标</title>
+  <title>大模型大亨 · HUD 图标</title>
   <style>
     * { box-sizing: border-box; }
     body { margin: 0; background: #0d1118; color: #dbe5ef; font: 14px/1.6 system-ui, sans-serif; }
@@ -21,8 +21,8 @@
     .meta { color: var(--muted); font: 12px/1.5 ui-monospace, monospace; }
     .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(108px, 1fr)); gap: 8px; }
     .tile { min-height: 96px; margin: 0; padding: 18px 6px 12px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--tile); }
-    .tile[data-name="furnace"] { color: #dfa85e; border-color: #dfa85e65; }
-    .light .tile[data-name="furnace"] { color: #8c581c; border-color: #8c581c60; }
+    .tile[data-name="furnace"] { color: #68dedb; border-color: #68dedb65; }
+    .light .tile[data-name="furnace"] { color: #286e76; border-color: #286e7660; }
     figcaption { color: var(--muted); font: 11px/1.4 ui-monospace, monospace; }
     .ic { display: inline-block; flex: none; vertical-align: middle; }
     .small-heading { margin: 24px 0 12px; display: flex; align-items: baseline; gap: 12px; }
@@ -41,8 +41,8 @@
     <header>
       <div class="emblem" id="emblem" aria-hidden="true"></div>
       <div>
-        <p class="eyebrow">LIANDAN TYCOON / INTERFACE ICONS</p>
-        <h1>炼丹大亨 · 图标图鉴</h1>
+        <p class="eyebrow">Model Mogul / INTERFACE ICONS</p>
+        <h1>大模型大亨 · 图标图鉴</h1>
         <p class="intro"><span id="count">—</span> 枚原创线性图标 · 24 × 24 画布 · 1.75 描边</p>
       </div>
     </header>
@@ -71,21 +71,22 @@
       const grid = document.querySelector(`#${theme}-grid`);
       const strip = document.querySelector(`#${theme}-small`);
       for (const name of names) {
+        const label = name === 'furnace' ? 'Training cluster' : name;
         const tile = document.createElement('figure');
         tile.className = 'tile';
         tile.dataset.name = name;
         tile.innerHTML = icon(name, 28);
         const caption = document.createElement('figcaption');
-        caption.textContent = name;
+        caption.textContent = label;
         tile.append(caption);
         grid.append(tile);
 
         const small = document.createElement('span');
         small.className = 'small-icon';
-        small.title = name;
+        small.title = label;
         small.tabIndex = 0;
         small.setAttribute('role', 'listitem');
-        small.setAttribute('aria-label', name);
+        small.setAttribute('aria-label', label);
         small.innerHTML = icon(name, 16);
         strip.append(small);
       }

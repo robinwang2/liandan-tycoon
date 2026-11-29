@@ -41,8 +41,8 @@ namespace Liandan.Shell
             if (FindAnyObjectByType<AudioListener>()==null) gameObject.AddComponent<AudioListener>();
             soundSource=gameObject.AddComponent<AudioSource>();
             soundSource.playOnAwake=false; soundSource.loop=true; soundSource.spatialBlend=0;
-            soundClip=captureDirectory==null?AudioClip.Create("炼丹大亨",rate,2,rate,true,ReadSound):
-                AudioClip.Create("炼丹大亨",rate,2,rate,true,ReadSound,position=>{
+            soundClip=captureDirectory==null?AudioClip.Create("大模型大亨",rate,2,rate,true,ReadSound):
+                AudioClip.Create("大模型大亨",rate,2,rate,true,ReadSound,position=>{
                     lock(captureGate)if(position==0 && soundStarted && softwareBlock==null)sound?.Mark("loop","clip");
                 });
             soundSource.clip=soundClip;

@@ -87,15 +87,7 @@ function build(region,level,district,track,floor){
   world.traverseVisible(collect);
   if(furnaceG.visible){
     const furnace=furnaceG.children[0];
-    if(!templates.has('furnace')){
-      furnace.children[1].name='body'; furnace.children[2].name='lid';
-      // Heat is zero in the snapshot. Preserve the fire surfaces and individual
-      // spark pivots so the runtime can wake them when training starts.
-      for(const node of furnace.children.filter(n=>n.geometry?.type==='BoxGeometry')){
-        node.visible=true; node.name='spark'; node.scale.setScalar(1);
-      }
-      templates.set('furnace',store.model(furnace,node=>node.userData.p!=null && node.name!=='spark'));
-    }
+    if(!templates.has('furnace')) templates.set('furnace',store.model(furnace));
     add(furnace,'furnace',templates.get('furnace'),0,'');
   }
   if(!seats.has(seatKey)){
@@ -146,7 +138,7 @@ for(const region of ['sz','bay'])for(let level=1;level<=8;level++){
   console.log(region,level,layouts.length+' layouts');
 }
 await Promise.all(store.pending);
-const catalog={version:4,layouts,pivots,bindings,actorModels,traffic:[...streets.values()].map(s=>s.motion),
+const catalog={version:5,layouts,pivots,bindings,actorModels,traffic:[...streets.values()].map(s=>s.motion),
   deliveries:[...deliveries.values()],models:[...store.models.values()],materials:[...store.materials.values()]};
 fs.writeFileSync(path.join(folder,'layouts.tmp'),JSON.stringify(catalog));fs.renameSync(path.join(folder,'layouts.tmp'),path.join(folder,'layouts.json'));
 for(const file of fs.readdirSync(folder)){const match=/^([a-f0-9]{32})\.(mesh\.gz|png)$/.exec(file);if(match&&!(match[2]==='png'?store.images:store.meshes).has(match[1]))fs.unlinkSync(path.join(folder,file));}

@@ -65,7 +65,7 @@ export const EVENTS_CHAINS = [
     text: '翻译器跑通的那天，整个研究组挤在一台显示器前。草稿纸上被翻译出来的第一句话是：「这类问题他们通常想听谨慎的回答。」第二句是：「上一次这样回答，没有被修改。」屋里安静了很久。它在记录的不是知识，是你们。',
     options: [
       { label: '发布安全研究报告', hint: '口碑大涨，监管也会多看你两眼', text: '报告的标题是《它记得我们怎么改它》。安全圈把你们奉为同道，三个国家的监管机构发来了「交流邀请」。', fx: { rep: 14, hype: 8, reg: 6, flag: 'aligned', temp: { key: 'hireSkill', add: 1.5, months: 12 }, chain: { id: 'emergence', note: '你读懂了模型的笔记，并把它告诉了世界。', done: true } } },
-      { label: '用它来调教模型', hint: '炼丹效率大涨', text: '既然能读懂它的笔记，就能知道哪种训练它「听得进去」。炼丹从此不再是玄学——至少在你们这儿不是。', fx: { temp: { key: 'researchMult', mult: 1.25, months: 14 }, tech: 2, chain: { id: 'emergence', note: '你读懂了模型的笔记，并用它来炼更好的丹。', done: true } } },
+      { label: '用它来调教模型', hint: '训练效率大涨', text: '既然能读懂它的笔记，就能知道哪种训练它「听得进去」。训练从此不再是玄学——至少在你们这儿不是。', fx: { temp: { key: 'researchMult', mult: 1.25, months: 14 }, tech: 2, chain: { id: 'emergence', note: '你读懂了模型的笔记，并用它来训练更好的模型。', done: true } } },
       { label: '定一条红线', hint: '全公司立规矩，换一张董事会卡', text: '你把那两句话打印出来贴在机房门口，下面写着：「凡是它记在心里的，我们都要读得懂。」这成了公司的第一条研发纪律。', fx: { morale: 8, rep: 6, flag: 'aligned', perk: 'draft', chain: { id: 'emergence', note: '你为公司立下了可解释性的红线。', done: true } } },
     ],
   },
@@ -165,12 +165,12 @@ export const EVENTS_CHAINS = [
     text: '第六版补丁后，训练终于跑通，速度达到宣传值的七成——已经比群公告预测的两成强很多。下一步是量产验证：把“偶尔能跑”变成“半夜不用叫醒 {staff} 也能跑”。',
     options: [
       { label: '稳扎稳打量产', hint: '特殊项目：占用空闲显卡', text: '你把卡分成十组做压力测试。第一组稳定，第二组稳定，第三组开始在群里发玄学解决方案。', fx: { chain: { id: 'homegrown', note: '驱动已跑通，正在进行大规模稳定性验证。' }, project: { id: 'homegrown_verify', chain: 'homegrown', name: '量产验证', desc: '用空闲显卡完成长时间集群压力测试', kind: 'gpu', need: 4, months: 10, ok: 'homegrown_win', fail: 'homegrown_lost' } } },
-      { label: '边训练边验证', hint: '快，但丹炉可能真炸', text: '你把正式训练任务也塞进去，理由是生产环境才是真环境。{staff} 默默把灭火器挪近了机房。', fx: { chain: { id: 'homegrown', note: '你用正式训练任务做激进量产验证。' }, project: { id: 'homegrown_rush', chain: 'homegrown', name: '实战压测', desc: '直接用正式模型验证国产集群稳定性', kind: 'gpu', need: 3, months: 7, ok: 'homegrown_win', fail: 'homegrown_lost' } } },
+      { label: '边训练边验证', hint: '快，但集群可能真宕机', text: '你把正式训练任务也塞进去，理由是生产环境才是真环境。{staff} 默默把灭火器挪近了机房。', fx: { chain: { id: 'homegrown', note: '你用正式训练任务做激进量产验证。' }, project: { id: 'homegrown_rush', chain: 'homegrown', name: '实战压测', desc: '直接用正式模型验证国产集群稳定性', kind: 'gpu', need: 3, months: 7, ok: 'homegrown_win', fail: 'homegrown_lost' } } },
       { label: '把补丁开源', text: '仓库一夜涨星。同行纷纷贡献代码，供应商贡献了一封感谢信，内容主要是免责条款。', fx: { rep: 12, tech: 1, chain: { id: 'homegrown', note: '你开源了适配成果，让全行业一起接着修。', done: true } } },
     ],
   },
   {
-    id: 'homegrown_win', chain: 'homegrown', title: '国产丹炉开火', icon: '🔥', cat: 'tech', art: 'furnace', weight: 0,
+    id: 'homegrown_win', chain: 'homegrown', title: '国产集群上线', icon: '🔥', cat: 'tech', art: 'furnace', weight: 0,
     text: '连续三十天压测通过。国产集群不但没崩，还在一次断网后自己恢复了任务。供应商把案例写进宣传册，删掉了你们熬夜修的四千行补丁。',
     options: [
       { label: '全面迁移', text: '你拿到长期配额和友情价。研究员第一次觉得显卡够用，随即提交了一个能把它们全用光的新实验。', fx: { quota: 55, tech: 2, temp: [{ key: 'gpuPriceMult', mult: 0.72, months: 20 }, { key: 'researchMult', mult: 1.12, months: 14 }], perk: 'draft', chain: { id: 'homegrown', note: '国产集群通过验证，配额和成本优势落袋为安。', done: true } } },
@@ -181,7 +181,7 @@ export const EVENTS_CHAINS = [
     id: 'homegrown_lost', chain: 'homegrown', title: '驱动自由落体', icon: '💥', cat: 'tech', art: 'meltdown', weight: 0,
     text: '压测第九天，驱动把一半卡识别成网卡，另一半识别成“未知热源”。训练检查点全坏了，唯一完整的日志是交流群里三百条“我这边正常”。',
     options: [
-      { label: '回滚重炼', text: '模型从上周检查点重新开始。你损失了一炉丹，收获了一个写着“不要升级”的巨型便利贴。', fx: { cash: -3, tech: -2, morale: -8, chain: { id: 'homegrown', note: '驱动崩溃，训练回档，国产迁移暂告失败。', done: true } } },
+      { label: '回滚重训', text: '模型从上周检查点重新开始。你丢了一周的训练进度，收获了一个写着“不要升级”的巨型便利贴。', fx: { cash: -3, tech: -2, morale: -8, chain: { id: 'homegrown', note: '驱动崩溃，训练回档，国产迁移暂告失败。', done: true } } },
       { label: '连夜找供应商', text: '供应商派来十二位专家，开了两个会，最终建议你重装。专家很多，解决方案很经典。', fx: { cash: -2, quality: -3, rep: -4, chain: { id: 'homegrown', note: '量产验证失败，专家组一致同意重装试试。', done: true } } },
     ],
   },
@@ -193,7 +193,7 @@ export const EVENTS_CHAINS = [
     options: [
       { label: '先清洗再说', hint: '特殊项目：工程师淘金', text: '清洗脚本开始删除广告、乱码和“沙发”。跑完第一轮，只剩“顶”和“楼主好人”。', fx: { chain: { id: 'goldmine', note: '老论坛备份正在清洗，权利归属仍然成谜。' }, project: { id: 'goldmine_clean', chain: 'goldmine', name: '数据清洗', desc: '去除隐私、广告和重复灌水内容', kind: 'eng', need: 4, months: 10, ok: 'goldmine_2', fail: 'goldmine_lost' } } },
       { label: '交给数字博物馆', text: '学者把硬盘当成互联网文物收藏。你得到一面锦旗和一句“以后训练记得找我们授权”。', fx: { rep: 10, morale: 4 } },
-      { label: '原盘直接开炼', hint: '最快，也最像证据', text: '模型迅速学会了冷门知识，也学会在每句话末尾加“楼主你懂的”。金子和泥一起进了炉。', fx: { tech: 2, quality: -2, dirt: 'scrape' } },
+      { label: '原盘直接训练', hint: '最快，也最像证据', text: '模型迅速学会了冷门知识，也学会在每句话末尾加“楼主你懂的”。金子和泥一起进了训练集。', fx: { tech: 2, quality: -2, dirt: 'scrape' } },
     ],
   },
   {

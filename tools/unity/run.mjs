@@ -43,7 +43,7 @@ function checkPng(file, size) {
 async function run() {
   const resource = ['batch6','batch7','batch8'].includes(shotBatch) ? shotBatch.replace('batch','Batch') : shotBatch && batchConfig(shotBatch).resource;
   if (shotBatch) methods.set(mode, 'CaptureSelectedBatch');
-  const gamePath = folder => join(project, 'Build', folder, 'Liandan.exe');
+  const gamePath = folder => join(project, 'Build', folder, 'Model Mogul.exe');
   const testPlayer = process.env.LIANDAN_PLAYER ? resolve(process.env.LIANDAN_PLAYER) : gamePath('Game');
   if (mode === 'ui-audit' || mode === 'visual-shots') {
     const visual=mode==='visual-shots';
