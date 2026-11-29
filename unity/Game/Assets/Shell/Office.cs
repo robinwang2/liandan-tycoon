@@ -93,7 +93,7 @@ namespace Liandan.Shell
             if(!shader)return;
             if(skyMaterial)Release(skyMaterial);
             skyMaterial=new Material(shader);
-            var skybox=view.GetComponent<Skybox>() ?? view.gameObject.AddComponent<Skybox>();
+            var skybox=view.GetComponent<Skybox>(); if(!skybox) skybox=view.gameObject.AddComponent<Skybox>();
             skybox.material=skyMaterial;
             view.clearFlags=CameraClearFlags.Skybox;
         }
