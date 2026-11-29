@@ -77,6 +77,7 @@ namespace Liandan.Shell
             auditEnglish=args.Contains("-audit-en");
             Live=args.Contains("-ceo-live");
             string Arg(string key) { int at=Array.IndexOf(args,key); if(at<0 || at+1>=args.Length) throw new ArgumentException("缺少参数："+key); return args[at+1]; }
+            if (UiAudit) AuditSize = new Vector2Int(int.Parse(Arg("-audit-width")), int.Parse(Arg("-audit-height")));
             game.Seed=int.Parse(Arg("-autoplay")); shots=Path.GetFullPath(Arg("-shots")); limit=args.Contains("-months")?int.Parse(Arg("-months")):int.MaxValue;
             if(limit<=0 || args.Contains("-nographics")) throw new ArgumentException("试玩需要图形输出，月数必须为正数");
             if(Live && (limit<3 || !args.Contains("-months") || args.Contains("-ceo-mock") || LanguageShots))

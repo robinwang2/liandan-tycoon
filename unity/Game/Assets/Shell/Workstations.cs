@@ -16,7 +16,7 @@ namespace Liandan.Shell
             if(!Allows("left",Tab))Tab="rd";if(!Allows("right",Side))Side=new[]{"board","chain","team","safe","perks","fin","log"}.FirstOrDefault(key=>Allows("right",key))??"board";}
         private void DrawTutorial(VisualElement block){if(theme!="default")Label(block,(theme=="soviet"?"★  ":theme=="rose"?"❀  ":"◇  ")+View.CompanyGoal()["name"],"medal");string? tip=State.TutorialTip;if(tip==null)return;string key="tut."+(tip=="model" && !(bool)State.Snapshot["ownModel"]!?"model.app":tip);
             string Line(string suffix)=>Text(key+suffix,("流血线",Rows["raise"]["p"]!["流血线"]!),("监管线",Tables.Parameter("reg.high")));
-            Label(block,Text("ui.tutor.h",("标题",Line(".title"))),"section");Label(block,Line(".text"));Button(block,"tip",Text("ui.tutor.ok"),DismissFocusTip);
+            Label(block,Text("ui.tutor.h",("标题",Line(".title"))),"section");Label(block,Line(".text"));
             string? highlight=tip switch {"start"=>"act:code","team"=>"tab:team","product"=>"act:sprint","pr"=>"tab:pr","model" or "policy"=>"tab:ops","cap"=>"tab:cap",_=>null};if(highlight!=null)Root.Q<Button>(highlight)?.AddToClassList("highlight");}
         private void DrawFooter(){var data=View.Snapshot;var footer=Box(Root,"footer");var line=Box(footer,"station-strip");
             string Fixed(double value,int digits)=>GameState.DisplayFixed(value,digits);

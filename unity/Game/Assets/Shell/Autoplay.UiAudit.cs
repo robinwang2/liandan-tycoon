@@ -1,5 +1,6 @@
 using System;
 using System.Collections;
+using System.IO;
 using System.Linq;
 using System.Text.Json.Nodes;
 using System.Threading;
@@ -13,6 +14,107 @@ namespace Liandan.Shell
 {
     internal sealed partial class Autoplay
     {
+        internal Vector2Int AuditSize { get; }
+        private Camera auditCamera = null!;
+        private PanelSettings auditPanel = null!;
+        private RenderTexture sceneTarget = null!, uiTarget = null!;
+        private RenderTexture? previousSceneTarget, previousUiTarget;
+        private bool previousClear;
+        private Color previousClearValue;
+        private Material composite = null!;
+
+        internal void BindAuditTargets(Camera camera, PanelSettings panel)
+        {
+            auditCamera = camera;
+            auditPanel = panel;
+            previousSceneTarget = camera.targetTexture;
+            previousUiTarget = panel.targetTexture;
+            previousClear = panel.clearColor;
+            previousClearValue = panel.colorClearValue;
+            RenderTexture Target(string name)
+            {
+                var texture = new RenderTexture(AuditSize.x, AuditSize.y, 24, RenderTextureFormat.ARGB32) { name = name };
+                if (!texture.Create() || texture.width != AuditSize.x || texture.height != AuditSize.y)
+                {
+                    UnityEngine.Object.Destroy(texture);
+                    throw new InvalidOperationException($"Cannot allocate {name} at {AuditSize}");
+                }
+                return texture;
+            }
+            sceneTarget = Target("Audit office");
+            uiTarget = Target("Audit panel");
+            composite = new Material(GameShell.Required<Shader>("AuditComposite"));
+            composite.SetTexture("_PanelTex", uiTarget);
+            camera.targetTexture = sceneTarget;
+            panel.clearColor = true;
+            panel.colorClearValue = Color.clear;
+            panel.targetTexture = uiTarget;
+        }
+
+        internal void ReleaseAuditTargets()
+        {
+            if (auditCamera) auditCamera.targetTexture = previousSceneTarget;
+            if (auditPanel)
+            {
+                auditPanel.targetTexture = previousUiTarget;
+                auditPanel.clearColor = previousClear;
+                auditPanel.colorClearValue = previousClearValue;
+            }
+            UnityEngine.Object.Destroy(sceneTarget);
+            UnityEngine.Object.Destroy(uiTarget);
+            UnityEngine.Object.Destroy(composite);
+        }
+
+        // At end of frame both producers have finished, regardless of their render order.
+        private void SaveAuditPng(string name)
+        {
+            var active = RenderTexture.active;
+            bool writeSrgb = GL.sRGBWrite;
+            var merged = RenderTexture.GetTemporary(AuditSize.x, AuditSize.y, 0, RenderTextureFormat.ARGB32);
+            var pixels = new Texture2D(AuditSize.x, AuditSize.y, TextureFormat.RGB24, false);
+            try
+            {
+                GL.sRGBWrite = merged.sRGB;
+                Graphics.Blit(sceneTarget, merged, composite);
+                RenderTexture.active = merged;
+                pixels.ReadPixels(new Rect(0, 0, merged.width, merged.height), 0, 0, false);
+                if (name == "main") CheckRenderedHud(pixels);
+                File.WriteAllBytes(Path.Combine(shots, name + ".png"), pixels.EncodeToPNG());
+            }
+            finally
+            {
+                GL.sRGBWrite = writeSrgb;
+                RenderTexture.active = active;
+                RenderTexture.ReleaseTemporary(merged);
+                UnityEngine.Object.Destroy(pixels);
+            }
+        }
+
+        private void CheckRenderedHud(Texture2D frame)
+        {
+            var root = game.Root.worldBound;
+            Color Sample(float x, float y) => frame.GetPixel(
+                Mathf.Clamp((int)((x-root.xMin) * frame.width / root.width), 0, frame.width-1),
+                Mathf.Clamp(frame.height-1-(int)((y-root.yMin) * frame.height / root.height), 0, frame.height-1));
+            var bar = game.Root.Q(className:"bar");
+            var border = Sample(bar.worldBound.center.x, bar.worldBound.yMin + bar.resolvedStyle.borderTopWidth / 2);
+            var expected = bar.resolvedStyle.borderTopColor;
+            if (Mathf.Max(Mathf.Abs(border.r-expected.r), Mathf.Abs(border.g-expected.g), Mathf.Abs(border.b-expected.b)) > .08f)
+                throw new InvalidOperationException($"Offscreen HUD top edge missing from {AuditSize}: {border}");
+
+            var stage = game.Root.Q(className:"stage").worldBound;
+            float darkest = 1, brightest = 0;
+            for (int row = 1; row < 8; row++)
+                for (int column = 1; column < 12; column++)
+                {
+                    float light = Sample(stage.xMin + stage.width * column / 12, stage.yMin + stage.height * row / 8).grayscale;
+                    darkest = Mathf.Min(darkest, light);
+                    brightest = Mathf.Max(brightest, light);
+                }
+            if (brightest-darkest < .1f)
+                throw new InvalidOperationException($"Office viewport is blank in {AuditSize} capture");
+        }
+
         // Only the screenshot player uses this provider. Keep the normal mock's decisions,
         // agreement schema and settlement, with sample dialogue in the capture language.
         internal ICeoProvider MockProvider() => new AuditProvider(game);
@@ -46,14 +148,31 @@ namespace Liandan.Shell
             if(game.ScreenId!=screen || game.Language.English!=auditEnglish)
                 throw new InvalidOperationException($"Expected {name} on {screen}, found {game.ScreenId}");
             var root=game.Root;
+            var reference = GameShell.UiReferenceResolution;
+            void Inside(Rect item, Rect container, string control, bool scrollsVertically = false)
+            {
+                if (!(item.width > 0 && item.height > 0 && item.xMin >= container.xMin - 1 && item.xMax <= container.xMax + 1 &&
+                      (scrollsVertically || item.yMin >= container.yMin - 1 && item.yMax <= container.yMax + 1)))
+                    throw new InvalidOperationException($"{name}: {control} {item} outside {container}");
+            }
+            // Every capture format is 16:9. These are panel units, independent of target pixels.
+            if (Mathf.Abs(root.layout.width - reference.x) > 1 || Mathf.Abs(root.layout.height - reference.y) > 1)
+                throw new InvalidOperationException($"{name}: {AuditSize} target has logical layout {root.layout}, expected {reference}");
             var panel=root.Q(className:"panel");
+            if (panel != null) Inside(panel.worldBound, root.worldBound, "modal");
+            foreach (var scroll in root.Query<ScrollView>().ToList())
+                Inside(scroll.contentViewport.worldBound, scroll.parent.worldBound, "scroll viewport");
             foreach(var button in root.Query<Button>().ToList())
             {
-                if(button.GetFirstAncestorOfType<ScrollView>()!=null || button.worldBound.width<=0) continue;
+                if(button.worldBound.width<=0) continue;
+                var scroll = button.GetFirstAncestorOfType<ScrollView>();
+                if (scroll != null && scroll.contentContainer.Contains(button))
+                {
+                    Inside(button.worldBound, scroll.contentViewport.worldBound, button.name, scrollsVertically: true);
+                    continue;
+                }
                 var bounds=panel!=null && panel.Contains(button)?panel.worldBound:root.worldBound;
-                var rect=button.worldBound;
-                if(rect.xMin<bounds.xMin-1 || rect.yMin<bounds.yMin-1 || rect.xMax>bounds.xMax+1 || rect.yMax>bounds.yMax+1)
-                    throw new InvalidOperationException($"{name}: clipped control {button.name} {rect} in {bounds}");
+                Inside(button.worldBound,bounds,button.name);
             }
             foreach(var text in root.Query<TextElement>().ToList())
                 if(text.worldBound.width>0 && text.worldBound.height>0 && !string.IsNullOrWhiteSpace(text.text) && text.resolvedStyle.fontSize<13)
@@ -73,9 +192,26 @@ namespace Liandan.Shell
                        !root.worldBound.Contains(field.worldBound.max) || field.worldBound.Overlaps(root.Q<Button>("back").worldBound))
                         throw new InvalidOperationException("Negotiation composer is clipped or overlaps Back");
             }
+            if (name=="tutorial-focus")
+            {
+                var tip = root.Q<Button>("tip");
+                var card = root.Q(className:"tutorial");
+                var details = card.Q<ScrollView>();
+                Inside(tip.worldBound,card.worldBound,"tutorial acknowledgement");
+                if (tip.parent != card || details.worldBound.yMax > tip.worldBound.yMin + 1)
+                    throw new InvalidOperationException($"{name}: tutorial text overlaps the acknowledgement");
+            }
+            if (screen=="wizard")
+            {
+                var form = root.Q<ScrollView>(className:"wizard-options");
+                var preview = root.Q(className:"wizard-preview").worldBound;
+                if (Mathf.Abs(form.worldBound.yMin-preview.yMin)>1 || Mathf.Abs(form.worldBound.yMax-preview.yMax)>1 ||
+                    Mathf.Abs(form.contentContainer[0].worldBound.yMin-form.contentViewport.worldBound.yMin)>8)
+                    throw new InvalidOperationException($"{name}: wizard columns or first field misaligned");
+            }
             if(name=="report" && root.Query<Label>().ToList().Any(l=>l.text.Contains("month-1/openbi/")))
                 throw new InvalidOperationException("Monthly report exposed a ledger identifier");
-            Shot(name);
+            SaveAuditPng(name);
         }
 
         private void AdvanceAudit()

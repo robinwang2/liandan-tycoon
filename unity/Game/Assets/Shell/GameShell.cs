@@ -11,6 +11,7 @@ namespace Liandan.Shell
 {
     public sealed partial class GameShell : MonoBehaviour
     {
+        public static readonly Vector2Int UiReferenceResolution = new Vector2Int(1280, 720);
         internal Tables Tables = null!;
         internal ShellLanguage Language = null!;
         internal Tables DisplayTables => Language.DisplayTables;
@@ -78,6 +79,7 @@ namespace Liandan.Shell
                 }
                 else office=Whitebox.Create().GetComponent<Office>();
                 var panel = Required<PanelSettings>("ShellPanel");
+                if (auditDriver != null) auditDriver.BindAuditTargets(office!.SceneCamera, panel);
                 var ui = new GameObject("Shell UI");
                 ui.SetActive(false);
                 ui.transform.SetParent(transform, false);

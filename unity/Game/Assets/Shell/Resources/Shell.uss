@@ -108,18 +108,19 @@
 .corner-tools { position: absolute; right: 12px; top: 12px; flex-direction: row; }
 .shell .tutorial { max-height: 42%; padding: 4px 7px; }
 .shell .briefing-open { height: 165px; }
+.shell .briefing-with-tip { height: 190px; }
 .briefing-toggle { flex-grow: 1; flex-shrink: 1; min-width: 0; -unity-text-align: middle-left; }
 .briefing-details { min-height: 0; flex-shrink: 1; }
-.briefing-details .unity-button { align-self: flex-end; }
+.shell .tutorial > #tip { align-self: flex-end; flex-shrink: 0; }
 .shell .footer { padding: 4px 8px; }
 .shell .station-strip > .unity-button { flex-basis: 0; flex-grow: 1; flex-shrink: 1; white-space: normal; -unity-text-align: middle-left; font-size: 14px; }
 .shell .station-strip > .ticker { flex-grow: 1.4; flex-basis: 0; min-width: 0; font-size: 15px; color: var(--ink); margin: 0 8px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .wizard-columns, .slot-header, .step-track { flex-direction: row; }
-.wizard-columns { flex-grow: 1; min-height: 0; padding: 12px 0; }
+.wizard-columns { flex-grow: 1; min-height: 0; align-items: stretch; padding: 12px 0; }
 .wizard-preview { width: 27%; padding: 12px; align-items: center; justify-content: center; background-color: var(--base); }
 .wizard-preview Label { white-space: normal; -unity-text-align: middle-center; }
 .wizard-options { flex-basis: 0; margin-left: 16px; min-width: 0; }
-.wizard-options .unity-scroll-view__content-container { flex-grow: 1; justify-content: center; }
+.wizard-options .unity-scroll-view__content-container { justify-content: flex-start; }
 .wizard-options .unity-text-field__label { min-width: 75px; }
 .wizard-foot { justify-content: space-between; }
 .step-track { height: 4px; flex-shrink: 0; }

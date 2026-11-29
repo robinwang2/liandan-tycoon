@@ -113,7 +113,8 @@ namespace Liandan.Shell
             Button(languages,"lang:en","English",()=>SetLanguage(true),true,Language.English);
             Label(body,Text("ui.set.gfx"),"section");string[] levels={"手机","极简","流畅","均衡","高","电影","极致"};var tiers=Box(body,"row");for(int index=0;index<levels.Length;index++){int tier=index;Button(tiers,"tier:"+tier,Language.Tr(levels[tier]),()=>{SetPref("tier",tier);SetPref("auto",0);ApplyGraphics();Draw();},true,tier==effectiveTier);}
             SliderPref("scale",Text("ui.set.scale")+" %",50,150,Pref("scale",100),()=>ApplyGraphics(),10);Label(body,Text("ui.set.fps"));var caps=Box(body,"row");foreach(int cap in new[]{-1,30,60,0})Button(caps,"cap:"+cap,cap==-1?Text("ui.set.fps.auto"):cap==0?Text("ui.set.fps.none"):cap.ToString(),()=>{SetPref("cap",cap);ApplyGraphics();Draw();},true,Pref("cap",-1)==cap);
-            TogglePref("auto",Text("ui.set.auto"),1,()=>ApplyGraphics());Label(body,SystemInfo.graphicsDeviceName+" · "+Screen.width+" × "+Screen.height);
+            var resolution = auditDriver?.AuditSize ?? new Vector2Int(Screen.width,Screen.height);
+            TogglePref("auto",Text("ui.set.auto"),1,()=>ApplyGraphics());Label(body,SystemInfo.graphicsDeviceName+" · "+resolution.x+" × "+resolution.y);
             Label(body,Text("ui.set.sound"),"section");foreach(var pair in audio["VOLUMES"]!.AsObject())SliderPref(pair.Key,Text("ui.set.vol."+pair.Key)+" %",0,100,Volume(pair.Key),ApplyVolume);
             TogglePref("mute",Text("ui.set.mute"),0,ApplyVolume);Label(body,Text("ui.set.display"),"section");TogglePref("monthlyFocus",Text("focus.setting"),1);TogglePref("fps",Text("ui.set.showFps"),0);
             TogglePref("themefx",Text("ui.set.themefx"),1,ApplyTheme);Button(panel,"back",Text("ui.set.done"),CloseSettings);}
@@ -144,7 +145,7 @@ namespace Liandan.Shell
             theme=next;Root.AddToClassList("theme-"+next);ThemeChanged?.Invoke(next);
             if(audible)Cue(next=="cold"?"freeze":FxKind(next));
         }
-        private void OnDestroy(){ClearSlotImages();ceoTurn?.Dispose();ceoTurn=null;Transition?.Stop();audit?.Dispose();if(soundSource!=null)soundSource.Stop();if(soundClip!=null)Destroy(soundClip);foreach(var texture in textures.Values)Destroy(texture);}
+        private void OnDestroy(){ClearSlotImages();ceoTurn?.Dispose();ceoTurn=null;Transition?.Stop();auditDriver?.ReleaseAuditTargets();audit?.Dispose();if(soundSource!=null)soundSource.Stop();if(soundClip!=null)Destroy(soundClip);foreach(var texture in textures.Values)Destroy(texture);}
         private bool NavigateBack(){
             if(Controls.TryGetValue("back",out var back)) back();
             else if(Controls.TryGetValue("close",out var close)) close();

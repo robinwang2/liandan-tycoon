@@ -31,8 +31,6 @@ if(endingShots)methods.set(mode,'CaptureEndings');
 const shotBatch = /^art-(batch[1-9]\d*)$/.exec(mode)?.[1];
 const checking = mode === 'editor-parity' || mode === 'run-probe';
 const shotSizes = ['1280x720','1600x900','1920x1080','2560x1440','3840x2160'];
-const auditPages = ['title','settings',...[1,2,3,4,5].map(i=>'wizard-'+i),'event','result','main','monthly-focus',
-  ...['board','chain','team','safe','perks','fin','log'].map(id=>'side-'+id),'financing','negotiation','report','slots','tutorial-focus','ending'];
 
 function checkPng(file, size) {
   const png = readFileSync(file);
@@ -48,6 +46,9 @@ async function run() {
   const testPlayer = process.env.LIANDAN_PLAYER ? resolve(process.env.LIANDAN_PLAYER) : gamePath('Game');
   if (mode === 'ui-audit') {
     if (!input || extra.length) throw new Error('用法：ui-audit <全新或空截图目录>');
+    const { auditPages, writeOverview } = await import('./ui-audit-overview.mjs');
+    const sizes = ['1280x720','1920x1080','2560x1440','3840x2160'];
+    const languages = ['zh','en'];
     const dest=resolve(input);
     mkdirSync(dest,{recursive:true});
     if(readdirSync(dest).length) throw new Error('验收目录必须为空，以免覆盖基准图：'+dest);
@@ -55,20 +56,25 @@ async function run() {
       const build=spawnSync(process.execPath,[fileURLToPath(import.meta.url),'build-game'],{cwd:root,stdio:'inherit'});
       if(build.error || build.status!==0) throw build.error || new Error('验收播放器构建失败');
     }
-    for(const size of ['1280x720','1920x1080','3840x2160']) for(const lang of ['zh','en']) {
+    for(const size of sizes) for(const lang of languages) {
       const folder=join(dest,size,lang), [width,height]=size.split('x');
       mkdirSync(folder,{recursive:true});
       const log=join(folder,'player.log');
       console.log(`UI 验收 ${size} / ${lang}：${folder}`);
       const result=spawnSync(testPlayer,['-autoplay','20261129','-ui-audit','-ceo-mock','-audit-'+lang,
-        '-shots',folder,'-popupwindow','-screen-width',width,'-screen-height',height,'-screen-fullscreen','0','-logFile',log],
+        '-shots',folder,'-audit-width',width,'-audit-height',height,
+        '-popupwindow','-screen-width','1280','-screen-height','720','-screen-fullscreen','0','-logFile',log],
         {cwd:project,stdio:'inherit',timeout:15*60*1000});
       const report=existsSync(log)?readFileSync(log,'utf8'):'';
       if(result.error || result.status!==0 || !report.includes('Liandan autoplay OK:') || report.includes('Liandan autoplay FAILED:'))
         throw result.error || new Error('UI 截图失败：'+log);
       for(const name of auditPages) checkPng(join(folder,name+'.png'),size);
+      const overview = join(dest,`overview-${size}-${lang}.png`);
+      await writeOverview(folder, overview, size, lang);
+      console.log('拼图总览：'+overview);
     }
-    console.log(`UI 验收截图完成：${auditPages.length*6} 张，${dest}`);
+    const groups = sizes.length * languages.length;
+    console.log(`UI 验收截图完成：${auditPages.length * groups} 张原图，${groups} 张拼图，${dest}`);
     return;
   }
   function checkMix(shots) {

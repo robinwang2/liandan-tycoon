@@ -99,8 +99,10 @@ namespace Liandan.EditorTools
             var panel = Settings<PanelSettings>("ShellPanel");
             panel.themeStyleSheet = RequiredAsset<ThemeStyleSheet>(ResourcesPath + "ShellTheme.tss");
             panel.scaleMode = PanelScaleMode.ScaleWithScreenSize;
-            panel.referenceResolution = new Vector2Int(1280, 720);
+            panel.referenceResolution = Liandan.Shell.GameShell.UiReferenceResolution;
+            panel.screenMatchMode = PanelScreenMatchMode.MatchWidthOrHeight;
             panel.match = .5f;
+            panel.scale = 1f;
             if (new SerializedObject(panel).FindProperty("m_ICUDataAsset")?.objectReferenceValue == null)
                 throw new IOException("ShellPanel 未关联编辑器 ICU 数据");
             RequiredAsset<StyleSheet>(ResourcesPath + "Shell.uss");

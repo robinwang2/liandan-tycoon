@@ -56,11 +56,13 @@ namespace Liandan.Shell
             }
             if(!briefingExpanded && State.TutorialTip==null && theme=="default") return;
             card.EnableInClassList("briefing-open",briefingExpanded || State.TutorialTip!=null);
+            card.EnableInClassList("briefing-with-tip",State.TutorialTip!=null);
             var details=Scroll(card);
             details.AddToClassList("briefing-details");
             if(briefingExpanded && FocusVisible)
                 Label(details,h?["text"]?.ToString()??Text((bool?)State.Snapshot["tut"]?["on"]==true?"focus.mentorEmpty":"focus.empty"));
             DrawTutorial(details);
+            if (State.TutorialTip != null) Button(card,"tip",Text("ui.tutor.ok"),DismissFocusTip);
         }
 
         private void FocusActions(VisualElement buttons,JsonNode h)
