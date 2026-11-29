@@ -1,11 +1,11 @@
-import { AGI_CAP, DIRT, ENDINGS, MONTHS, P, POLICIES, STAGES } from '../data/defs.js';
+import { AGI_CAP, DIRT, ENDINGS, FEAT, MONTHS, P, POLICIES, STAGES } from '../data/defs.js';
 import events from '../data/tables/events.json' with { type: 'json' };
 import chains from '../data/tables/chains.json' with { type: 'json' };
 import { playerModel, playerName } from '../data/player-names.js';
 import { english } from '../i18n/index.js';
 import { sourceField } from '../i18n/tables.js';
 import { fill, text } from '../data/text.js';
-import { dateStr, money, rivalName, rivalOf } from './engine.js';
+import { dateStr, fmtUsers, money, rivalName, rivalOf } from './engine.js';
 import { OPT_INDEX } from './scripted.js';
 
 const findEvent = id => events.EVENTS_CORE.find(e => e.id === id)
@@ -16,8 +16,10 @@ const findEvent = id => events.EVENTS_CORE.find(e => e.id === id)
 export const newRunId = () => crypto.randomUUID?.() ?? Array.from(crypto.getRandomValues(new Uint32Array(4))).join('-');
 export function beginEndingJournal(s) {
   s.runId ??= newRunId();
-  s.endingJournal ??= { expenses: [], rounds: [], scandals: [], releases: [], safety: { strict: 0, std: 0, loose: 0 } };
+  s.endingJournal ??= { expenses: [], rounds: [], scandals: [], releases: [], profits: [], press: [], safety: { strict: 0, std: 0, loose: 0 } };
   s.endingJournal.releases ??= [];
+  s.endingJournal.profits ??= [];
+  s.endingJournal.press ??= [];
   s.endingJournal.safety ??= { strict: 0, std: 0, loose: 0 };
 }
 export function recordEndingChoice(s, dialog, option) {
@@ -55,6 +57,30 @@ export function endingCard(s) {
   const dealPay = deal?.pay ?? s.over.pay ?? 0;
   const dealOffer = deal?.offer ?? (s.equity > 0 && dealPay > 0 ? dealPay / (s.equity / 100) : s.over.val);
   const isProbe = j.trigger?.event === 'probe';
+  const profitTail = [];
+  const profitRows = j.profits || [];
+  if (profitRows.length) {
+    let expectT = profitRows.at(-1).t;
+    for (let idx = profitRows.length - 1; idx >= 0; idx--) {
+      const row = profitRows[idx];
+      if (row.t !== expectT) break;
+      profitTail.unshift(row);
+      expectT--;
+    }
+  }
+  const profitStreak = s.streak?.profit || 0;
+  const profitBaseIdx = Math.max(0, profitStreak - profitTail.length);
+  const pressCandidates = [];
+  if (releases.length) { const r = releases.at(-1); pressCandidates.push({ t: r.t, kind: 'release', ver: r.ver }); }
+  if (j.rounds?.length) { const r = j.rounds.at(-1); pressCandidates.push({ t: r.t, kind: 'raise', stage: r.stage, val: r.val }); }
+  if (s.featDone?.id && s.featDone?.t) pressCandidates.push({ t: s.featDone.t, kind: 'feature', feat: s.featDone.id });
+  if (j.press?.length) { const p = j.press.at(-1); pressCandidates.push({ t: p.t, kind: p.kind }); }
+  pressCandidates.push({ t: 1, kind: 'founded' });
+  let lastPress = pressCandidates[0];
+  for (let i = 1; i < pressCandidates.length; i++) if (pressCandidates[i].t > lastPress.t) lastPress = pressCandidates[i];
+  const lastPressT = Math.min(month, Math.max(1, lastPress.t));
+  const quietMonths = Math.max(0, month - lastPressT);
+  const coLabel = playerName(s, 'coName');
   // Hist index zero is the first completed month. Rank by the change in slope,
   // then show the selected inflections in calendar order.
   const curve = s.hist.map((h,i,a) => {
@@ -67,7 +93,21 @@ export function endingCard(s) {
       .sort((a,b) => b.value-a.value).map(x => ({ 日期: dateStr(x.t), 项目: text('ui.fin.'+(x.kind === 'api'?'upstream':x.kind)), 金额: curr(x.value) })),
     balance: () => history.length ? [] : [{ 日期: dateStr(month), 金额: curr(s.cash) }],
     round: () => rounds.map(x => ({ 日期: dateStr(x.t), 轮次: STAGES[x.stage].name, 金额: curr(x.val) })),
-    profit: () => [{ 月数: s.streak.profit }],
+    profit: () => [{ 月数: profitStreak }],
+    profitMonth: () => profitTail.map((row, idx) => ({ 日期: dateStr(row.t), 净利: curr(row.net), 连盈序: profitBaseIdx + idx + 1 })).slice(-e.historyLimit),
+    profitFallback: () => history.length ? [] : [{ 月数: profitStreak, 现金: curr(s.cash) }],
+    pressRelease: () => lastPress.kind === 'release' ? [{ 日期: dateStr(lastPressT), 模型: `${playerName(s, 'modelName')}-${lastPress.ver}`, 沉寂月数: quietMonths }] : [],
+    pressRaise: () => lastPress.kind === 'raise' ? [{ 日期: dateStr(lastPressT), 轮次: STAGES[lastPress.stage].name, 金额: curr(lastPress.val), 沉寂月数: quietMonths }] : [],
+    pressFeature: () => lastPress.kind === 'feature' ? [{ 日期: dateStr(lastPressT), 功能: FEAT[lastPress.feat]?.name || lastPress.feat, 沉寂月数: quietMonths }] : [],
+    pressOffice: () => lastPress.kind === 'office' ? [{ 日期: dateStr(lastPressT), 沉寂月数: quietMonths }] : [],
+    pressSelfdev: () => lastPress.kind === 'selfdev' ? [{ 日期: dateStr(lastPressT), 沉寂月数: quietMonths }] : [],
+    pressFounded: () => lastPress.kind === 'founded' ? [{ 日期: dateStr(lastPressT), 沉寂月数: quietMonths }] : [],
+    zombieTeam: () => [{ 热度: Math.round(s.hype), 人数: s.staff.length, 士气: Math.round(s.morale) }],
+    zombieCash: () => [{ 日期: dateStr(month), 估值: curr(s.over.val), 现金: curr(s.cash) }],
+    banNoticeSz: () => s.co.region !== 'bay' ? [{ 日期: dateStr(month), 公司: coLabel, 监管: Math.round(s.reg) }] : [],
+    banNoticeBay: () => s.co.region === 'bay' ? [{ 日期: dateStr(month), 公司: coLabel, 监管: Math.round(s.reg) }] : [],
+    banScandal: () => bySeverity(j.scandals || []).slice(0, 1).map(dirtRow),
+    banImpact: () => [{ 用户: fmtUsers(s.users), 安全档位: safetyTier }],
     scandal: () => bySeverity(j.scandals || []).filter(x => !caseFiles || caseFiles.includes(x)).map(dirtRow),
     pending: () => bySeverity(s.dirt).filter(x => !caseFiles || caseFiles.includes(x)).map(dirtRow),
     exposure: () => history.length ? [] : [{ 曝光: Math.round(s.exposed) }],
@@ -97,7 +137,9 @@ export function endingCard(s) {
     for (const vars of candidates[key]().slice(0,e.historyLimit-history.length)) history.push(fill(templates[i],vars));
   });
   return { title: e.title, intro: fill(e.intro,{ 现金: curr(s.cash), 估值: curr(s.over.val), 月数: month,
-    门槛: curr(P['end.giant']), 股权: Math.round(s.equity), 涉罪: Math.round(s.exposedCrime),
+    门槛: curr(P['end.giant']), 独角兽线: curr(P['end.unicorn']), 连盈: profitStreak,
+    末闻日期: dateStr(lastPressT), 沉寂月数: quietMonths, 公司: coLabel, 监管: Math.round(s.reg),
+    股权: Math.round(s.equity), 涉罪: Math.round(s.exposedCrime),
     日期: dateStr(month), 模型: relModel, 跑分: agiRel ? agiRel.bench.toFixed(1) : '0.0',
     能力: agiRel ? agiRel.cap.toFixed(1) : '0.0', 阈值: AGI_CAP, 报价: curr(dealOffer), 到手: curr(dealPay) }),
     choice: choice ? trigger.title+' · '+choice.label : '', history };

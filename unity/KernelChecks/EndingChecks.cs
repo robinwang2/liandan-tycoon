@@ -67,8 +67,8 @@ namespace Liandan.Verification
                 }
                 count++;
             }
-            if(count!=10)throw new InvalidDataException("Expected ten ending fixtures, got "+count);
-            output.WriteLine("10 real ending saves (batch 1 + batch 2): bilingual cards, interrupted credit, resume, completion and replay agree.");
+            if(count!=15)throw new InvalidDataException("Expected fifteen ending fixtures, got "+count);
+            output.WriteLine("15 real ending saves (all 13 endings, batch 1 + batch 2 + batch 3): bilingual cards, interrupted credit, resume, completion and replay agree.");
             return 0;
         }
     }

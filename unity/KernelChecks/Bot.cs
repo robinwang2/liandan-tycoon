@@ -131,6 +131,52 @@ namespace Liandan.Verification
             var hints = CheckHints();
             bool pushAgi = endingMode is "agi_good" or "agi_bad";
             if (pushAgi && S.N("t") == 1) State.SetPolicy("safety", endingMode == "agi_good" ? "strict" : "loose");
+            if (endingMode == "small")
+            {
+                if (S.N("t") == 1) { State.SetPolicy("safety", "strict"); State.SetPolicy("price", "premium"); }
+                if (S.On("ownModel")) State.SetGpu(State.ReadBotValue("inferNeed") * 1.1);
+                for (int guard = 1; guard <= 10 && S.N("ap") > 0 && !S.On("over"); guard++)
+                {
+                    double rw = State.ReadBotValue("runway");
+                    if (rw < 8 && S.N("stage") < 1 && Act("raise")) continue;
+                    var candidates = S["cands"]!.AsArray();
+                    if (rw > 10 && S["staff"]!.AsArray().Count < 3 && candidates.Count > 0 && S.N("ap") >= 1)
+                    {
+                        var r = State.Hire(candidates.OrderByDescending(c => c.N("skill")).First().Str("uid"));
+                        if (r != null && !r.On("err")) continue;
+                    }
+                    if (!S.On("sprint") && S["feats"]!.AsArray().Count < 3 && Act("sprint")) continue;
+                    if (S.N("reg") > 45 && Act("lobby")) continue;
+                    if (S.N("morale") < 65 && Act("teambuild")) continue;
+                    if (S.N("t") <= 30 && Act("ads")) continue;
+                    if (Act("code")) continue;
+                    break;
+                }
+                if (S.On("over")) return;
+                State.EndMonth();
+                Drain();
+                return;
+            }
+            if (endingMode == "zombie")
+            {
+                if (S.N("t") == 1) { State.SetPolicy("safety", "strict"); State.SetPolicy("price", "free"); }
+                if (S.On("ownModel")) State.SetGpu(Math.Max(State.ReadBotValue("inferNeed"), S.N("t") < 12 ? 4 : 0));
+                for (int guard = 1; guard <= 8 && S.N("ap") > 0 && !S.On("over"); guard++)
+                {
+                    double rw = State.ReadBotValue("runway");
+                    if (S.N("t") < 18 && S.N("stage") < 1 && Act("raise")) continue;
+                    if (S.N("t") >= 60 && S["policies"].Str("price") != "free") State.SetPolicy("price", "free");
+                    if (S.N("reg") > 55 && Act("lobby")) continue;
+                    if (rw < 14 && Act("sellcourse")) continue;
+                    if (rw < 10 && Act("subsidy")) continue;
+                    if (rw < 8 && Act("beg")) continue;
+                    break;
+                }
+                if (S.On("over")) return;
+                State.EndMonth();
+                Drain();
+                return;
+            }
             if (style == "advice")
                 foreach (var h in hints)
                 {

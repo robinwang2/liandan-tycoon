@@ -74,6 +74,52 @@ export function checkHints(S) {
 export function playMonth(S, style, mode = null) {
   const shady = style === 'shady', hs = checkHints(S), pushAgi = mode === 'agi_good' || mode === 'agi_bad';
   if (pushAgi && S.t === 1) call('setPolicy', S, ['safety', mode === 'agi_good' ? 'strict' : 'loose']);
+  if (mode === 'small') {
+    if (S.t === 1) { call('setPolicy', S, ['safety', 'strict']); call('setPolicy', S, ['price', 'premium']); }
+    if (S.ownModel) call('setGpu', S, [call('inferNeed', S) * 1.1]);
+    let guard = 0;
+    while (S.ap > 0 && !S.over && guard++ < 10) {
+      const rw = call('runway', S);
+      if (rw < 8 && S.stage < 1 && act(S, 'raise', false, mode)) continue;
+      if (rw > 10 && S.staff.length < 3 && S.cands.length && S.ap >= 1) {
+        const c = S.cands.slice().sort((a, b) => b.skill - a.skill)[0];
+        const r = call('hire', S, [c.uid]); if (r && !r.err) continue;
+      }
+      if (!S.sprint && S.feats.length < 3 && act(S, 'sprint', false, mode)) continue;
+      if (S.reg > 45 && act(S, 'lobby', false, mode)) continue;
+      if (S.morale < 65 && act(S, 'teambuild', false, mode)) continue;
+      if (S.t <= 30 && act(S, 'ads', false, mode)) continue;
+      if (act(S, 'code', false, mode)) continue;
+      break;
+    }
+    if (S.over) return;
+    tap.month?.(S, 'before');
+    call('endMonth', S);
+    tap.month?.(S, 'after');
+    drain(S, null, false, mode);
+    return;
+  }
+  if (mode === 'zombie') {
+    if (S.t === 1) { call('setPolicy', S, ['safety', 'strict']); call('setPolicy', S, ['price', 'free']); }
+    if (S.ownModel) call('setGpu', S, [Math.max(call('inferNeed', S), S.t < 12 ? 4 : 0)]);
+    let guard = 0;
+    while (S.ap > 0 && !S.over && guard++ < 8) {
+      const rw = call('runway', S);
+      if (S.t < 18 && S.stage < 1 && act(S, 'raise', false, mode)) continue;
+      if (S.t >= 60 && S.policies.price !== 'free') call('setPolicy', S, ['price', 'free']);
+      if (S.reg > 55 && act(S, 'lobby', false, mode)) continue;
+      if (rw < 14 && act(S, 'sellcourse', false, mode)) continue;
+      if (rw < 10 && act(S, 'subsidy', false, mode)) continue;
+      if (rw < 8 && act(S, 'beg', false, mode)) continue;
+      break;
+    }
+    if (S.over) return;
+    tap.month?.(S, 'before');
+    call('endMonth', S);
+    tap.month?.(S, 'after');
+    drain(S, null, false, mode);
+    return;
+  }
   // 「听参谋的」机器人：先按提示做事，剩下的行动点再走通用逻辑
   if (style === 'advice') for (const h of hs) {
     if (S.ap <= 0 || S.over) break;

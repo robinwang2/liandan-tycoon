@@ -13,8 +13,11 @@ namespace Liandan.Kernel
             Snapshot["runId"] ??= Guid.NewGuid().ToString();
             var journal = (JsonObject)(Snapshot["endingJournal"] ??= Obj(
                 ("expenses", new JsonArray()), ("rounds", new JsonArray()), ("scandals", new JsonArray()),
-                ("releases", new JsonArray()), ("safety", Obj(("strict", 0), ("std", 0), ("loose", 0)))));
+                ("releases", new JsonArray()), ("profits", new JsonArray()), ("press", new JsonArray()),
+                ("safety", Obj(("strict", 0), ("std", 0), ("loose", 0)))));
             journal["releases"] ??= new JsonArray();
+            journal["profits"] ??= new JsonArray();
+            journal["press"] ??= new JsonArray();
             journal["safety"] ??= Obj(("strict", 0), ("std", 0), ("loose", 0));
         }
         private JsonArray? EndingFacts(string kind) => Snapshot["endingJournal"]?[kind] as JsonArray;
@@ -47,8 +50,38 @@ namespace Liandan.Kernel
             double dealOffer = deal?["offer"] != null ? deal.N("offer") : equity > 0 && dealPay > 0 ? dealPay / (equity / 100) : over.N("val");
             var trigger = journal?["trigger"];
             bool isProbe = trigger != null && trigger.Str("event") == "probe";
+            var profitRows = Facts("profits").ToList();
+            var profitTail = new List<JsonNode>();
+            if (profitRows.Count > 0)
+            {
+                double expectT = profitRows[profitRows.Count - 1].N("t");
+                for (int idx = profitRows.Count - 1; idx >= 0; idx--)
+                {
+                    var row = profitRows[idx];
+                    if (row.N("t") != expectT) break;
+                    profitTail.Insert(0, row);
+                    expectT--;
+                }
+            }
+            int profitStreak = (int)Snapshot["streak"].N("profit");
+            int profitBaseIdx = Math.Max(0, profitStreak - profitTail.Count);
+            var roundRows = Facts("rounds").ToList();
+            var pressRows = Facts("press").ToList();
+            var pressCandidates = new List<(double t, string kind, JsonNode? data)>();
+            if (releases.Count > 0) pressCandidates.Add((releases[releases.Count - 1].N("t"), "release", releases[releases.Count - 1]));
+            if (roundRows.Count > 0) pressCandidates.Add((roundRows[roundRows.Count - 1].N("t"), "raise", roundRows[roundRows.Count - 1]));
+            var featDone = Snapshot["featDone"];
+            if (featDone != null && featDone.On("id") && featDone.On("t")) pressCandidates.Add((featDone.N("t"), "feature", featDone));
+            if (pressRows.Count > 0) pressCandidates.Add((pressRows[pressRows.Count - 1].N("t"), pressRows[pressRows.Count - 1].Str("kind"), pressRows[pressRows.Count - 1]));
+            pressCandidates.Add((1, "founded", null));
+            var lastPress = pressCandidates[0];
+            for (int i = 1; i < pressCandidates.Count; i++) if (pressCandidates[i].t > lastPress.t) lastPress = pressCandidates[i];
+            double lastPressT = Math.Min(month, Math.Max(1, lastPress.t));
+            double quietMonths = Math.Max(0, month - lastPressT);
             string intro = tables.FillRuntime(spec.Str("intro"), null, ("现金", Money(cash)), ("估值", Money(over.N("val"))),
-                ("月数", month), ("门槛", Money(P("end.giant"))), ("股权", RoundJs(equity)), ("涉罪", RoundJs(Snapshot.N("exposedCrime"))),
+                ("月数", month), ("门槛", Money(P("end.giant"))), ("独角兽线", Money(P("end.unicorn"))), ("连盈", profitStreak),
+                ("末闻日期", DateText(lastPressT)), ("沉寂月数", quietMonths), ("公司", Company.Name), ("监管", RoundJs(reg)),
+                ("股权", RoundJs(equity)), ("涉罪", RoundJs(Snapshot.N("exposedCrime"))),
                 ("日期", DateText(month)), ("模型", relModel), ("跑分", agiRel != null ? Fixed(agiRel.N("bench"), 1) : "0.0"),
                 ("能力", agiRel != null ? Fixed(agiRel.N("cap"), 1) : "0.0"), ("阈值", agiCap), ("报价", Money(dealOffer)), ("到手", Money(dealPay)));
             string choice = "";
@@ -61,7 +94,7 @@ namespace Liandan.Kernel
             int limit = (int)spec.N("historyLimit");
             var caseFiles = over.Str("id")=="jail" ? Facts("scandals").Concat(Rows("dirt"))
                 .OrderByDescending(d=>d.N("sev")).Take(limit).ToArray() : null;
-            var rounds = Facts("rounds").Reverse().ToList();
+            var rounds = roundRows.AsEnumerable().Reverse().ToList();
             var order = spec.Str("historyOrder").Split(' ');
             var templates = spec.Str("historyText").Split('\n');
             for (int i = 0; i < order.Length && history.Count < limit; i++)
@@ -90,7 +123,63 @@ namespace Liandan.Kernel
                             Line(("日期",DateText(row.N("t"))), ("轮次",D("STAGES")[(int)row.N("stage")].Str("name")),
                                 ("金额",Money(row.N("val"))), ("股权",RoundJs(row.N("equity"))));
                         break;
-                    case "profit": Line(("月数",Snapshot["streak"].N("profit"))); break;
+                    case "profit": Line(("月数", profitStreak)); break;
+                    case "profitMonth":
+                        int startIdx = Math.Max(0, profitTail.Count - limit);
+                        for (int pIdx = startIdx; pIdx < profitTail.Count; pIdx++)
+                        {
+                            var row = profitTail[pIdx];
+                            Line(("日期", DateText(row.N("t"))), ("净利", Money(row.N("net"))), ("连盈序", profitBaseIdx + pIdx + 1));
+                        }
+                        break;
+                    case "profitFallback":
+                        if (history.Count == 0) Line(("月数", profitStreak), ("现金", Money(cash)));
+                        break;
+                    case "pressRelease":
+                        if (lastPress.kind == "release" && lastPress.data != null)
+                            Line(("日期", DateText(lastPressT)), ("模型", Company.ModelName + "-" + lastPress.data.N("ver")), ("沉寂月数", quietMonths));
+                        break;
+                    case "pressRaise":
+                        if (lastPress.kind == "raise" && lastPress.data != null)
+                            Line(("日期", DateText(lastPressT)), ("轮次", D("STAGES")[(int)lastPress.data.N("stage")].Str("name")),
+                                ("金额", Money(lastPress.data.N("val"))), ("沉寂月数", quietMonths));
+                        break;
+                    case "pressFeature":
+                        if (lastPress.kind == "feature" && lastPress.data != null)
+                        {
+                            string fid = lastPress.data.Str("id");
+                            string fname = tables.Features.TryGetValue(fid, out var frow) ? frow.Str("name", fid) : fid;
+                            Line(("日期", DateText(lastPressT)), ("功能", fname), ("沉寂月数", quietMonths));
+                        }
+                        break;
+                    case "pressOffice":
+                        if (lastPress.kind == "office") Line(("日期", DateText(lastPressT)), ("沉寂月数", quietMonths));
+                        break;
+                    case "pressSelfdev":
+                        if (lastPress.kind == "selfdev") Line(("日期", DateText(lastPressT)), ("沉寂月数", quietMonths));
+                        break;
+                    case "pressFounded":
+                        if (lastPress.kind == "founded") Line(("日期", DateText(lastPressT)), ("沉寂月数", quietMonths));
+                        break;
+                    case "zombieTeam":
+                        Line(("热度", RoundJs(hype)), ("人数", List("staff").Count), ("士气", RoundJs(morale)));
+                        break;
+                    case "zombieCash":
+                        Line(("日期", DateText(month)), ("估值", Money(over.N("val"))), ("现金", Money(cash)));
+                        break;
+                    case "banNoticeSz":
+                        if (Company.Region != "bay") Line(("日期", DateText(month)), ("公司", Company.Name), ("监管", RoundJs(reg)));
+                        break;
+                    case "banNoticeBay":
+                        if (Company.Region == "bay") Line(("日期", DateText(month)), ("公司", Company.Name), ("监管", RoundJs(reg)));
+                        break;
+                    case "banScandal":
+                        foreach (var row in Facts("scandals").OrderByDescending(d => d.N("sev")).Take(1))
+                            Line(("日期", DateText(row.N("t"))), ("黑料", D("DIRT")[row.Str("type")].Str("name", row.Str("type"))), ("严重度", RoundJs(row.N("sev"))));
+                        break;
+                    case "banImpact":
+                        Line(("用户", UsersText(users)), ("安全档位", safetyTier));
+                        break;
                     case "stake": if (history.Count == 0) Line(("士气",RoundJs(morale))); break;
                     case "exposure": if (history.Count == 0) Line(("曝光",RoundJs(exposed))); break;
                     case "pending": case "scandal":

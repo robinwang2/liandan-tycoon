@@ -307,6 +307,16 @@ namespace Liandan.Shell
                    item.max.z>pb.min.z-.05f && item.min.z<pb.max.z+.05f)
                     return true;
             }
+            // 5. Seated actor resting on the seat cushion of their assigned chair.
+            if(endingFilm!=null && endingFilm.SeatedActors.TryGetValue(itemRoot,out var chair) &&
+               chair && chair.gameObject.activeInHierarchy && TrySolidBounds(chair.gameObject,out var cb))
+            {
+                float seatY=cb.min.y+cb.size.y*.43f;
+                bool overChair=item.center.x>=cb.min.x-.18f && item.center.x<=cb.max.x+.18f &&
+                               item.center.z>=cb.min.z-.18f && item.center.z<=cb.max.z+.18f;
+                if(overChair && Mathf.Abs(item.min.y-seatY)<=tol)
+                    return true;
+            }
             return false;
         }
 
@@ -315,27 +325,30 @@ namespace Liandan.Shell
             var pairs=Intersections();
             if(endingFilm==null || !endingFilm.SetRoot)return pairs;
             var obstacles=EndingSceneObstacles(endingFilm.IgnoredSceneProps);
-            var spawned=new List<(string name,Transform root,Bounds bounds,bool allowAir)>();
+            var spawned=new List<(string name,Transform root,Bounds bounds,bool allowAir,bool isParticle)>();
             foreach(Transform child in endingFilm.SetRoot)
             {
                 if(!child || !child.gameObject.activeInHierarchy)continue;
                 if(child.name.StartsWith("FxGlow",StringComparison.Ordinal))continue;
                 if(!TrySolidBounds(child.gameObject,out var b))continue;
-                bool allowAir=child.name.StartsWith("Confetti",StringComparison.Ordinal);
-                spawned.Add((child.name,child,b,allowAir));
+                bool isConfetti=child.name.StartsWith("Confetti",StringComparison.Ordinal);
+                spawned.Add((child.name,child,b,isConfetti,isConfetti));
             }
             foreach(var moved in endingFilm.MovedSceneProps)
             {
                 if(!moved || !moved.gameObject.activeInHierarchy)continue;
                 if(!TrySolidBounds(moved.gameObject,out var b))continue;
-                spawned.Add((moved.name,moved,b,true));
+                spawned.Add((moved.name,moved,b,true,false));
             }
             for(int i=0;i<spawned.Count;i++)
             {
                 var item=spawned[i];
-                for(int j=0;j<obstacles.Count;j++)
-                    if(Overlaps3D(item.bounds,obstacles[j].bounds))
-                        pairs.Add($"ending:{item.name} / {obstacles[j].id}");
+                if(!item.isParticle)
+                {
+                    for(int j=0;j<obstacles.Count;j++)
+                        if(Overlaps3D(item.bounds,obstacles[j].bounds))
+                            pairs.Add($"ending:{item.name} / {obstacles[j].id}");
+                }
                 if(!item.allowAir && !IsSupportedSurface(item.bounds,item.root,obstacles))
                     pairs.Add($"floating:{item.name}@y={item.bounds.min.y:F2}");
                 for(int k=i+1;k<spawned.Count;k++)
