@@ -24,6 +24,7 @@ namespace Liandan.Shell
             if(endingFilm==null)return;
             endingFilm.Close(); endingFilm=null; Frame();
         }
+        internal void SetEndingFxMuted(bool muted) => endingFilm?.SetFxMuted(muted);
 
         sealed class EndingFilm
         {
@@ -37,11 +38,12 @@ namespace Liandan.Shell
             readonly Material surface,glowSurface;
             readonly List<UnityEngine.Object> ownedAssets=new();
             readonly List<Action> cleanup=new();
+            readonly List<Action<bool>> muteExtraFx=new();
             readonly HashSet<Transform> ignoredProps=new();
             readonly List<Transform> movedProps=new();
             readonly List<(string id,Bounds bounds)> obstacles;
             readonly Color ink=new Color(.08f,.11f,.15f),gold=new Color(.90f,.62f,.16f),aqua=new Color(.12f,.70f,.66f);
-            readonly Color warmGold=new Color(.95f,.70f,.24f),crimson=new Color(.88f,.14f,.12f),paper=new Color(.90f,.89f,.85f);
+            readonly Color warmGold=new Color(.95f,.70f,.24f),richGold=new Color(1f,.66f,.12f),crimson=new Color(.88f,.14f,.12f),paper=new Color(.85f,.83f,.77f);
             readonly Color origAmbSky,origAmbEq,origAmbGnd,origSunColor;
             readonly float origSunIntensity;
             readonly Light? sunLight;
@@ -85,6 +87,26 @@ namespace Liandan.Shell
             {
                 elapsed=Mathf.Min(elapsed+dt,duration);
                 pose(Mathf.Clamp01(elapsed/duration));
+            }
+            public void SetFxMuted(bool muted)
+            {
+                if(muted)
+                {
+                    if(set)set.gameObject.SetActive(false);
+                    RenderSettings.ambientSkyColor=origAmbSky;
+                    RenderSettings.ambientEquatorColor=origAmbEq;
+                    RenderSettings.ambientGroundColor=origAmbGnd;
+                    if(hadSun && sunLight!=null){sunLight.color=origSunColor;sunLight.intensity=origSunIntensity;}
+                    foreach(var lamp in darken)lamp.Step(office.motionTime,office.block);
+                    office.fire?.Step(office.heat,office.releaseLeft/1.6f,office.block);
+                    foreach(var fn in muteExtraFx)fn(true);
+                }
+                else
+                {
+                    if(set)set.gameObject.SetActive(true);
+                    foreach(var fn in muteExtraFx)fn(false);
+                    pose(Mathf.Clamp01(elapsed/duration));
+                }
             }
             public void Close()
             {
@@ -334,11 +356,11 @@ namespace Liandan.Shell
                     float u=(x+.5f)/N*2-1, v=(y+.5f)/N*2-1;
                     float r=Mathf.Sqrt(u*u+v*v);
                     if(r>=1f){px[y*N+x]=Color.clear;continue;}
-                    float ring=Mathf.Exp(-Mathf.Pow((r-.78f)/.11f,2f))*.34f;
-                    float inner=Mathf.Exp(-Mathf.Pow((r-.48f)/.16f,2f))*.14f;
-                    float warmWash=(1f-r)*(1f-r)*.07f;
-                    float a=Mathf.Clamp01((ring+inner+warmWash)*Mathf.SmoothStep(1f,.92f,r));
-                    px[y*N+x]=new Color(.96f,.72f,.24f,a);
+                    float ring=Mathf.Exp(-Mathf.Pow((r-.78f)/.125f,2f))*.62f;
+                    float inner=Mathf.Exp(-Mathf.Pow((r-.48f)/.155f,2f))*.30f;
+                    float warmWash=(1f-r)*(1f-r)*.18f;
+                    float a=Mathf.Clamp01((ring+inner+warmWash)*Mathf.SmoothStep(1f,.90f,r));
+                    px[y*N+x]=new Color(1f,.68f,.12f,a);
                 }
                 tex.SetPixels(px); tex.Apply(false,true);
                 ownedAssets.Add(tex);
@@ -479,7 +501,7 @@ namespace Liandan.Shell
             }
             Font? SignFont()
             {
-                var f=Font.CreateDynamicFontFromOSFont(new[]{"Microsoft YaHei Bold","Microsoft YaHei","SimHei","PingFang SC","Arial"},48);
+                var f=Font.CreateDynamicFontFromOSFont(new[]{"Microsoft YaHei Bold","Microsoft YaHei","SimHei","PingFang SC","Arial"},64);
                 if(f)ownedAssets.Add(f);
                 return f;
             }
@@ -490,31 +512,45 @@ namespace Liandan.Shell
                 float legH=.52f;
                 // Solid metal support legs resting directly on the back-wall parapet (min.y == 0 in local space).
                 for(int s=-1;s<=1;s+=2)
-                    Shape("Leg",new Vector3(s*(width*.38f),legH*.5f,0),new Vector3(.11f,legH,.11f),new Color(.28f,.32f,.37f),parent:root);
+                    Shape("Leg",new Vector3(s*(width*.38f),legH*.5f,0),new Vector3(.12f,legH,.12f),new Color(.28f,.32f,.37f),parent:root);
                 float cy=legH+height*.5f;
-                Shape("Frame",new Vector3(0,cy,0),new Vector3(width+.18f,height+.18f,.16f),ink,parent:root);
-                Shape("Face",new Vector3(0,cy,-.085f),new Vector3(width,height,.02f),boardColor,parent:root);
-                Shape("Accent",new Vector3(0,legH+.07f,-.096f),new Vector3(width,.10f,.012f),accentColor,parent:root);
+                Shape("Frame",new Vector3(0,cy,0),new Vector3(width+.20f,height+.20f,.18f),ink,parent:root);
+                Shape("Face",new Vector3(0,cy,-.092f),new Vector3(width,height,.02f),boardColor,parent:root);
+                Shape("Accent",new Vector3(0,legH+.08f,-.104f),new Vector3(width,.12f,.012f),accentColor,parent:root);
                 if(font!=null)
                 {
                     var labelObj=Child("SignText",root);
-                    labelObj.transform.localPosition=new Vector3(0,cy+.03f,-.105f);
+                    labelObj.transform.localPosition=new Vector3(0,cy+.05f,-.122f);
                     labelObj.transform.localRotation=Quaternion.identity;
                     var tm=labelObj.AddComponent<TextMesh>();
                     tm.font=font;
                     tm.text=text;
-                    tm.fontSize=48;
+                    tm.fontSize=64;
+                    tm.fontStyle=FontStyle.Bold;
+                    tm.characterSize=.1f;
                     tm.anchor=TextAnchor.MiddleCenter;
                     tm.alignment=TextAlignment.Center;
                     tm.color=textColor;
-                    float scale=Mathf.Min(.0135f,width/(Mathf.Max(4,text.Length)*5.8f));
-                    labelObj.transform.localScale=Vector3.one*scale;
                     var mr=labelObj.GetComponent<MeshRenderer>();
                     if(mr)mr.sharedMaterial=font.material;
+                    // Size text generously so parody acquirer & company names are clearly legible.
+                    float units=0f;
+                    foreach(char c in text)units+=c>127?1.05f:.60f;
+                    float byHeight=(height*.56f)/.64f;
+                    float byWidth=(width*.86f)/(Mathf.Max(2.5f,units)*.64f);
+                    float scale=Mathf.Min(byHeight,byWidth);
+                    if(mr)
+                    {
+                        labelObj.transform.localScale=Vector3.one;
+                        var tb=mr.bounds.size;
+                        if(tb.x>.05f && tb.y>.05f)
+                            scale=Mathf.Min((width*.86f)/tb.x,(height*.56f)/tb.y);
+                    }
+                    labelObj.transform.localScale=Vector3.one*Mathf.Clamp(scale,.35f,2.2f);
                 }
                 else
                 {
-                    Shape("Mark",new Vector3(0,cy+.03f,-.102f),new Vector3(width*.62f,height*.22f,.012f),textColor,parent:root);
+                    Shape("Mark",new Vector3(0,cy+.04f,-.112f),new Vector3(width*.68f,height*.26f,.012f),textColor,parent:root);
                 }
                 return root;
             }
@@ -537,19 +573,21 @@ namespace Liandan.Shell
                 return new Vector3(office.active.w*.25f,floorY,office.active.d*.25f);
             }
 
-            // ── 1. bankrupt（破产清算）：灯光熄灭，创始人抱发财树沿通道从真实大门走出 ──
+            // ── 1. bankrupt（破产清算）：灯光熄灭，创始人抱发财树沿走廊中线绕开道具从真实大门走出 ──
             Action<float> Liquidation()
             {
                 var layout=office.active;
                 RealDoorPos(out float doorZ);
-                float aisleZ=doorZ+.18f;
-                var start=ClearSpot(new Vector3(-1.2f,floorY,aisleZ),.38f,.38f,1.82f);
-                var turn=new Vector3(-layout.w*.5f+1.1f,floorY,doorZ);
-                var door=new Vector3(-layout.w*.5f-.1f,floorY,doorZ);
-                var outside=new Vector3(-layout.w*.5f-1.55f,layout.groundY,doorZ);
-                var path=new[]{start,new Vector3(Mathf.Min(start.x,-4.5f),floorY,start.z),turn,door,outside};
+                // Waypoints along the front corridor centerline and south half of the doorway, clearing printer (z=-2.2) & parcels (z=-2.15).
+                var start=ClearSpot(new Vector3(-1.2f,floorY,doorZ-.05f),.44f,.44f,1.82f);
+                var midAisle=ClearSpot(new Vector3(Mathf.Min(start.x,-4.55f),floorY,doorZ-.08f),.44f,.44f,1.82f);
+                var beforeDoor=ClearSpot(new Vector3(-layout.w*.5f+1.05f,floorY,doorZ-.24f),.42f,.42f,1.82f);
+                var door=ClearSpot(new Vector3(-layout.w*.5f,floorY,doorZ-.10f),.36f,.36f,1.82f);
+                var afterDoor=ClearSpot(new Vector3(-layout.w*.5f-.78f,layout.groundY,doorZ-.24f),.42f,.42f,1.82f);
+                var outside=ClearSpot(new Vector3(-layout.w*.5f-1.35f,layout.groundY,doorZ-.72f),.44f,.44f,1.82f);
+                var path=new[]{start,midAisle,beforeDoor,door,afterDoor,outside};
                 var boss=Actor(-1,start);
-                var tree=Prop("money_tree",boss,new Vector3(0,.62f,-.34f),Quaternion.identity,.44f);
+                var tree=Prop("money_tree",boss,new Vector3(0,.62f,-.26f),Quaternion.identity,.36f);
                 if(tree!=null)office.props.Remove(tree.gameObject);
                 boss.Find("rig/arm_l").localRotation=Quaternion.Euler(65,12,0);
                 boss.Find("rig/arm_r").localRotation=Quaternion.Euler(65,-12,0);
@@ -558,8 +596,9 @@ namespace Liandan.Shell
                     WalkPath(boss,path,Beat(p,.26f,.96f),elapsed);
                     Blackout(Beat(p,0,.58f));
                     TintFurnace(Color.Lerp(aqua,Color.black,Beat(p,.15f,.62f)),Mathf.Lerp(.55f,0f,Beat(p,.15f,.62f)),Mathf.Lerp(1.6f,0f,Beat(p,.15f,.62f)));
-                    var focus=Vector3.Lerp(rackCenter+Vector3.up*.9f,boss.position+new Vector3(1.1f,.95f,.4f),Beat(p,.18f,.62f));
-                    CameraAt(focus,Mathf.Lerp(3.0f,4.1f,p));
+                    // Keep the ending shot centered on the darkened office doorway & sidewalk (keeps bright road crosswalks out of frame).
+                    var focus=Vector3.Lerp(rackCenter+Vector3.up*.9f,boss.position+new Vector3(2.45f,.95f,.35f),Beat(p,.18f,.62f));
+                    CameraAt(focus,Mathf.Lerp(3.0f,3.60f,p));
                 };
             }
 
@@ -704,15 +743,22 @@ namespace Liandan.Shell
                 };
             }
 
-            // ── 5. giant（行业巨头）：真实总部大楼观光电梯升至楼顶，创始人与团队立于真实楼顶俯瞰城市 ──
+            // ── 5. giant（行业巨头）：中景看观光电梯沿外立面升至楼顶与公司招牌，创始人与团队立于真实楼顶平台俯瞰城市 ──
             Action<float> Tower()
             {
                 var layout=office.active;
-                float roofY=layout.groundY+Mathf.Max(layout.h,layout.floorHeight*layout.floors);
                 bool multi=layout.floors>1 && layout.floor<0;
-                float terraceY=multi?roofY+.08f:floorY;
+                float roofBase=layout.groundY+layout.floorHeight*layout.floors;
+                float roofDeckY=roofBase+.09f;
+                // Anchor directly onto the actual roof deck (matches helipad/roof_hvac base on L8).
+                if(multi)
+                {
+                    var roofProp=office.props.FirstOrDefault(p=>p && p.activeInHierarchy && p.name is "helipad" or "roof_hvac" or "roof_garden");
+                    if(roofProp!=null)roofDeckY=roofProp.transform.position.y;
+                }
+                float terraceY=multi?roofDeckY:floorY;
                 var used=new List<Bounds>();
-                var bossWant=multi?new Vector3(-1.4f,terraceY,-2.6f):new Vector3(0,floorY,-layout.d*.5f+2.8f);
+                var bossWant=multi?new Vector3(-1.4f,terraceY,-2.4f):new Vector3(0,floorY,-layout.d*.5f+2.8f);
                 var bossPos=ClearSpot(bossWant,.38f,.38f,1.82f,used);
                 used.Add(new Bounds(bossPos+Vector3.up*.9f,new Vector3(.8f,1.82f,.8f)));
                 var boss=Actor(-1,bossPos);
@@ -730,24 +776,28 @@ namespace Liandan.Shell
                 Vector3 origLiftPos=lift!=null?lift.localPosition:Vector3.zero;
                 if(lift!=null)cleanup.Add(()=>{ if(lift)lift.localPosition=origLiftPos; });
                 return p=>{
-                    float climb=Beat(p,0,.55f);
+                    float climb=Beat(p,0,.72f);
                     if(lift!=null && multi)
                     {
                         var lp=origLiftPos;
-                        lp.y=Mathf.Lerp(layout.groundY+layout.floorHeight*.5f,layout.groundY+(layout.floors-1)*layout.floorHeight,climb);
+                        lp.y=Mathf.Lerp(layout.groundY+layout.floorHeight*1.1f,layout.groundY+(layout.floors-1)*layout.floorHeight,climb);
                         lift.localPosition=lp;
                     }
                     boss.Find("rig/head").localRotation=Quaternion.Euler(-10*Beat(p,.35f,.75f),Mathf.Sin(p*3)*14,0);
+                    // Medium shot framing BOTH the rising exterior glass elevator and the rooftop company sign from frame 0, then pulling back to the skyline.
                     Vector3 startFocus=multi
-                        ? new Vector3(layout.w*.35f,Mathf.Lerp(layout.groundY+layout.floorHeight*2f,terraceY+1.0f,climb),-layout.d*.25f)
+                        ? new Vector3(2.2f,Mathf.Lerp(roofBase*.62f,roofBase*.74f,Beat(p,0,.45f)),-.4f)
                         : bossPos+Vector3.up;
-                    Vector3 endFocus=multi?new Vector3(0,roofY*.56f,0):new Vector3(0,layout.groundY+4f,0);
-                    var focus=Vector3.Lerp(startFocus,endFocus,Beat(p,.40f,1f));
-                    CameraAt(focus,Mathf.Lerp(multi?6.5f:3.5f,Mathf.Max(22f,roofY*.82f),Beat(p,.32f,1f)),p*24f);
+                    Vector3 endFocus=multi?new Vector3(0,roofBase*.58f,0):new Vector3(0,layout.groundY+4f,0);
+                    var focus=Vector3.Lerp(startFocus,endFocus,Beat(p,.42f,1f));
+                    float size=multi
+                        ? Mathf.Lerp(14.8f,Mathf.Max(22f,roofBase*.80f),Beat(p,.28f,1f))
+                        : Mathf.Lerp(3.5f,20f,Beat(p,.32f,1f));
+                    CameraAt(focus,size,Mathf.Lerp(6f,24f,p));
                 };
             }
 
-            // ── 6. agi_good（对齐成功）：真实机柜灯带柔和转暖金 + 透明暖金光圈沿地面/街道扩散 + 城市微染金光 ──
+            // ── 6. agi_good（对齐成功）：真实机柜灯带柔和转暖金 + 透明暖金光圈沿地板/街道扩散 + 城市微染金光 ──
             Action<float> AlignmentDawn()
             {
                 var layout=office.active;
@@ -766,65 +816,66 @@ namespace Liandan.Shell
                     var d=cluster-spots[i]; d.y=0;
                     if(d.sqrMagnitude>1e-4f)crowd[i].localRotation=Quaternion.LookRotation(-d);
                 }
-                // Soft warm point light over the real racks (strictly capped to prevent blow-out).
-                var light=AddLight("Cluster dawn light",cluster+Vector3.up*2.4f,aqua,.8f,16f);
-                // Two staggered translucent golden gradient ripple rings gliding over the ground & streets.
+                // Warm low-blue golden light positioned forward & low of the racks so it warms the floor/racks without clipping the white back wall.
+                var light=AddLight("Cluster dawn light",cluster+new Vector3(-1.5f,1.35f,-2.2f),richGold,.65f,11f);
+                // Two staggered translucent golden gradient ripple rings hovering cleanly above floorY so they glow visibly inside on frames 0-1 and expand across the street.
                 var ringTex=MakeRingTexture();
-                var ringMatA=MakeTransparentGlowMaterial(ringTex,warmGold,.22f);
-                var ringMatB=MakeTransparentGlowMaterial(ringTex,new Color(.96f,.76f,.30f,1f),.18f);
-                Transform MakeRing(string name,Material mat,float yOff)
+                var ringMatA=MakeTransparentGlowMaterial(ringTex,richGold,.36f);
+                var ringMatB=MakeTransparentGlowMaterial(ringTex,warmGold,.30f);
+                Transform MakeRing(string name,Material mat,float yPos)
                 {
                     var q=GameObject.CreatePrimitive(PrimitiveType.Quad);
                     StripCollider(q);
                     q.name=name;
                     q.transform.SetParent(set,false);
-                    q.transform.localPosition=new Vector3(cluster.x,layout.groundY+yOff,cluster.z);
+                    q.transform.localPosition=new Vector3(cluster.x,yPos,cluster.z);
                     q.transform.localRotation=Quaternion.Euler(90,0,0);
-                    q.transform.localScale=Vector3.one*2f;
+                    q.transform.localScale=Vector3.one*6f;
                     var r=q.GetComponent<Renderer>();
                     r.sharedMaterial=mat;
                     r.shadowCastingMode=ShadowCastingMode.Off;
                     r.receiveShadows=false;
                     return q.transform;
                 }
-                var ringA=MakeRing("FxGlowRingA",ringMatA,.04f);
-                var ringB=MakeRing("FxGlowRingB",ringMatB,.055f);
+                var ringA=MakeRing("FxGlowRingA",ringMatA,floorY+.018f);
+                var ringB=MakeRing("FxGlowRingB",ringMatB,floorY+.028f);
+                var dawnStart=new Color(.74f,.64f,.26f);
                 return p=>{
-                    float warm=Beat(p,.10f,.52f);
-                    float surge=Beat(p,.22f,.96f);
-                    var col=Color.Lerp(aqua,warmGold,warm);
-                    float lampPower=Mathf.Lerp(.45f,.74f,warm)+.04f*Mathf.Sin(elapsed*6);
+                    float warm=Beat(p,0f,.34f);
+                    float surge=Beat(p,.08f,.96f);
+                    var col=Color.Lerp(dawnStart,richGold,warm);
+                    float lampPower=Mathf.Lerp(.58f,.78f,warm);
                     TintLamps(col,lampPower);
-                    TintFurnace(col,lampPower,Mathf.Lerp(.9f,2.2f,warm));
+                    TintFurnace(col,lampPower,Mathf.Lerp(.75f,1.45f,warm));
                     light.color=col;
-                    light.intensity=Mathf.Lerp(.7f,2.4f,warm);
-                    light.range=Mathf.Lerp(12f,28f,surge);
-                    // Subtle golden-hour sunrise wash across the real city (never increases exposure > +0.05).
-                    float cityTint=Beat(p,.30f,.95f);
+                    light.intensity=Mathf.Lerp(.65f,1.35f,warm);
+                    light.range=Mathf.Lerp(9.5f,16f,surge);
+                    // Early warm-amber sunrise color temperature (reduces blue channel on white walls so clippedWhite stays well below 3%).
+                    float skyWarm=Beat(p,.02f,.55f);
                     if(hadSun && sunLight!=null)
                     {
-                        sunLight.color=Color.Lerp(origSunColor,new Color(1f,.82f,.52f),cityTint*.75f);
-                        sunLight.intensity=origSunIntensity*(1f+cityTint*.04f);
+                        sunLight.color=Color.Lerp(origSunColor,new Color(1f,.80f,.44f),skyWarm*.78f);
+                        sunLight.intensity=origSunIntensity*(1f+skyWarm*.02f);
                     }
-                    RenderSettings.ambientSkyColor=Color.Lerp(origAmbSky,new Color(.56f,.49f,.38f),cityTint*.65f);
-                    RenderSettings.ambientEquatorColor=Color.Lerp(origAmbEq,new Color(.48f,.40f,.28f),cityTint*.65f);
-                    RenderSettings.ambientGroundColor=Color.Lerp(origAmbGnd,new Color(.32f,.25f,.17f),cityTint*.55f);
-                    // Expanding translucent warm-gold gradient rings along ground/streets.
-                    float rA=Mathf.Lerp(3.2f,54f,surge);
+                    RenderSettings.ambientSkyColor=Color.Lerp(origAmbSky,new Color(.56f,.47f,.32f),skyWarm*.72f);
+                    RenderSettings.ambientEquatorColor=Color.Lerp(origAmbEq,new Color(.48f,.38f,.23f),skyWarm*.72f);
+                    RenderSettings.ambientGroundColor=Color.Lerp(origAmbGnd,new Color(.32f,.24f,.15f),skyWarm*.65f);
+                    // Expanding translucent warm-gold gradient rings visible right from frame 0 on the office floor, then sweeping over the streets.
+                    float rA=Mathf.Lerp(6.2f,56f,surge);
                     ringA.localScale=new Vector3(rA,rA,1f);
-                    float alphaA=Mathf.Lerp(.18f,.85f,Beat(p,.14f,.45f))*Mathf.Lerp(1f,.58f,Beat(p,.78f,1f));
-                    ringMatA.SetColor("_BaseColor",new Color(warmGold.r,warmGold.g,warmGold.b,alphaA));
-                    ringMatA.SetColor("_EmissionColor",warmGold*(.24f*alphaA));
-                    float surgeB=Beat(p,.38f,1f);
-                    float rB=Mathf.Lerp(2.5f,40f,surgeB);
-                    ringB.gameObject.SetActive(p>.35f);
+                    float alphaA=Mathf.Lerp(.68f,.96f,Beat(p,0f,.32f))*Mathf.Lerp(1f,.62f,Beat(p,.78f,1f));
+                    ringMatA.SetColor("_BaseColor",new Color(richGold.r,richGold.g,richGold.b,alphaA));
+                    ringMatA.SetColor("_EmissionColor",richGold*(.38f*alphaA));
+                    float surgeB=Beat(p,.18f,1f);
+                    float rB=Mathf.Lerp(4.2f,42f,surgeB);
+                    ringB.gameObject.SetActive(p>.16f);
                     ringB.localScale=new Vector3(rB,rB,1f);
-                    float alphaB=Mathf.Lerp(.15f,.75f,Beat(p,.38f,.62f))*Mathf.Lerp(1f,.55f,Beat(p,.85f,1f));
-                    ringMatB.SetColor("_BaseColor",new Color(.96f,.76f,.30f,alphaB));
-                    ringMatB.SetColor("_EmissionColor",warmGold*(.20f*alphaB));
+                    float alphaB=Mathf.Lerp(.45f,.86f,Beat(p,.18f,.44f))*Mathf.Lerp(1f,.58f,Beat(p,.84f,1f));
+                    ringMatB.SetColor("_BaseColor",new Color(warmGold.r,warmGold.g,warmGold.b,alphaB));
+                    ringMatB.SetColor("_EmissionColor",richGold*(.32f*alphaB));
                     boss.Find("rig/head").localRotation=Quaternion.Euler(-14*Beat(p,.28f,.65f),0,0);
-                    var focus=Vector3.Lerp(cluster+new Vector3(-1.2f,1.0f,-1.0f),new Vector3(0,layout.groundY+3.5f,layout.d*.15f),Beat(p,.38f,1f));
-                    CameraAt(focus,Mathf.Lerp(3.6f,21f,Beat(p,.34f,1f)),p*22f);
+                    var focus=Vector3.Lerp(cluster+new Vector3(-1.4f,1.0f,-1.2f),new Vector3(0,layout.groundY+3.5f,layout.d*.15f),Beat(p,.38f,1f));
+                    CameraAt(focus,Mathf.Lerp(3.8f,21f,Beat(p,.34f,1f)),p*22f);
                 };
             }
 
@@ -873,6 +924,7 @@ namespace Liandan.Shell
                 obstacles.AddRange(office.EndingSceneObstacles(ignoredProps));
                 // Light up every existing desk monitor across the office sequentially.
                 var screens=AttachDeskMonitorAlerts(skipDesks);
+                muteExtraFx.Add(muted=>{ if(muted)foreach(var s in screens)s(false); });
                 var deskAisle=ClearSpot(new Vector3(founderDesk?deskHome.x+2.0f:-3.2f,floorY,-layout.d*.5f+3.0f),.38f,.38f,1.82f);
                 var boss=Actor(-1,deskAisle);
                 boss.localRotation=Quaternion.Euler(0,65,0);
@@ -963,7 +1015,7 @@ namespace Liandan.Shell
                 };
             }
 
-            // ── 8. acquired（卖身巨头）：楼外立面门头两块招牌合并为一块（收购方戏仿名+本公司名）+ 600页合同落在会议桌上 ──
+            // ── 8. acquired（卖身巨头）：楼外立面门头两块大字招牌合并为一块（收购方戏仿名+本公司名）+ 600页合同厚纸堆落在会议桌上 ──
             Action<float> BuyoutContract()
             {
                 var layout=office.active;
@@ -974,13 +1026,13 @@ namespace Liandan.Shell
                 float signCenterX=multi?-layout.w*.12f:-layout.w*.5f+6.1f;
                 var signBase=new Vector3(signCenterX,parapetY,signZ);
                 var font=SignFont();
-                // Two side-by-side exterior roof signs resting on parapet legs, sliding horizontally to merge into one.
-                var signStartup=BuildParapetSign("Startup parapet sign",signBase+Vector3.left*2.35f,3.4f,1.35f,
-                    new Color(.93f,.91f,.86f),new Color(.88f,.38f,.24f),ink,companyName,font);
-                var signAcquirer=BuildParapetSign("Acquirer parapet sign",signBase+Vector3.right*2.35f,3.4f,1.35f,
-                    new Color(.12f,.17f,.24f),aqua,new Color(.92f,.91f,.88f),acquirerName,font);
-                var signMerged=BuildParapetSign("Merged parapet sign",signBase,7.2f,1.55f,
-                    new Color(.11f,.16f,.23f),aqua,new Color(.93f,.92f,.89f),$"{acquirerName} · {companyName}",font);
+                // Two generous side-by-side exterior roof signs with large legible titles, sliding horizontally to merge into one.
+                var signStartup=BuildParapetSign("Startup parapet sign",signBase+Vector3.left*2.45f,4.2f,1.65f,
+                    new Color(.82f,.80f,.74f),new Color(.88f,.38f,.24f),ink,companyName,font);
+                var signAcquirer=BuildParapetSign("Acquirer parapet sign",signBase+Vector3.right*2.45f,4.2f,1.65f,
+                    new Color(.11f,.16f,.24f),aqua,new Color(.86f,.86f,.82f),acquirerName,font);
+                var signMerged=BuildParapetSign("Merged parapet sign",signBase,8.6f,1.80f,
+                    new Color(.10f,.15f,.23f),aqua,new Color(.88f,.87f,.83f),$"{acquirerName} · {companyName}",font);
                 signMerged.gameObject.SetActive(false);
 
                 // Find the real meeting table (inside glass_room on L4, or meeting_table / tea_table on other levels).
@@ -1009,54 +1061,80 @@ namespace Liandan.Shell
                 var buyer=Actor(0,buyerPos,fixedRole:"biz");
                 buyer.localRotation=Quaternion.Euler(0,90,0);
 
-                // 600-page contract: single grounded stack of 6 thick bound white volumes resting SOLIDLY on the meeting table (never floating!).
+                // 600-page contract: prominent double stack of thick bound legal volumes resting solidly on the meeting table.
                 var contract=Child("Contract stack",set).transform;
-                contract.localPosition=new Vector3(tablePos.x,tableTop,tablePos.z);
+                contract.localPosition=new Vector3(tablePos.x+.12f,tableTop,tablePos.z);
+                var coverBlue=new Color(.14f,.22f,.34f);
+                var tabRed=new Color(.82f,.22f,.18f);
                 var volumes=new Transform[6];
                 for(int i=0;i<6;i++)
                 {
                     var vol=Child("Volume "+i,contract).transform;
-                    vol.localPosition=new Vector3(0,i*.088f,0);
-                    Shape("Pages",new Vector3(0,.042f,0),new Vector3(.56f,.084f,.42f),paper,parent:vol);
-                    Shape("Spine",new Vector3(-.28f,.042f,0),new Vector3(.025f,.084f,.42f),ink,parent:vol);
-                    Shape("Tab",new Vector3(.295f,.042f,(i%3-1)*.09f),new Vector3(.07f,.018f,.06f),gold,parent:vol);
+                    vol.localPosition=new Vector3(0,i*.096f,-.03f);
+                    vol.localRotation=Quaternion.Euler(0,(i%2==0?-1:1)*2.5f,0);
+                    Shape("CoverBot",new Vector3(0,.006f,0),new Vector3(.60f,.012f,.45f),coverBlue,parent:vol);
+                    Shape("Pages",new Vector3(0,.048f,0),new Vector3(.56f,.076f,.42f),paper,parent:vol);
+                    Shape("CoverTop",new Vector3(0,.090f,0),new Vector3(.60f,.012f,.45f),coverBlue,parent:vol);
+                    Shape("Spine",new Vector3(-.29f,.048f,0),new Vector3(.028f,.094f,.45f),ink,parent:vol);
+                    Shape("TabRight",new Vector3(.305f,.048f,(i%3-1)*.11f),new Vector3(.07f,.020f,.075f),i%2==0?gold:tabRed,parent:vol);
+                    Shape("TabFront",new Vector3((i%3-1)*.13f,.048f,-.235f),new Vector3(.08f,.020f,.06f),i%2==0?tabRed:gold,parent:vol);
+                    if(i==5)Shape("WaxSeal",new Vector3(.10f,.102f,-.06f),new Vector3(.14f,.012f,.14f),tabRed,PrimitiveType.Cylinder,vol);
                     volumes[i]=vol;
                 }
-                // Signing sheet resting flat on the tabletop in front of the founder.
+                // Secondary adjacent annex stack (3 thick bound volumes) so the 600-page pile reads unmistakably on the tabletop.
+                var annex=new Transform[3];
+                for(int j=0;j<3;j++)
+                {
+                    var vol=Child("Annex "+j,contract).transform;
+                    vol.localPosition=new Vector3(.52f,j*.096f,.05f);
+                    vol.localRotation=Quaternion.Euler(0,7f-j*3f,0);
+                    Shape("CoverBot",new Vector3(0,.006f,0),new Vector3(.44f,.012f,.36f),coverBlue,parent:vol);
+                    Shape("Pages",new Vector3(0,.048f,0),new Vector3(.41f,.076f,.33f),paper,parent:vol);
+                    Shape("CoverTop",new Vector3(0,.090f,0),new Vector3(.44f,.012f,.36f),coverBlue,parent:vol);
+                    Shape("Tab",new Vector3(.22f,.048f,(j-1)*.08f),new Vector3(.06f,.018f,.065f),j==1?tabRed:gold,parent:vol);
+                    annex[j]=vol;
+                }
+                // Signing sheet resting flat on the tabletop in front of the founder with visible ink lines & red seal.
                 var sheet=Child("Signing sheet",set).transform;
-                sheet.localPosition=new Vector3(tablePos.x-.68f,tableTop,tablePos.z);
-                Shape("Sheet",new Vector3(0,.008f,0),new Vector3(.30f,.016f,.22f),paper,parent:sheet);
+                sheet.localPosition=new Vector3(tablePos.x-.64f,tableTop,tablePos.z-.02f);
+                Shape("Sheet",new Vector3(0,.008f,0),new Vector3(.34f,.016f,.26f),paper,parent:sheet);
+                Shape("SigLine",new Vector3(0,.018f,-.05f),new Vector3(.22f,.005f,.014f),ink,parent:sheet);
+                Shape("Stamp",new Vector3(.09f,.020f,-.05f),new Vector3(.055f,.008f,.055f),tabRed,PrimitiveType.Cylinder,sheet);
 
                 return p=>{
-                    // Phase 1 (p 0..0.42): Two exterior parapet signs slide horizontally together (never overlapping) and merge into one.
-                    float slide=Beat(p,.14f,.40f);
-                    bool merged=p>=.40f;
+                    // Phase 1 (p 0..0.30): Two exterior parapet signs slide together and merge cleanly by frame 1 (p=0.333).
+                    float slide=Beat(p,.08f,.30f);
+                    bool merged=p>=.30f;
                     signStartup.gameObject.SetActive(!merged);
                     signAcquirer.gameObject.SetActive(!merged);
-                    float sep=Mathf.Lerp(2.35f,1.84f,slide);
+                    float sep=Mathf.Lerp(2.48f,2.24f,slide);
                     signStartup.localPosition=signBase+Vector3.left*sep;
                     signAcquirer.localPosition=signBase+Vector3.right*sep;
                     signMerged.gameObject.SetActive(merged);
-                    float mergePop=Beat(p,.40f,.52f);
-                    signMerged.localScale=new Vector3(Mathf.Lerp(.90f,1f,mergePop),1f,1f);
-                    // Phase 2 (p 0..0.85): Volumes stack cleanly onto the meeting table (always resting on table/lower volume).
-                    int visibleVols=Mathf.Clamp(1+Mathf.FloorToInt(Beat(p,.12f,.78f)*5.99f),1,6);
+                    float mergePop=Beat(p,.30f,.44f);
+                    signMerged.localScale=new Vector3(Mathf.Lerp(.92f,1f,mergePop),1f,1f);
+                    // Phase 2: 600-page volumes stack cleanly onto the meeting table (clearly visible in frames 2 & 3).
+                    int visibleVols=Mathf.Clamp(2+Mathf.FloorToInt(Beat(p,.20f,.72f)*4.99f),2,6);
                     for(int i=0;i<volumes.Length;i++)
                     {
                         bool show=i<visibleVols;
                         volumes[i].gameObject.SetActive(show);
                         if(!show)continue;
-                        float volAppear=Beat(p,.12f+i*.11f,.22f+i*.11f);
-                        float xOff=Mathf.Lerp(.34f,0f,volAppear);
-                        volumes[i].localPosition=new Vector3(xOff,i*.088f,0);
+                        float volAppear=Beat(p,.18f+i*.09f,.28f+i*.09f);
+                        float xOff=Mathf.Lerp(.28f,0f,volAppear);
+                        volumes[i].localPosition=new Vector3(xOff,i*.096f,-.03f);
                     }
-                    float signGesture=Beat(p,.68f,.95f);
+                    int visibleAnnex=Mathf.Clamp(1+Mathf.FloorToInt(Beat(p,.36f,.78f)*2.99f),1,3);
+                    for(int j=0;j<annex.Length;j++)
+                        annex[j].gameObject.SetActive(j<visibleAnnex);
+                    float signGesture=Beat(p,.66f,.95f);
                     boss.Find("rig/arm_r").localRotation=Quaternion.Euler(48*signGesture+8*Mathf.Sin(elapsed*12)*signGesture,0,0);
                     buyer.Find("rig/head").localRotation=Quaternion.Euler(14*Mathf.Sin(signGesture*Mathf.PI),0,0);
-                    // Camera frames the exterior parapet signs first (frames 0-1), then pans cleanly to the meeting table (frames 2-3).
-                    var signFocus=signBase+new Vector3(0,1.0f,-1.0f);
-                    var tableFocus=tablePos+Vector3.up*.95f;
-                    CameraAt(Vector3.Lerp(signFocus,tableFocus,Beat(p,.44f,.74f)),Mathf.Lerp(4.6f,2.6f,Beat(p,.44f,.80f)));
+                    // Frames 0-1 show exterior parapet signs close up; frames 2-3 pan & orbit (-36 deg) clear of the glass-room TV & street lamp to frame the 600-page contract pile.
+                    float pan=Beat(p,.40f,.64f);
+                    var signFocus=signBase+new Vector3(0,1.32f,-.75f);
+                    var tableFocus=tablePos+new Vector3(.05f,.98f,0);
+                    CameraAt(Vector3.Lerp(signFocus,tableFocus,pan),Mathf.Lerp(4.05f,2.50f,pan),Mathf.Lerp(0f,-36f,pan));
                 };
             }
 

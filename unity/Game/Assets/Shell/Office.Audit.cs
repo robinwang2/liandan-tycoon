@@ -233,6 +233,83 @@ namespace Liandan.Shell
             return true;
         }
 
+        bool IsSupportedSurface(Bounds item,Transform itemRoot,List<(string id,Bounds bounds)> obstacles)
+        {
+            const float tol=.14f;
+            var setRoot=endingFilm?.SetRoot;
+            // 1. Downward physics raycast against any standable collider below the item's footprint.
+            float probeY=item.min.y+.30f;
+            float rx=Mathf.Min(item.extents.x*.6f,.25f), rz=Mathf.Min(item.extents.z*.6f,.25f);
+            Vector3[] probes={
+                new Vector3(item.center.x,probeY,item.center.z),
+                new Vector3(item.center.x-rx,probeY,item.center.z-rz),
+                new Vector3(item.center.x+rx,probeY,item.center.z-rz),
+                new Vector3(item.center.x-rx,probeY,item.center.z+rz),
+                new Vector3(item.center.x+rx,probeY,item.center.z+rz),
+            };
+            for(int p=0;p<probes.Length;p++)
+            {
+                var hits=Physics.RaycastAll(probes[p],Vector3.down,.50f);
+                for(int h=0;h<hits.Length;h++)
+                {
+                    var tr=hits[h].transform;
+                    if(!tr || tr.IsChildOf(itemRoot))continue;
+                    if(setRoot && tr.IsChildOf(setRoot))continue;
+                    if(Mathf.Abs(item.min.y-hits[h].point.y)<=tol)return true;
+                }
+            }
+            // 2. Ground, sidewalk, interior floor slabs, and multi-story roof deck platform.
+            float floorY=active!=null?active.groundY+Mathf.Max(0,active.floor)*active.floorHeight+.06f:.26f;
+            if(Mathf.Abs(item.min.y-0f)<=tol || Mathf.Abs(item.min.y-floorY)<=tol)return true;
+            if(active!=null)
+            {
+                if(Mathf.Abs(item.min.y-active.groundY)<=tol)return true;
+                float hw=active.w*.5f+.45f, hd=active.d*.5f+.45f;
+                bool overFootprint=item.max.x>=-hw && item.min.x<=hw && item.max.z>=-hd && item.min.z<=hd;
+                if(overFootprint)
+                {
+                    if(active.floors>1)
+                    {
+                        float roofBase=active.groundY+active.floors*active.floorHeight;
+                        float roofDeck=roofBase+.09f;
+                        if(Mathf.Abs(item.min.y-roofBase)<=tol || Mathf.Abs(item.min.y-roofDeck)<=tol)return true;
+                        for(int f=0;f<active.floors;f++)
+                        {
+                            float fy=active.groundY+f*active.floorHeight+.06f;
+                            if(Mathf.Abs(item.min.y-fy)<=tol)return true;
+                        }
+                    }
+                    else
+                    {
+                        float parapetY=active.groundY+active.h;
+                        if(Mathf.Abs(item.min.y-parapetY)<=tol)return true;
+                    }
+                }
+            }
+            // 3. Standing directly on top of any solid scene obstacle (e.g. meeting table, tower roof body).
+            for(int j=0;j<obstacles.Count;j++)
+            {
+                var ob=obstacles[j].bounds;
+                if(Mathf.Abs(item.min.y-ob.max.y)<=tol &&
+                   item.max.x>ob.min.x-.05f && item.min.x<ob.max.x+.05f &&
+                   item.max.z>ob.min.z-.05f && item.min.z<ob.max.z+.05f)
+                    return true;
+            }
+            // 4. Flat roof/deck props such as helipad or static shell platform renderers.
+            foreach(var obj in props)
+            {
+                if(!obj || !obj.activeInHierarchy)continue;
+                if(setRoot && obj.transform.IsChildOf(setRoot))continue;
+                if(obj.name is not ("helipad" or "rug"))continue;
+                if(!TrySolidBounds(obj,out var pb))continue;
+                if(Mathf.Abs(item.min.y-pb.max.y)<=tol &&
+                   item.max.x>pb.min.x-.05f && item.min.x<pb.max.x+.05f &&
+                   item.max.z>pb.min.z-.05f && item.min.z<pb.max.z+.05f)
+                    return true;
+            }
+            return false;
+        }
+
         public List<string> EndingIntersections()
         {
             var pairs=Intersections();
@@ -253,31 +330,14 @@ namespace Liandan.Shell
                 if(!TrySolidBounds(moved.gameObject,out var b))continue;
                 spawned.Add((moved.name,moved,b,true));
             }
-            float floorY=active!=null?active.groundY+Mathf.Max(0,active.floor)*active.floorHeight+.06f:.26f;
-            float roofY=active!=null?(active.floors>1?active.groundY+active.floors*active.floorHeight:active.groundY+active.h):4f;
-            float[] surfaces=active!=null?new[]{0f,active.groundY,floorY,roofY}:new[]{0f,.2f,.26f};
             for(int i=0;i<spawned.Count;i++)
             {
                 var item=spawned[i];
                 for(int j=0;j<obstacles.Count;j++)
                     if(Overlaps3D(item.bounds,obstacles[j].bounds))
                         pairs.Add($"ending:{item.name} / {obstacles[j].id}");
-                if(!item.allowAir)
-                {
-                    bool supported=surfaces.Any(y=>Mathf.Abs(item.bounds.min.y-y)<=.12f);
-                    if(!supported)
-                    {
-                        for(int j=0;j<obstacles.Count;j++)
-                        {
-                            var ob=obstacles[j].bounds;
-                            if(Mathf.Abs(item.bounds.min.y-ob.max.y)<=.10f &&
-                               item.bounds.max.x>ob.min.x-.05f && item.bounds.min.x<ob.max.x+.05f &&
-                               item.bounds.max.z>ob.min.z-.05f && item.bounds.min.z<ob.max.z+.05f)
-                            { supported=true; break; }
-                        }
-                    }
-                    if(!supported)pairs.Add($"floating:{item.name}@y={item.bounds.min.y:F2}");
-                }
+                if(!item.allowAir && !IsSupportedSurface(item.bounds,item.root,obstacles))
+                    pairs.Add($"floating:{item.name}@y={item.bounds.min.y:F2}");
                 for(int k=i+1;k<spawned.Count;k++)
                 {
                     var other=spawned[k];

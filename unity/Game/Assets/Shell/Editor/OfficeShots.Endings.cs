@@ -26,7 +26,6 @@ namespace Liandan.EditorTools
                 int level=id=="giant"?8:id=="bankrupt"?2:4;
                 int racks=id is "agi_good" or "agi_bad"?6:3;
                 office.Show("sz",level,"d_nanshan","chat",-1,racks,new[]{"res","eng","ops","biz"},session:new object());
-                var baseline=FurnaceShots.MeasureFirstShot(camera);
                 int seconds=(int)specs[id]!["seconds"]!;
                 if(seconds<5 || seconds>12)throw new InvalidDataException(id+" duration "+seconds);
                 office.BeginEnding(id,seconds);
@@ -37,6 +36,10 @@ namespace Liandan.EditorTools
                     while(tick<target){office.AdvanceMotion(1f/60);tick++;}
                     var stats=FurnaceShots.WriteFirstShot(camera,folder,$"{id}-{frame}");
                     var pairs=office.EndingIntersections();
+                    // Measure baseline from the exact same camera & timestamp with ending FX muted.
+                    office.SetEndingFxMuted(true);
+                    var baseline=FurnaceShots.MeasureFirstShot(camera);
+                    office.SetEndingFxMuted(false);
                     float deltaLum=stats.MeanLum-baseline.MeanLum;
                     string summary=$"Office ending audit {id}-{frame}: intersections={pairs.Count} meanLum={stats.MeanLum:F4} baseLum={baseline.MeanLum:F4} deltaLum={deltaLum:+0.0000;-0.0000} white97={stats.White97*100:F2}% clippedWhite={stats.ClippedWhite*100:F2}%";
                     if(pairs.Count>0)summary+=" ["+string.Join(", ",pairs)+"]";
