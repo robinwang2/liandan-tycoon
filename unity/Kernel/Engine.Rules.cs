@@ -103,6 +103,8 @@ namespace Liandan.Kernel
             double q = Max(1, Quota), price = ReadBotValue("gpuPrice"), x = Max(0, n - q);
             return (n - x) * price + x * price * OverMult(q,x);
         }
+        private double OperatingCostMultiplier => Mod("costMult") * (reg >= P("reg.high") ? P("reg.costMult") : 1);
+        private double LeaseRent(JsonNode terms) => terms.N("quantity") * ReadBotValue("gpuPrice") * terms.N("value") / 100;
         public JsonObject Costs()
         {
             double salary = Staff.Sum(e => e.Salary) * Mod("salaryMult");
@@ -113,12 +115,12 @@ namespace Liandan.Kernel
             double api = UsesOwn ? 0 : users * Track.N("infer") * P("cost.apiPerUser") * apiIdx * Mod("apiCostMult") * (Flag("bci_ok") ? P("bci.apiMult") : 1);
             if (Snapshot["ceoContracts"] is JsonArray)
             {
-                g += ActiveContracts("lease").Sum(c => c.N("quantity") * ReadBotValue("gpuPrice") * c.N("value") / 100);
+                g += ActiveContracts("lease").Sum(LeaseRent);
                 var supply = ActiveContracts("api").LastOrDefault(c => c.Str("ceo") == Snapshot.Str("upstream"));
                 if (supply != null) api *= 1 - supply.N("value") / 100;
             }
             double misc = P("cost.misc") + List("staff").Count * P("cost.miscStaff") + users * P("cost.miscUser");
-            double k = Mod("costMult") * (reg >= P("reg.high") ? P("reg.costMult") : 1);
+            double k = OperatingCostMultiplier;
             return Obj(("salary", salary * k), ("rent", rent * k), ("gpu", g * k), ("api", api * k), ("misc", misc * k), ("total", (salary + rent + g + api + misc) * k));
         }
         private double RankFactor(string key, string fallback)
