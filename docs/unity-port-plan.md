@@ -660,6 +660,47 @@ Windows 的 Mono 与 IL2CPP 播放器共用 C# 实时合成器，直接读取既
 | **各结局的前置事件与专属动画** | 按设定表逐一梳理每种结局，改写动画前的事件、文案和出场顺序，让玩家看清本局哪件事把公司推到了这一步。每种结局配对应的收尾动画，例如破产清算从最后一笔云服务扣款，接到创始人抱着发财树离开空办公室。 | 对照结局表逐项触发，检查前置事件 → 专属动画 → 结算页的顺序、内容与本局结果一致；播完或跳过动画都只结算一次人脉点。 | L |
 | **新手教程与逐月行动引导** | 结合老周的分步教学和现有行动提示，参考《文明》的回合提醒，在每月开始时给出当前最值得做的一件事、理由和操作入口。例如产品已上线但推理算力吃紧时，解释继续拉新会遇到什么问题，并定位到可用的扩容操作。完成建议后按剩余行动点和最新局势刷新，玩家也可忽略建议、自行结束回合。 | 用不同经营选择走同一个教学月份，能看到随局势变化的建议；已完成、尚未解锁或本月做不了的操作不再推荐。教程结束后仍可按需使用或关闭回合提醒。 | M |
 
+### UI、美术与场景验收
+
+UI、美术或场景有改动时，合并需要同时通过规则对拍、网页版与 Unity 画面对拍、道具可见性和穿模检查。规则基线由 `npm run parity` 和 `dotnet run --project unity/KernelCli -- parity` 核对。网页是画面参照端。
+
+在可运行 Unity 的 Windows 机器上，从仓库根目录执行以下命令。默认命令会依次采集两端并比较，输出位于 `unity/.build/visual-<时间戳>/`，任一检查失败都会返回非零。
+
+```powershell
+npm.cmd run visual:parity
+```
+
+两端分机或分步验收时使用同一个输出根目录。网页已采集时直接从第二条开始。第一次 Unity 采集会重新导出办公室并构建播放器。截图目标使用新目录，避免覆盖此前的基线。
+
+```powershell
+npm.cmd run visual:parity -- --web --out unity/.build/visual-round3-final
+node tools/unity/run.mjs visual-shots unity/.build/visual-round3-final/unity
+npm.cmd run visual:parity -- --compare --out unity/.build/visual-round3-final
+```
+
+`tools/visual/scenes.json` 固定种子、月份、存档、镜头位置和目标、投影、FOV、近远裁剪、缩放及画面中心。两端读取同一份一月车库存档，拍摄默认镜头、旋转近景和功能冲刺选项窗，覆盖中英文、1280×720 和 1920×1080，共 12 对。两端锁定「流畅」画质，关闭自适应降档。网页端使用 Playwright 和本机 Chrome，也支持通过 `CHROME_PATH` 指定浏览器。使用共享 Node 依赖的工作树可将 `PLAYWRIGHT_MODULE` 指向已安装的 `playwright-core` 目录。
+
+`pairs/` 的每张 PNG 左侧为网页、右侧为 Unity。`report.html` 标红失败项，`report.json` 记录各端原值、差值和阈值。截图附带顶栏、左右栏与弹窗的像素边界，报告按屏幕宽高归一化。初始容差由 `tools/visual/thresholds.json` 定义。亮度差上限 0.20，HSV 饱和度差上限 0.25，五个区域逐像素 RGB 平均绝对差上限 0.28。边界位置差上限 0.15，尺寸差上限 0.24。三个世界坐标点的投影误差上限 0.002。比较器也核对存档指纹、月份和随机数状态。第三轮网页实测基线如下，范围覆盖两种分辨率与两种语言。跨端差值由首次 Unity 实拍生成。
+
+| 场景 | 网页平均亮度 | 网页平均饱和度 |
+| --- | --- | --- |
+| 车库默认镜头 | 0.288–0.324 | 0.274–0.287 |
+| 车库旋转近景 | 0.309–0.339 | 0.267–0.281 |
+| 功能冲刺选项窗 | 0.108–0.120 | 0.294–0.313 |
+
+使用同一新版本播放器复核色调和交互，可以运行以下命令。第一条用于已成功构建本轮播放器的工作树。`before-light` 复现上轮办公室光照，保持本轮镜头、布局及 UI，便于单独评估曝光。在 `visual-round3-before-light` 与 `visual-round3-final/unity` 下对照相同分辨率、语言和文件名。
+
+```powershell
+$env:LIANDAN_PLAYER = (Resolve-Path unity/Game/Build/Game/Liandan.exe).Path
+node tools/unity/run.mjs visual-shots unity/.build/visual-round3-before-light before-light
+node tools/unity/run.mjs ui-audit unity/.build/ui-round3-audit
+node tools/unity/run.mjs office-shots
+```
+
+**模型消失与穿模排查。** 原导入策略把道具末级 0.025、丹炉末级 0.035 作为剔除线，低画质的 `lodBias=0.3` 会让模型更早跌破阈值。导入器和运行时加载旧 prefab 均将末级设为 0，再重算 LODGroup 包围盒。车库货架、工具台、服务器和落地展示屏都需走验收。机柜还受已购数量、交付动画和自研路线控制。按代码路径，旋转缩放只更新相机，只有切换布局、楼层、会话或机房路线才会替换相应对象。原办公室相机距离约 80，近裁剪面不随道具类型变化。截图本身不能确定每个消失物件当时所在的裁剪或业务状态。
+
+`ui-audit` 和 `visual-shots` 在最低 LOD 偏置下，以缩放 0.5、2.2 和旋转 −1.25、0、+1.25 弧度检查六个镜头。每个玩家日志记录视锥内可见件数、视锥外与主动隐藏件数、LODGroup 数和异常 ID。检查覆盖末级引用、Renderer 与网格包围盒、意外失活和视锥内整件不可见。车辆使用水平有向包围盒，树冠对围栏和建筑占地检查。玩家截图另以 0.1 秒步长扫一整圈车流。`office-shots` 在办公室布局上记录相交对与位置。保留各组 `player.log` 和编辑器的 `office-shots.log` 以定位失败，真实 FBX 包围盒和 URP 成像以 Unity 运行数据验收。
+
 **存档读档验收**（在工作树根目录运行）
 
 网页标题与游戏内的「存档与读档」、Unity 标题与游戏菜单均可打开槽位。自动档沿用 `ldt_save_v1`，手动档使用 `ldt_slot_1` 等键名。Unity 在 `Application.persistentDataPath` 下使用同名 JSON 文件。手动位数量由《平衡参数》中的 `save.manualSlots` 控制。导出后可在另一端选手动位导入；Unity 的路径框填写完整文件名，导出使用新的文件名。

@@ -1,0 +1,54 @@
+{
+  "camera": 0.002,
+  "brightness": 0.0499,
+  "saturation": 0.0499,
+  "regionRgb": 0.28,
+  "maxUiAlpha": 204,
+  "sceneVisible": 0.055,
+  "fontRatioError": 0.20,
+  "foregroundLuma": 0.16,
+  "boxFloorPx": 4,
+  "boxes": {
+    "top": [0.015, 0.04],
+    "left": [0.025, 0.10],
+    "right": [0.025, 0.04],
+    "focus": [0.035, 0.13],
+    "furnace": [0.10, 0.16],
+    "product": [0.10, 0.16],
+    "ticker": [0.02, 0.07],
+    "save": [0.08, 0.15],
+    "modal": [0.035, 0.06]
+  },
+  "regions": {
+    "top": [
+      0,
+      0,
+      1,
+      0.1
+    ],
+    "left": [
+      0,
+      0.15,
+      0.24,
+      0.73
+    ],
+    "office": [
+      0.32,
+      0.22,
+      0.36,
+      0.55
+    ],
+    "right": [
+      0.78,
+      0.15,
+      0.22,
+      0.73
+    ],
+    "bottom": [
+      0,
+      0.9,
+      1,
+      0.1
+    ]
+  }
+}

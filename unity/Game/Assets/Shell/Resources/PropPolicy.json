@@ -1,5 +1,5 @@
 {
-  "thresholds": [0.38, 0.16, 0.025],
+  "thresholds": [0.38, 0.16, 0],
   "lodRules": [
     {"budgetPercent":100,"widthDepth":0.06,"height":0.04,"center":0.002,"contact":0.002},
     {"budgetPercent":42,"widthDepth":0.08,"height":0.06,"center":0.04,"contact":0.01},

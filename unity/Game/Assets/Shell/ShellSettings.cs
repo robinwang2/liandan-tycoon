@@ -65,12 +65,20 @@ namespace Liandan.Shell
             }
             SendSound(s=>s.SetMuted(muted));
         }
+        internal void SetVisualGraphics()
+        {
+            // Match the web capture's low tier in this test player's in-memory settings.
+            prefs["auto"]=0;
+            prefs["tier"]=2;
+            prefs["scale"]=100;
+            ApplyGraphics();
+        }
         private void ApplyGraphics(int? adaptive=null){effectiveTier=Mathf.Clamp(adaptive??Pref("tier",3),0,6);QualitySettings.SetQualityLevel(Mathf.RoundToInt(effectiveTier*(QualitySettings.names.Length-1)/6f),true);
             int cap=Pref("cap",-1);QualitySettings.vSyncCount=0;Application.targetFrameRate=cap<0?(effectiveTier==0?30:-1):cap==0?-1:cap;
             // 使用当前 URP 实例的渲染比例，不改变窗口和 UI 的分辨率。
             var pipeline=GraphicsSettings.currentRenderPipeline; if(pipeline!=null)pipeline.GetType().GetProperty("renderScale")?.SetValue(pipeline,Mathf.Clamp(Pref("scale",100),50,150)/100f);
         }
-        private void Update(){PumpRecording();if(Root==null)return;CaptureCeo();Transition.Tick();if(Input.anyKeyDown)UnlockSound();if(Time.unscaledTimeAsDouble>=sceneAt)UpdateSoundScene();HandleKeys();elapsed+=Time.unscaledDeltaTime;frames++;if(elapsed<1)return;float fps=frames/elapsed;
+        private void Update(){PumpRecording();if(Root==null)return;UpdatePanelScale();CaptureCeo();Transition.Tick();if(Input.anyKeyDown)UnlockSound();if(Time.unscaledTimeAsDouble>=sceneAt)UpdateSoundScene();HandleKeys();elapsed+=Time.unscaledDeltaTime;frames++;if(elapsed<1)return;float fps=frames/elapsed;
             if(fpsLabel?.panel!=null)fpsLabel.text=Mathf.RoundToInt(fps)+" FPS";
             if(ScreenId=="main" && Pref("auto",1)!=0 && fps<23)slowTime+=elapsed;else slowTime=0;
             if(slowTime>=5 && effectiveTier>0){ApplyGraphics(effectiveTier-1);slowTime=0;}frames=0;elapsed=0;
@@ -85,7 +93,7 @@ namespace Liandan.Shell
         }
         private void Resume(GameState save) { PrepareResume(save); Pump(); }
         private string settingsReturn = "menu";
-        private void OpenSettings() { settingsReturn = ScreenId; Page("settings"); }
+        internal void OpenSettings() { settingsReturn = ScreenId; Page("settings"); }
         private void CloseSettings() => Page(settingsReturn);
         internal void SetLanguage(bool english)
         {
@@ -113,7 +121,8 @@ namespace Liandan.Shell
             Button(languages,"lang:en","English",()=>SetLanguage(true),true,Language.English);
             Label(body,Text("ui.set.gfx"),"section");string[] levels={"手机","极简","流畅","均衡","高","电影","极致"};var tiers=Box(body,"row");for(int index=0;index<levels.Length;index++){int tier=index;Button(tiers,"tier:"+tier,Language.Tr(levels[tier]),()=>{SetPref("tier",tier);SetPref("auto",0);ApplyGraphics();Draw();},true,tier==effectiveTier);}
             SliderPref("scale",Text("ui.set.scale")+" %",50,150,Pref("scale",100),()=>ApplyGraphics(),10);Label(body,Text("ui.set.fps"));var caps=Box(body,"row");foreach(int cap in new[]{-1,30,60,0})Button(caps,"cap:"+cap,cap==-1?Text("ui.set.fps.auto"):cap==0?Text("ui.set.fps.none"):cap.ToString(),()=>{SetPref("cap",cap);ApplyGraphics();Draw();},true,Pref("cap",-1)==cap);
-            TogglePref("auto",Text("ui.set.auto"),1,()=>ApplyGraphics());Label(body,SystemInfo.graphicsDeviceName+" · "+Screen.width+" × "+Screen.height);
+            var resolution = auditDriver?.AuditSize ?? new Vector2Int(Screen.width,Screen.height);
+            TogglePref("auto",Text("ui.set.auto"),1,()=>ApplyGraphics());Label(body,SystemInfo.graphicsDeviceName+" · "+resolution.x+" × "+resolution.y);
             Label(body,Text("ui.set.sound"),"section");foreach(var pair in audio["VOLUMES"]!.AsObject())SliderPref(pair.Key,Text("ui.set.vol."+pair.Key)+" %",0,100,Volume(pair.Key),ApplyVolume);
             TogglePref("mute",Text("ui.set.mute"),0,ApplyVolume);Label(body,Text("ui.set.display"),"section");TogglePref("monthlyFocus",Text("focus.setting"),1);TogglePref("fps",Text("ui.set.showFps"),0);
             TogglePref("themefx",Text("ui.set.themefx"),1,ApplyTheme);Button(panel,"back",Text("ui.set.done"),CloseSettings);}
@@ -144,10 +153,19 @@ namespace Liandan.Shell
             theme=next;Root.AddToClassList("theme-"+next);ThemeChanged?.Invoke(next);
             if(audible)Cue(next=="cold"?"freeze":FxKind(next));
         }
-        private void OnDestroy(){ClearSlotImages();ceoTurn?.Dispose();ceoTurn=null;Transition?.Stop();audit?.Dispose();if(soundSource!=null)soundSource.Stop();if(soundClip!=null)Destroy(soundClip);foreach(var texture in textures.Values)Destroy(texture);}
+        private void OnDestroy(){ClearSlotImages();ceoTurn?.Dispose();ceoTurn=null;Transition?.Stop();auditDriver?.ReleaseAuditTargets();audit?.Dispose();if(soundSource!=null)soundSource.Stop();if(soundClip!=null)Destroy(soundClip);foreach(var texture in textures.Values)Destroy(texture);}
+        private bool NavigateBack(){
+            if(Controls.TryGetValue("back",out var back)) back();
+            else if(Controls.TryGetValue("close",out var close)) close();
+            else if(ScreenId=="main" || ScreenId=="title") OpenMenu();
+            else if(ScreenId=="menu") Page(State==null?"title":"main");
+            else if(ScreenId=="result" || ScreenId=="endingMovie") Controls["advance"]();
+            else if(ScreenId=="end") Title();
+            else return false;
+            return true;
+        }
         private void HandleKeys(){
-            if(Input.GetKeyDown(KeyCode.Escape)){if(ScreenId=="slots")CloseSlots();else if(ScreenId=="ai-settings")Page("settings");else if(ScreenId=="settings")CloseSettings();else if(ScreenId=="main" || ScreenId=="ach" || ScreenId=="ends" || ScreenId=="meta")OpenMenu();else if(ScreenId=="menu")Page(State==null?"title":"main");else if(ScreenId=="local")CloseLocal();return;}
-            if(ScreenId!="main")return;bool up=Input.GetKeyDown(KeyCode.UpArrow)||Input.GetKeyDown(KeyCode.PageUp),down=Input.GetKeyDown(KeyCode.DownArrow)||Input.GetKeyDown(KeyCode.PageDown),all=Input.GetKeyDown(KeyCode.Home);
+            if(ScreenId!="main")return;bool up=Input.GetKeyDown(KeyCode.PageUp),down=Input.GetKeyDown(KeyCode.PageDown),all=Input.GetKeyDown(KeyCode.Home);
             if(!(up||down||all) || Tables.Definition("FLOOR_PLANS")[floorOffice.ToString()] is not JsonArray plan)return;
             int next=all?plan.Count:Mathf.Clamp((floor<0?plan.Count:floor)+(up?1:-1),0,plan.Count);MoveFloor(next==plan.Count?-1:next,plan.Count);Draw();}
     }

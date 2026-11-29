@@ -1,0 +1,94 @@
+{
+  "seed": 20261129,
+  "sizes": [
+    "1280x720",
+    "1920x1080"
+  ],
+  "languages": [
+    "zh",
+    "en"
+  ],
+  "scenes": [
+    {
+      "id": "garage",
+      "save": "garage-january.json",
+      "month": 1,
+      "action": "",
+      "camera": {
+        "projection": "perspective",
+        "target": [
+          0,
+          0.9,
+          0
+        ],
+        "position": [
+          42.01923,
+          41.554258,
+          42.01923
+        ],
+        "zoom": 1,
+        "fov": 22,
+        "near": 14.4,
+        "far": 2400,
+        "center": [
+          0.5,
+          0.5
+        ]
+      }
+    },
+    {
+      "id": "garage-orbit",
+      "save": "garage-january.json",
+      "month": 1,
+      "action": "",
+      "camera": {
+        "projection": "perspective",
+        "target": [
+          0,
+          0.9,
+          0
+        ],
+        "position": [
+          8.880236,
+          41.554258,
+          58.756895
+        ],
+        "zoom": 1.35,
+        "fov": 22,
+        "near": 10.666666666666666,
+        "far": 2400,
+        "center": [
+          0.5,
+          0.5
+        ]
+      }
+    },
+    {
+      "id": "sprint",
+      "save": "garage-january.json",
+      "month": 1,
+      "action": "sprint",
+      "camera": {
+        "projection": "perspective",
+        "target": [
+          0,
+          0.9,
+          0
+        ],
+        "position": [
+          42.01923,
+          41.554258,
+          42.01923
+        ],
+        "zoom": 1,
+        "fov": 22,
+        "near": 14.4,
+        "far": 2400,
+        "center": [
+          0.5,
+          0.5
+        ]
+      }
+    }
+  ]
+}

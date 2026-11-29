@@ -243,7 +243,7 @@ export function createRoom(stage, k, PROPS, art, traffic) {
     if (T.shutter) {                                                          // 半开的卷帘门：车库门外停着车，档口门外是市场的过道
       for (let i = 0; i < 7; i++) k.box(3.8, 0.17, 0.06, T.shutter, bw, 0, 2.42 - i * 0.18, 0.02, { metal: 0.6, rough: 0.45, tex: 'metal' });
       k.box(4.1, 0.26, 0.5, '#868f9b', bw, 0, 2.63, 0.05, { metal: 0.5, rough: 0.5 });
-      if (T.kind === 'garage') put(g, PROPS.car_hatch ? 'car_hatch' : 'car', 0.2, -D / 2 - 3.0, 0.35, { brand });
+      if (T.kind === 'garage') put(g, PROPS.car_hatch ? 'car_hatch' : 'car', 0.2, -D / 2 - 2.1, Math.PI / 2, { brand });
     }
     left.push({ a: -D / 2 + 1.1, b: -D / 2 + 2.5, y0: 0, y1: 2.25 });              // 门（墙的本地 a = -世界 z）
     if (T.leftWin) for (const [a, b] of T.leftWin) left.push({ a, b, y0: winY0, y1: winY1, glass: true });
@@ -409,7 +409,7 @@ export function createRoom(stage, k, PROPS, art, traffic) {
       for (let i = 0; i < 3; i++) k.box(0.8, 0.05, 0.42, '#c9c5ba', g, 0.9 + (i % 2) * 0.14, 0.09, D / 2 + 1.62 + i * 0.52, { r: 0.02, rough: 0.9, tex: 'stone', cast: false });
       for (const x of [6.95, 4.95, 2.95, -1.05, -3.05, -5.05, -7.05]) out('picket_fence', x, oz + 0.82);
       for (const z of [5.95, 3.95, 1.95, -0.05, -2.05, -4.05, -6.05]) out('picket_fence', ox + 0.82, z, PI / 2);
-      out(alt('lemon_tree', 'tree_round'), lx + 1.5, oz, 0, { seed: 1 }, 0.05); out('tree_palm', ox, bz + 1.5, 1, { seed: 2 }, 0.05); out('tree_palm', ox, D / 2 - 3, 2, { seed: 3 }, 0.05);
+      out(alt('lemon_tree', 'tree_round'), lx + 1.5, oz - .45, 0, { seed: 1 }, 0.05); out('tree_palm', ox - .35, bz + 1.5, 1, { seed: 2 }, 0.05); out('tree_palm', ox - .35, D / 2 - 3, 2, { seed: 3 }, 0.05);
       out('bush', ox, 1.5, 0, {}, 0.05); out('bush', -1, oz + 0.1, 1, {}, 0.05); out('flower_bed', 4.2, oz, 0, { seed: 1 }, 0.05);
       out('basketball_hoop', W / 2 + 1.25, bz - 1.9, -PI / 2); out('mailbox', 2.5, oz + 1.05); out('fire_hydrant', ox - 1.1, D / 2 + 0.8); out('street_lamp', lx - 2.3, 0, PI / 2);
     } else if (kind === 'loft') {
@@ -933,7 +933,7 @@ export function createRoom(stage, k, PROPS, art, traffic) {
   }
 
   // ── 小人：光滑的「潮玩」公仔。每个部件单独合批，一个人只有六七个 draw call ──
-  function buildActor(id, role, kind, outfit) {
+  function buildActor(id, role, kind, outfit, portrait = false) {
     const lk = lookOf(id, role), root = new THREE.Group(), rig = k.group(root), pants = kind === 'cameo' ? '#3c4a6b' : '#343c52', sm = { rough: 0.62 }, cl = { rough: 0.85 };
     const shirt = kind === 'founder' ? FOUNDER_OUTFITS[outfit] || FOUNDER_OUTFITS.turtleneck : kind === 'cameo' ? '#c8402f' : lk.outfit;
     if (kind === 'cameo') Object.assign(lk, { style: 'long', glasses: true, hair: '#1f1a17', skin: '#f1c7a0', headphones: false });
@@ -941,6 +941,7 @@ export function createRoom(stage, k, PROPS, art, traffic) {
     const parts = [];
     const part = (parent, x, y, z, make) => {
       const g = k.group(null, x, y, z); make(g); g.traverse(m => { if (m.isMesh) m.castShadow = m.receiveShadow = true; });
+      if (portrait) { parent.add(g); return g; }
       const b = k.bake(g); parent.add(b);
       for (const m of b.children.slice()) if (m.isMesh && !m.isInstancedMesh && m.material.vertexColors) { pool ??= batchPool(m.material, { instances: 320, vertices: 400000, indices: 1200000 }); if (!pool.mesh.parent) stage.scene.add(pool.mesh); parts.push([pool.add(m.geometry), b]); b.remove(m); }
       b.userData.dispose?.(); return b;
@@ -981,7 +982,7 @@ export function createRoom(stage, k, PROPS, art, traffic) {
     let crown = null;
     if (kind === 'founder') { crown = part(head, 0, 0.5, 0, g => { k.cyl(0.15, 0.15, 0.07, '#f2c94c', g, 0, 0, 0, { metal: 1, rough: 0.25 }); for (let i = 0; i < 5; i++) k.cone(0.045, 0.12, '#f2c94c', g, Math.sin(i * 1.257) * 0.128, 0.08, Math.cos(i * 1.257) * 0.128, { seg: 4, metal: 1, rough: 0.25 }); }); }
     if (kind === 'cameo') root.scale.setScalar(1.18);
-    return { id, role, kind, root, rig, legs, arms, head, crown, parts, ph: (parseInt(String(id).replace(/\D/g, ''), 10) || 0) * 1.7, mode: 'idle', path: null, emo: null, emoT: 3 + Math.random() * 8, scare: 0, mood: 60, bubble: null, bubT: 0, born: 0 };
+    return { id, role, kind, root, rig, legs, arms, head, crown, parts, ph: (parseInt(String(id).replace(/\D/g, ''), 10) || 0) * 1.7, mode: 'idle', path: null, emo: null, emoT: portrait ? 0 : 3 + Math.random() * 8, scare: 0, mood: 60, bubble: null, bubT: 0, born: 0 };
   }
   let pool = null;
   const freeActor = a => { for (const [h] of a.parts || []) pool?.remove(h); a.parts = []; dropBubble(a); if (a.emo) a.emo.material.dispose(); };
@@ -1194,6 +1195,7 @@ export function createRoom(stage, k, PROPS, art, traffic) {
     return { rebuilt, up, L: st.L, floors: tw.on ? tw.N : 1, frame: tw.on ? tw.frame : null, lift: tw.on ? tw.camY - 0.3 * tw.frame.H : 0, top: tw.on ? tw.N * tw.FH + 3 : st.L.H + 2 };
   }
   return {
+    portraitModel(id,role) { return buildActor(id,role,id==='longhair'?'cameo':'staff',null,true).root; },
     sync, play, get L() { return st.L; }, get deliveryIdleSince() { return delivery.idleSince; },
     // 手机档：关掉三盏点光源（室内暖灯、炉火），每个像素少算三盏灯；屏幕、招牌、炉火这些自发光照样亮
     setLite(on) { lampA.visible = lampB.visible = fireLight.visible = !on; },

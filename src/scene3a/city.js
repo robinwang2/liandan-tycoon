@@ -12,6 +12,11 @@ const hsh = (i, j, s) => { let h = Math.imul((i * 73856093) ^ (j * 19349663) ^ (
 
 // 圆角矩形环线上的位置与朝向（给绕着办公室转的车和行人用）：a/b 是 x/z 方向的半宽
 const LOOP_C = [[1, 1], [-1, 1], [-1, -1], [1, -1]];
+export function trafficLane(hx, hz, index) {
+  const offset = index % 2 ? 1.4 : 5.25, radius = index % 2 ? 4.4 : 8.25;
+  const a = hx + offset, b = hz + offset;
+  return { a, b, radius, length: 4 * (a + b - 2 * radius) + 2 * Math.PI * radius };
+}
 export function loopPos(p, a, b, r = 2.2) {
   const len = [2 * (b - r), 2 * (a - r)], q = Math.PI * r / 2, per = 2 * (len[0] + len[1]) + 4 * q;
   p = ((p % per) + per) % per;
@@ -100,7 +105,7 @@ const HOOD_STREET = {
   park: { quiet: 1, back: [['flag_row', 0.62, 1.3], ['info_totem', -0.88, 0.7], ['info_totem', 0.96, 0.7], ['bike_rack', 0.2, 1.3]], left: [['planter_box', 0.5, 0.8], ['planter_box', 0.05, 0.8], ['planter_box', -0.3, 0.8], ['bench', -0.65, 1.0], ['shared_bike', 0.88, 0.8, Q]] },
   stall: {
     back: [['parcels', 0.1, 0.8], ['parcels', 0.22, 1.3], ['hand_truck', 0.33, 0.8], ['standing_banner', 0.48, 1.0], ['parcels', 0.62, 0.9], ['hand_truck', 0.74, 1.2], ['standing_banner', 0.9, 1.0], ['food_cart', -0.78, 1.1]],
-    left: [['e_bike', 0.9, 0.8, Q], ['e_bike', 0.82, 0.8, Q], ['e_bike', 0.74, 0.8, Q], ['parcels', 0.12, 0.9], ['scooter_delivery', -0.25, 0.9, Q], ['scooter_delivery', -0.4, 0.9, Q], ['parcels', -0.7, 0.9], ['hand_truck', -0.85, 0.8]],
+    left: [['e_bike', 0.9, 0.8, Q], ['e_bike', 0.82, 0.8, Q], ['e_bike', 0.74, 0.8, Q], ['parcels', 0.12, 0.9], ['scooter_delivery', -0.25, 0.9, Q], ['scooter_delivery', -0.58, 0.9, Q], ['parcels', -0.7, 0.9], ['hand_truck', -0.85, 0.8]],
   },
 };
 const pick = (mix, r) => { let t = 0; for (const m of mix) t += m[1]; r *= t; for (const m of mix) { if ((r -= m[1]) < 0) return m[0]; } return mix[0][0]; };
@@ -321,7 +326,10 @@ export function createCity(stage, k, PROPS, artMat) {
     const ground = k.group();
     k.box(EX * 2 + 500, 0.4, EX * 2 + 500, asphalt, ground, 0, -0.2, 0, { cast: false });
     const bands = h => { const out = [[-h, h, 0]]; let e = h + RW; for (let m = 1; m <= RINGS; m++) { out.push([e, e + BL, m]); out.unshift([-(e + BL), -e, -m]); e += BL + ST; } return out; };
-    const X = bands(hx), Z = bands(hz), street = k.group(), far = k.group(), heroes = [], trees = [];
+    const X = bands(hx), Z = bands(hz), street = k.group(), far = k.group(), heroes = [], trees = [], palms = [], obstacles = [];
+    root.userData.obstacles = obstacles;
+    const footprint = (id,x,z,w,d) => obstacles.push({id,x,z,w,d});
+    footprint("office",0,0,L.W + .8,L.D + .8);
     const safeDir = (x, z) => (x * 0.7071 + z * 0.7071) / (Math.hypot(x, z) || 1) < -0.3;      // 镜头永远转不到的那一侧：高楼只放这边
     const treeP = HD?.tree ?? 0.7, palmP = HD ? HD.palm : bay ? 0.2 : 0, furn = HD?.furn || ['planter_box', 'trash_public', 'bollard', 'power_box'];
     // 大学城的校园：办公室左边隔一条马路就是。朝马路一座校门（两根石柱托着青铜拱），进去是草坪和小路，
@@ -362,7 +370,7 @@ export function createCity(stage, k, PROPS, artMat) {
         for (let i = 0; i < n; i++) {
           const t = (i + 0.5) / n * len - len / 2, px = s === 0 ? cx + t : s === 2 ? cx + t : s === 1 ? x1 - 1.0 : x0 + 1.0, pz = s === 1 ? cz + t : s === 3 ? cz + t : s === 0 ? z1 - 1.0 : z0 + 1.0;
           const r = hsh(seed + s, i, 5);                                                    // 树多不多、棕榈占几成、人行道上摆什么零碎，都看落脚点
-          if (r < treeP) { if (ring === 1 && r < treeP * palmP) place(street, 'tree_palm', px, 0.18, pz, r * 40); else trees.push([px, pz, 0.8 + hsh(seed + s, i, 6) * 0.5, r * 40]); }
+          if (r < treeP) { if (ring === 1 && r < treeP * palmP) palms.push([px,pz,r * 40]); else trees.push([px, pz, 0.8 + hsh(seed + s, i, 6) * 0.5, r * 40]); }
           else if (ring === 1 && r < treeP + 0.2) place(street, 'street_lamp', px, 0.18, pz, s * Math.PI / 2);
           else if (ring === 1) { const fn = furn[(r * 977 | 0) % furn.length]; place(street, PROPS[fn] ? fn : 'trash_public', px, 0.18, pz, s * Math.PI / 2, { seed: (r * 99) | 0 }); }
         }
@@ -385,6 +393,7 @@ export function createCity(stage, k, PROPS, artMat) {
         const s2 = seed * 31 + a * 7 + b, bx = cx - iw / 2 + lw / 2 + a * (lw + S.gap), bz = cz - id / 2 + ld / 2 + b * (ld + S.gap), inset = S.yard ? (S.inset ?? 1.6) + hsh(s2, 1, 15) * 1.2 : 0;
         let fl = Math.round(lerp(S.fl[0], S.fl[1], hsh(s2, 2, 17)) * (ring === 3 ? 1.15 : ring > 3 ? 1.3 : 1) * (safe && ring >= 2 ? HD?.tall || 1 : 1));
         if (!safe) fl = Math.min(fl, ring >= 3 ? 9 : ring === 2 ? 16 : 99);
+        footprint(`building-${ci}-${cj}-${a}-${b}`,bx,bz,lw - inset * 2 + .8,ld - inset * 2 + .8);
         if (ring >= 3) { makeBuilding(sty, bx, bz, lw - inset * 2, ld - inset * 2, fl, s2, lod, far, far); continue; }
         const uk = ring === 1 ? ((a * 2 / nx) | 0) + ',' + ((b * 2 / nz) | 0) : '0';
         let U = units.get(uk); if (!U) units.set(uk, (U = { base: k.group(), upper: k.group(), pts: [], h: 0 }));
@@ -414,7 +423,7 @@ export function createCity(stage, k, PROPS, artMat) {
     for (const sx of [-1, 1]) for (const sz of [-1, 1]) place(street, 'traffic_light', sx * (hx + RW + 0.9), 0.18, sz * (hz + RW + 0.9), sx > 0 ? (sz > 0 ? Math.PI : -Math.PI / 2) : (sz > 0 ? Math.PI / 2 : 0));
     const hood = HD ? o.hood : '', HS = HOOD_STREET[hood] || {}, resv = [];                 // resv：路边被占掉的一段（施工围挡），不停车
     place(street, 'bus_stop', -hx * 0.3, 0.18, -(hz + RW + 1.3), 0, { art: artMat?.(3), brand: o.brand });
-    if (!HS.quiet) place(street, bay ? 'food_truck' : 'food_cart', hx + RW - 1.6, bay ? 0 : 0.0, hz * 0.2, bay ? 0 : Math.PI / 2, { seed: 2 });
+    if (!HS.quiet) place(street, bay ? 'food_truck' : 'food_cart', hx + RW + 1.4, bay ? 0 : 0.0, hz * 0.2, bay ? 0 : Math.PI / 2, { seed: 2 });
     place(street, 'bike_rack', hx + RW + 1.3, 0.18, -hz * 0.4, Math.PI / 2, { seed: lv });
     if (!HS.quiet) place(street, 'kiosk', -(hx + RW + 1.4), 0.18, hz * 0.5, Math.PI / 2, { seed: lv });
     // 办公室背后和左边那两条人行道正对着镜头：落脚点街区特有的东西摆在这儿
@@ -433,8 +442,12 @@ export function createCity(stage, k, PROPS, artMat) {
     const carNames = (HD?.parked[0] || (bay ? ['car_sedan', 'car_suv', 'car_pickup', 'robotaxi', 'car_hatch'] : ['car_sedan', 'car_suv', 'car_taxi', 'car_hatch', 'van_delivery'])).filter(n => PROPS[n]), carCol = ['#e5484d', '#f4f4f2', '#2b2f38', '#3f7fd6', '#c9ced6', '#f2c14e', '#2f8f6b', '#8a8f98'];
     if (!carNames.length) carNames.push('car');
     for (let i = 0; i < (det === 0 ? 3 : HD?.parked[1] || 6); i++) {                      // 路边停车
-      const s = i % 4, t = (hsh(i, lv, 21) - 0.5) * 2 * (s % 2 ? hz : hx) * 0.8, off = RW - 0.85;
-      if (resv.some(([rs, a]) => rs === s && Math.abs(t - a) < 3.4)) continue;
+      const s = i % 4, t = (hsh(i, lv, 21) - 0.5) * 2 * (s % 2 ? hz : hx) * 0.8, off = RW + .55;
+      const half = PROPS[carNames[i % carNames.length]].size[1]/2;
+      if (Math.abs(t)+half > (s%2 ? hz : hx)-1 ||
+          resv.some(([rs,a,r=2]) => rs===s && Math.abs(t-a)<r+half+1) ||
+          (!HS.quiet && s===1 && Math.abs(t-hz*.2)<half+3.5)) continue;
+      resv.push([s,t,half]);
       place(street, carNames[i % carNames.length], s === 0 ? t : s === 2 ? t : s === 1 ? hx + off : -(hx + off), 0, s === 1 ? t : s === 3 ? t : s === 0 ? hz + off : -(hz + off), s % 2 ? (s === 1 ? Math.PI : 0) : (s === 0 ? Math.PI / 2 : -Math.PI / 2), { brand: carCol[(i * 3) % 8], seed: i }, true);
     }
     // ── 远景：水面、山、地标 ──
@@ -454,6 +467,14 @@ export function createCity(stage, k, PROPS, artMat) {
         k.box(w2, hh, w2, m, lm, x, hh / 2, 0, { cast: false }); k.cone(w2 * 0.62, hh * 0.22, m, lm, x, hh * 1.11, 0, { seg: 4, ry: Math.PI / 4, cast: false }); k.cyl(0.4, 0.4, 26, '#e8eef5', lm, x, hh * 1.22 + 13, 0, { cast: false });
       }
     }
+    if (HS.fence) footprint("street-fence",-(hx + RW + 2.3),0,.16,2*hz);
+    const clearSite = (x,z,r) => !obstacles.some(b => Math.abs(b.x-x) < b.w/2+r && Math.abs(b.z-z) < b.d/2+r);
+    for (let i=trees.length-1;i>=0;i--) {
+      const [x,z,scale] = trees[i];
+      if (!clearSite(x,z,2.3*scale)) trees.splice(i,1);
+    }
+    for (const [x,z,angle] of palms) if (clearSite(x,z,.85)) place(street,'tree_palm',x,.18,z,angle);
+    root.userData.grove = trees.map(([x,z,scale]) => ({id:'street-tree',x,z,w:4.6*scale,d:4.6*scale}));
     const tg = treeGeos(), trunkG = k.geo('ctrunk3a', () => new THREE.CylinderGeometry(0.11, 0.2, 2.3, 8)), leafC = bay ? ['#6faa5c', '#86b86a', '#5f9a58', '#9cbf6e'] : ['#4f9a57', '#5fae62', '#458a52', '#6cb86a'], cc = new THREE.Color(), TM = new THREE.Matrix4(), TQ = new THREE.Quaternion(), TS = new THREE.Vector3(), TP = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0);
     const trunkI = new THREE.InstancedMesh(trunkG, k.mat('#7a5a3e', { rough: 0.9, tex: 'wood' }), trees.length); trunkI.castShadow = trunkI.receiveShadow = true; root.add(trunkI);
     const leafM = k.mat('#ffffff', { rough: 0.92, tex: 'foliage' }), by = [[], [], []];
@@ -477,7 +498,7 @@ export function createCity(stage, k, PROPS, artMat) {
     if (det >= 2) moving.push(...moving.slice(0, 6));                                     // 极致档：车多一些
     moving.forEach((n, i) => {
       const c = mkCar(PROPS[n] ? n : 'car', carCol[(i * 5 + 1) % 8], i); if (!c) return;
-      if (i < 4) { const dir = i % 2 ? 1 : -1, off = dir > 0 ? -1.5 : 1.3; cars.push({ ...c, loop: true, a: ax + off, b: az + off, p: i * 37, v: dir * (5.2 + (i % 3) * 0.6) }); }
+      if (i < 4) { const dir = i % 2 ? 1 : -1, lane = trafficLane(hx,hz,i); cars.push({ ...c, ...lane, loop: true, p: lane.b-lane.radius+Math.floor(i/2)*lane.length/2, v: dir * (5.2 + (i % 3) * 0.6) }); }
       else { const m = 1 + (i % 2), alongX = i % 4 < 2, sg = i % 3 ? 1 : -1, base = (alongX ? hz : hx) + RW + m * BL + (m - 1) * ST + ST / 2; cars.push({ ...c, alongX, sg, lane: (i % 2 ? 1 : -1) * base + (alongX ? sg : -sg) * 2.0, E: EX - 14, p: -EX + i * 53 % (2 * EX), v: 7 + (i % 3) * 1.4 }); }
     });
     // 行人：沿着环路外侧的人行道溜达
@@ -497,7 +518,7 @@ export function createCity(stage, k, PROPS, artMat) {
     for (const m of night) m[0].emissiveIntensity = lerp(m[1], m[2], env.night);
     for (const [m, r0, r1, c0, c1] of wetMats) { m.roughness = lerp(r0, r1, env.wet); m.color.copy(c0).lerp(c1, env.wet); }
     // 剖切：从镜头看过去，会挡住办公室的楼只留底层
-    const az = stage.st.azNow ?? stage.st.az, cx = Math.sin(az), cz = Math.cos(az), tan = Math.tan(stage.st.el), kf = 1 - Math.exp(-dt * 7), wide = stage.st.mode === 'title' ? 2.4 : 1;
+    const az = stage.st.azNow ?? stage.st.az, cx = Math.sin(az), cz = Math.cos(az), tan = Math.tan(stage.st.el), kf = stage.st.capture ? 1 : 1 - Math.exp(-dt * 7), wide = stage.st.mode === 'title' ? 2.4 : 1;
     for (const b of blds) {
       const along = b.x * cx + b.z * cz, lat = Math.abs(b.x * cz - b.z * cx), allow = Math.max(0, along - b.r - frameInfo.lotR * 0.55) * tan;
       const cut = along > 0 && lat < (frameInfo.lotR + b.r + 4) * wide && b.h > allow + 2;
@@ -508,16 +529,21 @@ export function createCity(stage, k, PROPS, artMat) {
     for (const c of cars) {
       let ry, distance = c.v * dt;
       if (c.loop) {
+        for (const other of cars) {
+          if (other === c || !other.loop || other.a !== c.a) continue;
+          const ahead = THREE.MathUtils.euclideanModulo(Math.sign(c.v)*(other.p-c.p),c.length);
+          distance = Math.sign(c.v)*Math.min(Math.abs(distance),Math.max(0,ahead-c.halfLength-other.halfLength-2));
+        }
         const side = Math.sign(blockedStreetZ);
         if (side) {
-          const [currentX, currentZ] = loopPos(c.p, c.a, c.b), [nextX, nextZ] = loopPos(c.p + distance, c.a, c.b);
+          const [currentX, currentZ] = loopPos(c.p, c.a, c.b,c.radius), [nextX, nextZ] = loopPos(c.p + distance, c.a, c.b,c.radius);
           const waitGap = 4, vanEnvelope = 3.6, stopOffset = c.halfLength + vanEnvelope + waitGap;
           let gap = -1;
           if (side * (nextZ - currentZ) > 0) gap = Math.abs(blockedStreetZ) - side * currentZ - stopOffset;
           else if (side * currentZ >= c.b - 0.01) gap = Math.sign(nextX - currentX) * (parkedVanX - currentX) - stopOffset;
           if (gap >= 0) distance = Math.sign(distance) * Math.min(gap, Math.abs(distance) * clamp(gap / 2.5, 0, 1));
         }
-        c.p += distance; const [x, z, r] = loopPos(c.p, c.a, c.b);
+        c.p += distance; const [x, z, r] = loopPos(c.p, c.a, c.b,c.radius);
         const clearance = Math.max(0, Math.abs(blockedStreetZ) + 2.05 - c.b);
         const detour = side * clearance * clamp((side * z - c.b + 5) / 2, 0, 1);
         c.offsetZ = lerp(c.offsetZ || 0, detour, 1 - Math.exp(-dt * 10));

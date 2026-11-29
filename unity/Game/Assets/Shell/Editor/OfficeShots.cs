@@ -32,6 +32,7 @@ namespace Liandan.EditorTools
                     if(i>0)Advance(30);
                     // A floor transition also moves the gameplay camera. Restore the
                     // exact test camera after stepping so it cannot cause a false pass.
+                    camera.ResetProjectionMatrix(); camera.orthographic=true; camera.farClipPlane=2400; camera.nearClipPlane=.1f;
                     camera.orthographicSize=size;
                     camera.nearClipPlane=Mathf.Max(.1f,35-size*1.8f-1.5f);
                     camera.transform.position=focus+eye.normalized*35;
@@ -109,6 +110,10 @@ namespace Liandan.EditorTools
                 {
                     office.Show(region,level,district,"chat",floor,4,staff,own,session:new object());
                     FurnaceShots.WriteFirstShot(camera,folder,$"{region}-{level}{suffix}");
+                    if(floor<0 && own)office.AuditTrafficLoop();
+                    var pairs=office.Intersections();
+                    Debug.Log($"Office intersections {region}-{level}{suffix}: {pairs.Count} "+string.Join(", ",pairs));
+                    if(pairs.Count!=0)throw new InvalidOperationException(string.Join("\n",pairs));
                     shots++;
                 }
                 Shot("",-1,"");
