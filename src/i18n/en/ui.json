@@ -130,5 +130,19 @@
   "老板": "CEO",
   "{人数} 人 · 老板": "{人数} staff · CEO",
   "{人数} 人": "{人数} staff",
-  "你再也吃不到 Chepole 了！！！": "No more Chepole for you!!!"
+  "你再也吃不到 Chepole 了！！！": "No more Chepole for you!!!",
+  "游戏": "Gameplay",
+  "画面": "Graphics",
+  "配置 API Key、接入地址与对手模型": "Configure API keys, endpoints, and rival models",
+  "配置": "Configure",
+  "显示模式": "Display mode",
+  "全屏": "Fullscreen",
+  "无边框窗口": "Borderless",
+  "窗口": "Windowed",
+  "分辨率": "Resolution",
+  "垂直同步": "VSync",
+  "画质预设": "Quality preset",
+  "确认显示设置": "Confirm display settings",
+  "保留": "Keep",
+  "还原": "Revert"
 }

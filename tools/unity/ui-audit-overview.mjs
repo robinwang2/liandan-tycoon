@@ -1,7 +1,7 @@
 import sharp from 'sharp';
 import { join } from 'node:path';
 
-export const auditPages = ['title', 'settings', ...[1, 2, 3, 4, 5].map(i => 'wizard-' + i),
+export const auditPages = ['title', 'settings-game', 'settings-graphics', 'settings-audio', ...[1, 2, 3, 4, 5].map(i => 'wizard-' + i),
   'event', 'action-feedback', 'main', 'monthly-focus', ...['board', 'chain', 'team', 'safe', 'perks', 'fin', 'log'].map(id => 'side-' + id),
   'candidates', 'financing', 'negotiation', 'report', 'slots', 'tutorial-focus', 'ending'];
 

@@ -177,12 +177,12 @@ namespace Liandan.Shell
                 UnlockSound();
                 if (group=="close") Cue("choose");
                 if (group!="floor") Cue(group switch {
-                    "tab" or "side"=>"tab","option"=>"choose","month"=>"turn","close"=>"close",
+                    "tab" or "side" or "settings-tab"=>"tab","option"=>"choose","month"=>"turn","close"=>"close",
                     "back" when ScreenId=="local"=>"close","confirm" when ScreenId=="local"=>"choose",_=>"click" });
                 click();
             }
             var button = new Button(Press) { name = id, text = text, enableRichText = false }; parent.Add(button); button.SetEnabled(enabled);
-            if (enabled && (group is "option" or "act" or "tab" or "side" or "advance" || ScreenId=="title" || ScreenId=="local" && group=="confirm"))
+            if (enabled && (group is "option" or "act" or "tab" or "side" or "settings-tab" or "advance" || ScreenId=="title" || ScreenId=="local" && group=="confirm"))
                 button.RegisterCallback<PointerEnterEvent>(_=>Cue("hover"));
             if (selected) button.AddToClassList("selected"); if (enabled) Controls.Add(id, Press);
             return button;
@@ -419,7 +419,7 @@ namespace Liandan.Shell
         }
         private Button? FirstButton()
         {
-            string id=ScreenId switch {"title"=>"new","wizard"=>"forward","main"=>"tab:"+Tab,"slots"=>"back",_=>"option:0"};
+            string id=ScreenId switch {"title"=>"new","wizard"=>"forward","main"=>"tab:"+Tab,"slots"=>"back","settings"=>pendingDisplay!=null?"display-keep":"settings-tab:"+settingsTab,_=>"option:0"};
             var preferred=Root.Q<Button>(id);
             if(preferred!=null && preferred.enabledInHierarchy && preferred.focusable) return preferred;
             return Root.Query<Button>().ToList().FirstOrDefault(b=>b.enabledInHierarchy && b.focusable);
@@ -594,7 +594,7 @@ namespace Liandan.Shell
             }
             var panel = Box(overlay, "panel");
             if(overHud) overlay.AddToClassList("hud-veil");
-            if (ScreenId is "result" or "event" or "prelude" or "end" || ScreenId=="local" && scrollLocal) panel.AddToClassList("content-panel");
+            if (ScreenId is "result" or "event" or "prelude" or "end" or "settings" || ScreenId=="local" && scrollLocal) panel.AddToClassList("content-panel");
             else panel.AddToClassList("scroll-panel");
             if(ScreenId=="event" && ActionId=="sprint") panel.AddToClassList("sprint-panel");
             bool settings=ScreenId is "event" or "result" or "end" or "wizard";

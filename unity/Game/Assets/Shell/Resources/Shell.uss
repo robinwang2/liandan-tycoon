@@ -324,3 +324,223 @@
     background-color: var(--glass); border-width: 1px; border-color: rgba(255, 255, 255, .10); border-radius: 14px;
 }
 .shell .title-fine-text { font-size: 10.5px; color: #9aa4b5; white-space: normal; margin: 0; padding: 0; -unity-paragraph-spacing: 3px; }
+
+/* Settings modal: tabbed glass card matching the main interface. */
+.shell .settings-panel {
+    width: 680px; max-width: 92%; max-height: 88%;
+    padding: 0; overflow: hidden;
+    background-color: var(--glass);
+    border-width: 1px; border-color: rgba(242,196,109,.30);
+    border-top-width: 2px; border-top-color: var(--gold);
+    border-radius: 14px;
+}
+.settings-header {
+    flex-direction: row; align-items: center; flex-shrink: 0;
+    padding: 13px 20px 10px;
+}
+.settings-header Image { --unity-image-tint-color: var(--gold); flex-shrink: 0; }
+.shell .settings-header .heading {
+    font-size: 21px; -unity-font-style: bold; color: var(--gold);
+    margin: 0 0 0 8px; padding: 0;
+}
+.settings-tabs {
+    flex-direction: row; flex-shrink: 0; align-self: stretch;
+    padding: 0 16px;
+    background-color: rgba(8,10,14,.42);
+    border-top-width: 1px; border-bottom-width: 1px;
+    border-color: rgba(165,172,185,.18);
+}
+.shell .settings-tabs > .unity-button {
+    flex-grow: 1; flex-basis: 0; min-width: 0; min-height: 40px;
+    margin: 0; padding: 8px 10px;
+    font-size: 15px; -unity-font-style: bold; white-space: nowrap;
+    color: #b7c0ce; background-color: transparent;
+    border-width: 0; border-bottom-width: 2px; border-bottom-color: transparent;
+    border-radius: 0;
+}
+.shell .settings-tabs > .unity-button:hover {
+    color: var(--ink); background-color: rgba(255,255,255,.04);
+    border-bottom-color: rgba(242,196,109,.45);
+}
+.shell .settings-tabs > .unity-button:focus {
+    color: var(--ink);
+    border-bottom-color: var(--gold);
+}
+.shell .settings-tabs > .unity-button.selected {
+    color: var(--gold);
+    background-color: rgba(242,196,109,.12);
+    border-bottom-color: var(--gold);
+}
+.settings-body { padding: 12px 10px 8px 20px; }
+.settings-card {
+    flex-shrink: 0;
+    padding: 10px 14px; margin-bottom: 10px;
+    background-color: rgba(10,13,20,.46);
+    border-width: 1px; border-color: rgba(165,172,185,.16);
+    border-radius: 10px;
+}
+.settings-card-last { margin-bottom: 0; }
+.settings-row {
+    flex-direction: row; align-items: center; justify-content: space-between;
+    flex-wrap: wrap; min-height: 34px; margin: 2px 0;
+}
+.settings-row-info { flex-grow: 1; flex-shrink: 1; flex-basis: 0; min-width: 0; margin-right: 12px; }
+.settings-row-label {
+    font-size: 14px; color: var(--ink); margin: 0 12px 0 0; padding: 0; flex-shrink: 0;
+}
+.settings-field-title {
+    font-size: 14px; -unity-font-style: bold; color: var(--ink);
+    margin: 0 0 4px; padding: 0;
+}
+.settings-hint {
+    font-size: 13px; color: #9aa4b5; margin: 2px 0 0; padding: 0; white-space: normal;
+}
+.settings-choices { flex-direction: row; flex-wrap: wrap; align-items: center; }
+.shell .settings-panel .settings-choices > .unity-button,
+.shell .settings-panel .settings-action-btn {
+    min-height: 30px; margin: 2px 4px 2px 0; padding: 4px 11px;
+    font-size: 13px; -unity-font-style: bold; white-space: nowrap;
+    border-width: 1px; border-color: rgba(165,172,185,.26); border-radius: 7px;
+    background-color: rgba(15,19,28,.82); color: #cfd6e3;
+}
+.shell .settings-panel .settings-choices > .unity-button:hover,
+.shell .settings-panel .settings-action-btn:hover {
+    background-color: rgba(34,42,58,.92); border-color: rgba(242,196,109,.55); color: #ffffff;
+}
+.shell .settings-panel .settings-choices > .unity-button:focus,
+.shell .settings-panel .settings-action-btn:focus {
+    border-color: var(--gold);
+}
+.shell .settings-panel .settings-choices > .unity-button.selected {
+    background-color: rgba(242,196,109,.18);
+    border-color: var(--gold); color: var(--gold);
+}
+.shell .settings-panel .unity-base-field {
+    margin: 4px 0; font-size: 14px; align-items: center;
+}
+.shell .settings-panel .unity-base-field__label {
+    min-width: 148px; color: var(--ink); font-size: 14px; padding-right: 10px;
+}
+.shell .settings-panel .unity-toggle {
+    justify-content: space-between; min-height: 30px;
+}
+.shell .settings-panel .unity-toggle__label {
+    flex-grow: 1; flex-shrink: 1; min-width: 0; white-space: normal;
+}
+.shell .settings-panel .unity-toggle__input {
+    flex-grow: 0; flex-shrink: 0; flex-basis: auto; justify-content: flex-end;
+}
+.shell .settings-panel .unity-toggle__checkmark {
+    width: 18px; height: 18px; border-radius: 4px;
+    border-width: 1px; border-color: rgba(165,172,185,.45);
+    background-color: rgba(12,15,22,.85);
+    -unity-background-image-tint-color: #0c0f16;
+}
+.shell .settings-panel .unity-toggle:checked .unity-toggle__checkmark {
+    background-color: var(--gold); border-color: var(--gold);
+}
+.shell .settings-panel .unity-base-slider__tracker {
+    height: 5px; margin-top: -2px; border-radius: 3px;
+    background-color: rgba(165,172,185,.24); border-width: 0;
+}
+.shell .settings-panel .unity-base-slider__dragger {
+    width: 12px; height: 18px; margin-top: -9px; border-radius: 6px;
+    background-color: var(--gold); border-width: 0;
+}
+.shell .settings-panel .unity-base-slider__text-field {
+    width: 54px; min-width: 54px; margin-left: 8px;
+}
+.shell .settings-panel .unity-base-slider__text-field .unity-base-text-field__input {
+    background-color: rgba(12,15,22,.88); color: var(--ink);
+    border-width: 1px; border-color: rgba(165,172,185,.28); border-radius: 6px;
+    padding: 3px 6px; font-size: 13px; -unity-text-align: middle-center;
+}
+.shell .settings-panel .unity-base-popup-field__input {
+    min-width: 0; min-height: 32px; padding: 4px 10px;
+    background-color: rgba(12,15,22,.88); color: var(--ink);
+    border-width: 1px; border-color: rgba(165,172,185,.32); border-radius: 7px;
+}
+.shell .settings-panel .unity-base-popup-field__input:hover {
+    border-color: rgba(242,196,109,.65);
+}
+.shell .settings-panel .unity-base-popup-field__text {
+    color: var(--ink); font-size: 14px;
+}
+.shell .settings-panel .unity-base-popup-field__arrow {
+    -unity-background-image-tint-color: var(--gold);
+}
+.shell .unity-base-dropdown__container-inner {
+    background-color: var(--surface); border-width: 1px; border-color: rgba(242,196,109,.45);
+    border-radius: 8px; padding: 3px 0;
+}
+.shell .unity-base-dropdown__item {
+    padding: 5px 12px; color: var(--ink);
+}
+.shell .unity-base-dropdown__item:hover {
+    background-color: rgba(242,196,109,.18);
+}
+.shell .unity-base-dropdown__label {
+    color: var(--ink); font-size: 14px;
+}
+.shell .unity-base-dropdown__checkmark {
+    -unity-background-image-tint-color: var(--gold);
+}
+.settings-gpu {
+    font-size: 13px; color: #9aa4b5; margin: 2px 4px 0; padding: 0; white-space: normal;
+}
+.settings-footer {
+    flex-direction: row; justify-content: flex-end; align-items: center; flex-shrink: 0;
+    padding: 10px 20px 14px;
+    border-top-width: 1px; border-color: rgba(165,172,185,.16);
+}
+.shell .settings-footer > .unity-button {
+    min-width: 118px; min-height: 36px; margin: 0; padding: 6px 20px;
+    font-size: 14px; -unity-font-style: bold;
+    background-color: var(--gold); border-width: 1px; border-color: var(--gold);
+    border-radius: 9px; color: #0c0f16;
+}
+.shell .settings-footer > .unity-button:hover {
+    background-color: #fad78c; border-color: #ffe1a3; color: #0c0f16;
+}
+.shell .settings-footer > .unity-button:active {
+    background-color: #c99543; border-color: var(--gold); color: #0c0f16;
+}
+.settings-confirm-veil {
+    position: absolute; left: 0; right: 0; top: 0; bottom: 0;
+    justify-content: center; align-items: center;
+    background-color: rgba(6,9,14,.74);
+}
+.settings-confirm-card {
+    width: 420px; max-width: 90%; padding: 18px 20px;
+    background-color: var(--glass);
+    border-width: 1px; border-color: var(--gold); border-radius: 12px;
+}
+.settings-confirm-title {
+    font-size: 18px; -unity-font-style: bold; color: var(--gold);
+    margin: 0 0 8px; padding: 0;
+}
+.settings-confirm-body {
+    font-size: 14px; color: var(--ink); white-space: normal; margin: 0 0 4px; padding: 0;
+}
+.settings-confirm-meta {
+    font-size: 13px; color: #9aa4b5; white-space: normal; margin: 0 0 14px; padding: 0;
+}
+.settings-confirm-actions {
+    flex-direction: row; justify-content: flex-end; align-items: center;
+}
+.shell .settings-confirm-actions > .unity-button {
+    min-width: 96px; min-height: 34px; margin: 0 0 0 8px; padding: 6px 14px;
+    font-size: 14px; -unity-font-style: bold; border-width: 1px; border-radius: 8px;
+}
+.shell .settings-confirm-actions > .confirm-primary {
+    background-color: var(--gold); border-color: var(--gold); color: #0c0f16;
+}
+.shell .settings-confirm-actions > .confirm-primary:hover {
+    background-color: #fad78c; border-color: #ffe1a3; color: #0c0f16;
+}
+.shell .settings-confirm-actions > .confirm-secondary {
+    background-color: rgba(15,19,28,.85); border-color: rgba(165,172,185,.32); color: var(--ink);
+}
+.shell .settings-confirm-actions > .confirm-secondary:hover {
+    border-color: rgba(242,196,109,.55); color: #ffffff;
+}

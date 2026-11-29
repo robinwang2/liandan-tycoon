@@ -222,6 +222,33 @@ namespace Liandan.Shell
                     Mathf.Abs(form.contentContainer[0].worldBound.yMin-form.contentViewport.worldBound.yMin)>8)
                     throw new InvalidOperationException($"{name}: wizard columns or first field misaligned");
             }
+            if (screen=="settings")
+            {
+                var tabs = root.Q(className:"settings-tabs");
+                if (tabs == null || tabs.childCount != 3)
+                    throw new InvalidOperationException($"{name}: settings tabs missing");
+                float tabY = tabs[0].worldBound.yMin;
+                Rect previousTab = Rect.zero;
+                foreach (var tab in tabs.Children())
+                {
+                    Inside(tab.worldBound, tabs.worldBound, tab.name);
+                    if (Mathf.Abs(tab.worldBound.yMin - tabY) > 1 || (previousTab.width > 0 && previousTab.xMax > tab.worldBound.xMin + 1))
+                        throw new InvalidOperationException($"{name}: settings tab wrapped or overlapped: {tab.name}");
+                    previousTab = tab.worldBound;
+                }
+                if (panel == null || panel.worldBound.height > root.worldBound.height * 0.90f)
+                    throw new InvalidOperationException($"{name}: settings panel height {panel?.worldBound.height} exceeds 90% of {root.worldBound.height}");
+                var scroll = panel.Q<ScrollView>();
+                foreach (var field in scroll.Query<VisualElement>(className:"unity-base-field").ToList())
+                    if (field.worldBound.width > 0) Inside(field.worldBound, scroll.contentViewport.worldBound, string.IsNullOrEmpty(field.name) ? field.GetType().Name : field.name, scrollsVertically: true);
+                if (name == "settings-game" && (root.Q<Button>("lang:zh") == null || root.Q<Button>("lang:en") == null))
+                    throw new InvalidOperationException($"{name}: missing language controls");
+                if (name == "settings-graphics" && (root.Q<Button>("display:0") == null || root.Q<Button>("display:1") == null ||
+                    root.Q<Button>("display:2") == null || root.Q<DropdownField>("resolution") == null))
+                    throw new InvalidOperationException($"{name}: missing display mode or resolution controls");
+                if (name == "settings-audio" && root.Query<SliderInt>().ToList().Count < 4)
+                    throw new InvalidOperationException($"{name}: missing audio sliders");
+            }
             if(name=="report" && root.Query<Label>().ToList().Any(l=>l.text.Contains("month-1/openbi/")))
                 throw new InvalidOperationException("Monthly report exposed a ledger identifier");
             SaveAuditPng(name);
@@ -288,7 +315,14 @@ namespace Liandan.Shell
             yield return null;
             AuditShot("title","title"); Click("menu"); Click("settings");
             yield return null;
-            AuditShot("settings","settings"); Click("back"); Click("new");
+            AuditShot("settings-game","settings");
+            Click("settings-tab:graphics");
+            yield return null;
+            AuditShot("settings-graphics","settings");
+            Click("settings-tab:audio");
+            yield return null;
+            AuditShot("settings-audio","settings");
+            Click("back"); Click("new");
             Click("region:sz");
             for(int step=1;step<=5;step++)
             {
