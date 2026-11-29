@@ -74,7 +74,7 @@ const brandLogo = (co, size) => (co?.logo ? logoSVG(co.logo, co.brand, size) : '
 const langButton = () => `<button class="btn lang-toggle" data-a="lang" aria-label="${getLang() === 'en' ? '切换到中文' : 'Switch to English'}">${getLang() === 'en' ? '中' : 'EN'}</button>`;
 function title() {
   const auto = G.inspectSlot(0), save = G.openSlot(auto);
-  return `<section class="title"><h1>${uh('ui.title.name')}</h1><p class="sub">${uh('ui.title.sub')}</p>
+  return `<section class="title"><h1>${uh('ui.title.name')}</h1>${text('ui.title.sub') ? `<p class="sub">${uh('ui.title.sub')}</p>` : ''}
   <div class="tbtns"><button class="btn big go" data-a="new">${uh('ui.title.new')}</button>
   ${save ? `<button class="btn big" data-a="continue">${uh('ui.title.continue')}<small>${esc(playerName(save, 'coName'))} · ${G.dateStr(save.t)}</small></button>` : ''}
   ${!save && auto.status !== 'empty' ? '<small>'+uh('slots.'+auto.status)+'</small>' : ''}
@@ -928,7 +928,7 @@ export function boot(root, scene) {
   onLanguage(() => {
     document.documentElement.lang = getLang() === 'en' ? 'en' : 'zh-CN';
     document.body.classList.toggle('lang-en', getLang() === 'en');
-    document.title = text('ui.title.sub');
+    document.title = text('ui.title.sub') || text('ui.title.name');
     document.querySelector('.rotate-hint')?.remove();
     document.body.insertAdjacentHTML('beforeend', `<div class="rotate-hint"><b>↻</b><span>${uh('ui.rotate.h')}</span><small>${uh('ui.rotate.tip')}</small></div>`);
   });

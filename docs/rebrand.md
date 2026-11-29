@@ -7,7 +7,7 @@
 | 旧称或场景 | 现在的中文 | 英文用词 |
 |---|---|---|
 | 炼丹大亨 / Alchemy Tycoon | 大模型大亨 | Model Mogul |
-| AI 创业肉鸽模拟器、带地区与年份的副标题 | 大模型大亨：与 AI 对手斗智 | Model Mogul: Outwit the AI Rivals |
+| AI 创业肉鸽模拟器、带地区与年份的副标题 | （暂不设副标题，`ui.title.sub` 留空即不显示；用户还在想） | （同左） |
 | 丹炉、办公室里的鼎 | 训练集群、训练机柜 | training cluster, server racks |
 | 炼丹派 / 套壳派的路线选择 | 自研派 / 套壳派 | In-house Researchers / The Wrappers |
 | 炼丹团队、炼丹效率 | 模型研发团队、训练效率 | model research team, training efficiency |

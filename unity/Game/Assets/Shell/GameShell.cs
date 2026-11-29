@@ -380,7 +380,7 @@ namespace Liandan.Shell
         string windowCaption="";
         void SyncWindowTitle()
         {
-            string caption=Text("ui.title.sub");
+            string caption=Text("ui.title.sub"); if(string.IsNullOrEmpty(caption)) caption=Text("ui.title.name");
             if(caption==windowCaption)return;
             using var process=System.Diagnostics.Process.GetCurrentProcess();
             var handle=process.MainWindowHandle;
@@ -546,7 +546,7 @@ namespace Liandan.Shell
                     }
                     Button(panel, "back", Text("ui.back"), OpenMenu); break;
                 default:
-                    Label(panel, Text("ui.title.name"), "heading"); Label(panel, Text("ui.title.sub")); Label(panel, Text("ui.title.fine"));
+                    Label(panel, Text("ui.title.name"), "heading"); if(!string.IsNullOrEmpty(Text("ui.title.sub"))) Label(panel, Text("ui.title.sub")); Label(panel, Text("ui.title.fine"));
                     Button(panel, "new", Text("ui.title.new"), NewWizard);
                     var autoSlot = Store.Inspect(0); var save = autoSlot.State;
                     if (!autoSlot.Writable) Label(panel,Text("slots."+autoSlot.Status));
