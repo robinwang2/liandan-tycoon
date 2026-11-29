@@ -54,7 +54,9 @@ namespace Liandan.Shell
             var points=Label(bar,new string('●',Math.Max(0,ap))+new string('○',Math.Max(0,(int)state.MonthlyActionPoints-ap)),"ap-dots");
             points.tooltip=game.Text("ui.top.ap")+" "+ap;
             game.IconButton(bar,"settings","settings",game.Text("ui.set.h"),game.OpenSettings);
-            game.Button(bar,"month",game.Text("ui.top.next")+" ▷",game.NextCeoMonth).AddToClassList("primary");
+            var next=game.Button(bar,"month",game.Text("ui.top.next"),game.NextCeoMonth);
+            next.AddToClassList("primary");
+            game.Picture(next,"icon-next",18,18);
             game.DrawFps(bar);
         }
     }

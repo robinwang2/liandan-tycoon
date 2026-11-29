@@ -6,6 +6,7 @@
   "maxUiAlpha": 204,
   "sceneVisible": 0.055,
   "fontRatioError": 0.20,
+  "foregroundLuma": 0.16,
   "boxFloorPx": 4,
   "boxes": {
     "top": [0.015, 0.04],

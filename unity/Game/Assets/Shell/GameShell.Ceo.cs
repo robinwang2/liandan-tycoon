@@ -217,10 +217,10 @@ namespace Liandan.Shell
             var button=Button(card,"ceo:"+id,"",()=>Local("ceo:"+id,parent=>DrawCeoDetail(parent,id)));
             button.AddToClassList("ceo-detail");
             button.tooltip=Ai("opinion");
-            Avatar(button,Look.Of(id,"biz"),36);
-            var lines=Box(button,"ceo-lines");
-            Label(lines,ceo["style"]+" · "+ceo["opinion"],"ceo-opinion");
-            Label(lines,ceo["recent"]!.ToString(),"ceo-recent");
+            var head=Box(button,"ceo-head");
+            Avatar(head,Look.Of(id,"biz"),36);
+            Label(head,ceo["style"]+" · "+ceo["opinion"],"ceo-opinion");
+            Label(button,ceo["recent"]!.ToString(),"ceo-recent");
         }
         void DrawCeoDetail(VisualElement parent,string id)
         {

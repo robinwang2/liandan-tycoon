@@ -25,6 +25,8 @@ const fingerprint = fixtureId();
 const parts = {top:'.top',left:'.left',right:'.right',focus:'.focus-card',furnace:'.widgets .furnace',
   product:'.widgets .furnace + .w',ticker:'.bottom .ticker',save:'.slot-entry',modal:'.veil .pdx'};
 const bodyText = {action:'.act .bd small',rank:'.lb .nm small',focus:'.focus-card p',ticker:'.ticker span',dialog:'.pdx-text',choice:'.pcard small'};
+const hudText = {action:'.act .bd b',cash:'.top .chip b',company:'.lb .nm b',month:'.turn .next'};
+const modalText = {choice:'.pcard b'};
 const expectedPart = (key,scene) => key==='modal' ? !!scene.action : key==='focus' ? !scene.action : true;
 
 async function captureWeb() {
@@ -63,7 +65,7 @@ async function captureWeb() {
             await Promise.all([...document.images].map(image=>image.decode().catch(()=>{})));
             await new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done)));
           });
-          const {boxes,anchors,fonts}=await page.evaluate(([selectors,textSelectors])=>{
+          const {boxes,anchors,fonts,headings}=await page.evaluate(([selectors,textSelectors,headingSelectors])=>{
             const stage=window.__game.office.debug.stage;
             const anchors=[[0,0,0],[4,2,0],[0,2,4]].map(x=>{const p=new stage.THREE.Vector3(...x).project(stage.cam);return [(1+p.x)/2,(1-p.y)/2];});
             const boxes=Object.fromEntries(Object.entries(selectors).map(([name,selector])=>{
@@ -74,8 +76,19 @@ async function captureWeb() {
               const el=document.querySelector(selector);
               return [key,el?parseFloat(getComputedStyle(el).fontSize)*el.currentCSSZoom:null];
             }));
-            return {boxes,anchors,fonts};
-          },[parts,bodyText]);
+            const headings={};
+            for(const [key,selector] of Object.entries(headingSelectors)){
+              const el=document.querySelector(selector);
+              // Exclude adjacent icon, metric key and recommendation badge.
+              const node=el && [...el.childNodes].find(n=>n.nodeType===Node.TEXT_NODE && n.textContent.trim());
+              if(!node)throw Error('Missing web heading '+key);
+              const range=document.createRange();
+              range.selectNodeContents(node);
+              const r=range.getBoundingClientRect();
+              headings[key]={box:[r.x,r.y,r.width,r.height],weight:Number(getComputedStyle(el).fontWeight)};
+            }
+            return {boxes,anchors,fonts,headings};
+          },[parts,bodyText,scene.action?modalText:hudText]);
           if(!boxes.top || !boxes.left || !boxes.right || !!boxes.modal!==!!scene.action) throw Error('Missing web layout '+scene.id);
           const file=path.join(folder,scene.id);
           await page.screenshot({path:file+'.png',animations:'disabled',timeout:90000});
@@ -86,7 +99,7 @@ async function captureWeb() {
           const alpha=await sharp(mask).ensureAlpha().extractChannel(3).raw().toBuffer();
           let visible=0;
           for(const a of alpha) if(a<=limits.maxUiAlpha) visible++;
-          await write(file+'.json',{fixture:fingerprint,month:save.t,rng,boxes,anchors,fonts,
+          await write(file+'.json',{fixture:fingerprint,month:save.t,rng,boxes,anchors,fonts,headings,
             sceneVisible:visible/alpha.length,baseline,errors:[]});
           console.log('Web',size,lang,scene.id,'brightness',baseline.brightness.toFixed(3),'saturation',baseline.saturation.toFixed(3));
         }
@@ -118,6 +131,20 @@ async function measure(file,size) {
   }
   const count=info.width*info.height;
   return {brightness:brightness/count,saturation:saturation/count};
+}
+
+// Measure painted pixels, so changing the font face, opacity or antialiasing
+// affects the result even if the declared text color stays the same.
+async function lumaRange(file,box,w,h) {
+  if(!Array.isArray(box) || box.length!==4 || !box.every(Number.isFinite))throw Error('Missing text bounds');
+  const [x,y,width,height]=box;
+  const left=Math.ceil(x),top=Math.ceil(y),right=Math.floor(x+width),bottom=Math.floor(y+height);
+  if(left<0 || top<0 || right>w || bottom>h || right<=left || bottom<=top)throw Error('Invalid text bounds');
+  const pixels=await sharp(file).extract({left,top,width:right-left,height:bottom-top}).toColourspace('srgb').removeAlpha().raw().toBuffer();
+  const luma=[];
+  for(let i=0;i<pixels.length;i+=3)luma.push((.2126*pixels[i]+.7152*pixels[i+1]+.0722*pixels[i+2])/255);
+  luma.sort((a,b)=>a-b);
+  return [.05,.95].map(q=>luma[Math.floor((luma.length-1)*q)]);
 }
 
 async function compare(size,lang,scene) {
@@ -159,6 +186,24 @@ async function compare(size,lang,scene) {
     if(!(a>0 && b>0)){errors.push('Missing '+key+' font sample');continue;}
     check('font.'+key+' (relative difference)',Math.abs(b/a-1),limits.fontRatioError);
   }
+  const typography={};
+  for(const key of Object.keys(scene.action?modalText:hudText)){
+    const a=web.headings?.[key], b=unity.headings?.[key];
+    if(!a || !b){errors.push('Missing '+key+' heading sample');continue;}
+    const ends=await Promise.all([a,b].map((s,i)=>lumaRange(files[i]+'.png',s.box,w,h)));
+    const [webLuma,unityLuma]=ends.map(pair=>pair[key==='month'?0:1]);
+    typography[key]={webLuma,unityLuma,webWeight:a.weight,unityWeight:b.weight};
+    check('text.'+key+'.foreground luma',Math.abs(webLuma-unityLuma),limits.foregroundLuma);
+    check('text.'+key+'.weight shortfall',Math.max(0,a.weight-b.weight),0);
+  }
+  if(!scene.action){
+    const portraits=Object.entries(unity.portraits??{});
+    if(!portraits.length)errors.push('Missing visible CEO portrait samples');
+    for(const [id,box] of portraits){
+      const [shadow,highlight]=await lumaRange(files[1]+'.png',box,w,h);
+      if(highlight-shadow<.12)errors.push('Blank or low-detail CEO portrait: '+id);
+    }
+  }
   for(const [source,capture] of [['web',web],['unity',unity]])
     if(!(typeof capture.sceneVisible==='number' && capture.sceneVisible>=0 && capture.sceneVisible<=1))
       errors.push('Missing or invalid '+source+' UI alpha measurement');
@@ -169,7 +214,7 @@ async function compare(size,lang,scene) {
   const pair=path.join('pairs',size+'-'+lang+'-'+scene.id+'.png');
   await sharp({create:{width:2*w,height:h+40,channels:3,background:'#171c26'}}).composite([
     {input:title,left:0,top:0},...files.map((file,i)=>({input:file+'.png',left:i*w,top:40}))]).png().toFile(path.join(output,pair));
-  return {size,lang,scene:scene.id,pass,pair,sceneVisible:{web:web.sceneVisible,unity:unity.sceneVisible},fonts:{web:web.fonts,unity:unity.fonts},observations:audit.observations||[],web:scores[0],unity:scores[1],boxes:{web:web.boxes,unity:unity.boxes},checks,errors};
+  return {size,lang,scene:scene.id,pass,pair,typography,sceneVisible:{web:web.sceneVisible,unity:unity.sceneVisible},fonts:{web:web.fonts,unity:unity.fonts},observations:audit.observations||[],web:scores[0],unity:scores[1],boxes:{web:web.boxes,unity:unity.boxes},checks,errors};
 }
 
 await fs.mkdir(output,{recursive:true});console.log(output);

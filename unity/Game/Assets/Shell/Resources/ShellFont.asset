@@ -7,7 +7,7 @@ Material:
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_Name: Noto Sans SC - Thin Material
+  m_Name: Noto Sans SC - Regular Material
   m_Shader: {fileID: 19011, guid: 0000000000000000f000000000000000, type: 0}
   m_Parent: {fileID: 0}
   m_ModifiedSerializedProperties: 0
@@ -50,7 +50,7 @@ Material:
     - _VertexOffsetX: 0
     - _VertexOffsetY: 0
     - _WeightBold: 0.75
-    - _WeightNormal: 0.45
+    - _WeightNormal: 0
     m_Colors:
     - _FaceColor: {r: 1, g: 1, b: 1, a: 1}
     - _OutlineColor: {r: 0, g: 0, b: 0, a: 1}
@@ -71,7 +71,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: UnityEngine.dll::UnityEngine.TextCore.Text.FontAsset
   m_Version: 1.1.0
   m_Material: {fileID: -319369857584437661}
-  m_SourceFontFileGUID: 446f2b88db9fe0f4aaa067645406d9d2
+  m_SourceFontFileGUID: 27b292325a094405b4d879fac8283d94
   m_ShowObsoleteProperties: 0
   m_fontAssetCreationEditorSettings:
     sourceFontFileGUID: 
@@ -91,7 +91,7 @@ MonoBehaviour:
     fontStyleModifier: 0
     renderMode: 0
     includeFontFeatures: 0
-  m_SourceFontFile: {fileID: 12800000, guid: 446f2b88db9fe0f4aaa067645406d9d2, type: 3}
+  m_SourceFontFile: {fileID: 12800000, guid: 27b292325a094405b4d879fac8283d94, type: 3}
   m_SourceFontFilePath: 
   m_AtlasPopulationMode: 1
   InternalDynamicOS: 0
@@ -99,7 +99,7 @@ MonoBehaviour:
   m_FaceInfo:
     m_FaceIndex: 0
     m_FamilyName: Noto Sans SC
-    m_StyleName: Thin
+    m_StyleName: Regular
     m_PointSize: 90
     m_Scale: 1
     m_UnitsPerEM: 1000
@@ -159,13 +159,13 @@ MonoBehaviour:
     italicTypeface: {fileID: 0}
   - regularTypeface: {fileID: 0}
     italicTypeface: {fileID: 0}
-  - regularTypeface: {fileID: 0}
+  - regularTypeface: {fileID: 11400000, guid: 108de363fa9f477182055e8d6a79a4f6, type: 2}
     italicTypeface: {fileID: 0}
   - regularTypeface: {fileID: 0}
     italicTypeface: {fileID: 0}
   - regularTypeface: {fileID: 0}
     italicTypeface: {fileID: 0}
-  m_RegularStyleWeight: 0.45
+  m_RegularStyleWeight: 0
   m_RegularStyleSpacing: 0
   m_BoldStyleWeight: 0.75
   m_BoldStyleSpacing: 1
@@ -177,7 +177,7 @@ Texture2D:
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_Name: Noto Sans SC - Thin Atlas
+  m_Name: Noto Sans SC - Regular Atlas
   m_ImageContentsHash:
     serializedVersion: 2
     Hash: 00000000000000000000000000000000

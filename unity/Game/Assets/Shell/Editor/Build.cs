@@ -67,11 +67,10 @@ namespace Liandan.EditorTools
             return asset;
         }
 
-        [MenuItem("Liandan/Setup UI")]
-        public static void SetupUi()
+        private static FontAsset ShellTypeface(string name, string weight)
         {
-            const string fontPath = ResourcesPath + "ShellFont.asset";
-            const string sourcePath = "Assets/Shell/Fonts/NotoSansSC-VF.ttf";
+            string fontPath = ResourcesPath + name + ".asset";
+            string sourcePath = "Assets/Shell/Fonts/NotoSansSC-" + weight + ".ttf";
             var importer = AssetImporter.GetAtPath(sourcePath) as TrueTypeFontImporter;
             if (!importer) throw new IOException("缺少字体导入器：" + sourcePath);
             if (!importer.includeFontData)
@@ -86,7 +85,7 @@ namespace Liandan.EditorTools
             {
                 var created = FontAsset.CreateFontAsset(source);
                 if (!created || !created.material || !created.atlasTexture) throw new IOException("无法生成 Noto Sans SC 字体图集");
-                created.name = "ShellFont";
+                created.name = name;
                 AssetDatabase.CreateAsset(created, fontPath);
                 AssetDatabase.AddObjectToAsset(created.material, created);
                 AssetDatabase.AddObjectToAsset(created.atlasTexture, created);
@@ -96,6 +95,15 @@ namespace Liandan.EditorTools
                 throw new IOException("字体源或图集引用无效：" + fontPath);
             font.atlasPopulationMode = AtlasPopulationMode.Dynamic;
             font.isMultiAtlasTexturesEnabled = true;
+            EditorUtility.SetDirty(font);
+            return font;
+        }
+
+        [MenuItem("Liandan/Setup UI")]
+        public static void SetupUi()
+        {
+            var font = ShellTypeface("ShellFont", "Regular");
+            font.fontWeightTable[7].regularTypeface = ShellTypeface("ShellFontBold", "Bold");
             var panel = Settings<PanelSettings>("ShellPanel");
             panel.themeStyleSheet = RequiredAsset<ThemeStyleSheet>(ResourcesPath + "ShellTheme.tss");
             panel.scaleMode = PanelScaleMode.ScaleWithScreenSize;
@@ -109,7 +117,6 @@ namespace Liandan.EditorTools
             var material = RequiredAsset<Material>(ResourcesPath + "Whitebox.mat");
             if (!material.shader || material.shader.name != "Universal Render Pipeline/Lit")
                 throw new IOException("Whitebox.mat 缺少 URP/Lit 着色器引用");
-            EditorUtility.SetDirty(font);
             EditorUtility.SetDirty(panel);
             AssetDatabase.SaveAssets();
             Debug.Log("Liandan UI setup OK");

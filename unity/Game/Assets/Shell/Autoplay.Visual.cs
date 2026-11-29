@@ -12,6 +12,25 @@ namespace Liandan.Shell
     internal sealed partial class Autoplay
     {
         string? visualManifest;
+        JsonArray ScreenBox(Rect rect)
+        {
+            var root=game.Root.worldBound;
+            float sx=AuditSize.x/root.width,sy=AuditSize.y/root.height;
+            return new JsonArray((rect.x-root.x)*sx,(rect.y-root.y)*sy,rect.width*sx,rect.height*sy);
+        }
+
+        JsonObject HeadingSample(TextElement label)
+        {
+            var size=label.MeasureTextSize(label.text,0,VisualElement.MeasureMode.Undefined,0,VisualElement.MeasureMode.Undefined);
+            var rect=label.contentRect;
+            var align=label.resolvedStyle.unityTextAlign;
+            float width=Mathf.Min(rect.width,size.x),height=Mathf.Min(rect.height,size.y);
+            if(align is TextAnchor.MiddleCenter or TextAnchor.UpperCenter or TextAnchor.LowerCenter) rect.x+=(rect.width-width)/2;
+            if(align is TextAnchor.MiddleLeft or TextAnchor.MiddleCenter or TextAnchor.MiddleRight) rect.y+=(rect.height-height)/2;
+            rect.size=new Vector2(width,height);
+            bool bold=label.resolvedStyle.unityFontStyleAndWeight is FontStyle.Bold or FontStyle.BoldAndItalic;
+            return new JsonObject{["box"]=ScreenBox(label.LocalToWorld(rect)),["weight"]=bold?700:400};
+        }
         float VisibleScene(int maxUiAlpha)
         {
             var previous=RenderTexture.active;
@@ -71,9 +90,7 @@ namespace Liandan.Shell
                 {
                     var element=game.Root.Q(className:cls);
                     if(element==null){boxes[key]=null;continue;}
-                    var rect=element.worldBound;var root=game.Root.worldBound;
-                    float sx=AuditSize.x/root.width,sy=AuditSize.y/root.height;
-                    boxes[key]=new JsonArray((rect.x-root.x)*sx,(rect.y-root.y)*sy,rect.width*sx,rect.height*sy);
+                    boxes[key]=ScreenBox(element.worldBound);
                 }
                 var fonts=new JsonObject();
                 foreach(var (key,cls) in new[]{("action","action-desc"),("rank","rank-model"),("focus","focus-body"),("ticker","ticker"),("dialog","sprint-copy"),("choice","choice-note")})
@@ -82,6 +99,28 @@ namespace Liandan.Shell
                     fonts[key]=label==null?null:JsonValue.Create(label.resolvedStyle.fontSize*AuditSize.y/game.Root.worldBound.height);
                 }
                 var anchors=new JsonArray();
+                var headings=new JsonObject();
+                var portraits=new JsonObject();
+                if(action=="")
+                {
+                    foreach(var (key,cls) in new[]{("action","action-name"),("cash","metric-value"),("company","rank-company")})
+                        headings[key]=HeadingSample(game.Root.Q<Label>(className:cls));
+                    headings["month"]=HeadingSample(game.Root.Q<Button>("month").Q<Label>(className:"button-caption"));
+                    if(game.Root.Q<Label>(className:"brand-date").isElided) errors.Add("Company date is truncated");
+                    var viewport=game.Root.Q(className:"right").Q<ScrollView>().contentViewport.worldBound;
+                    foreach(var row in game.View.Leaderboard(includeCeo:true))
+                    {
+                        if(row?["ceo"] is not JsonObject ceo)continue;
+                        var rival=ceo["id"]!.ToString();
+                        var image=game.Root.Q<Button>("ceo:"+rival)?.Q<Image>(className:"avatar");
+                        if(image?.image==null){errors.Add("Missing CEO portrait: "+rival);continue;}
+                        var rect=image.worldBound;
+                        if(viewport.Contains(rect.center) && rect.yMax<=viewport.yMax && rect.yMin>=viewport.yMin)
+                            portraits[rival]=ScreenBox(rect);
+                    }
+                    if(portraits.Count==0)errors.Add("No visible CEO portraits");
+                }
+                else headings["choice"]=HeadingSample(game.Root.Q<Label>(className:"choice-name"));
                 foreach(var world in new[]{Vector3.zero,new Vector3(4,2,0),new Vector3(0,2,-4)})
                 {
                     var p=auditCamera.WorldToViewportPoint(world);
@@ -89,7 +128,7 @@ namespace Liandan.Shell
                 }
                 SaveAuditPng(id);
                 File.WriteAllText(Path.Combine(shots,id+".json"),new JsonObject{
-                    ["anchors"]=anchors,["boxes"]=boxes,["fonts"]=fonts,["sceneVisible"]=VisibleScene((int)limits["maxUiAlpha"]!),["month"]=game.State.Snapshot["t"]!.DeepClone(),["rng"]=game.State.Snapshot["rs"]!.DeepClone(),
+                    ["anchors"]=anchors,["boxes"]=boxes,["fonts"]=fonts,["headings"]=headings,["portraits"]=portraits,["sceneVisible"]=VisibleScene((int)limits["maxUiAlpha"]!),["month"]=game.State.Snapshot["t"]!.DeepClone(),["rng"]=game.State.Snapshot["rs"]!.DeepClone(),
                     ["errors"]=new JsonArray(errors.Select(msg=>(JsonNode)JsonValue.Create(msg)!).ToArray())
                 }.ToJsonString());
                 if(errors.Count!=0)throw new InvalidOperationException(string.Join("\n",errors));

@@ -77,13 +77,15 @@ namespace Liandan.Shell
 
     public sealed partial class Office
     {
-        readonly Dictionary<Look,RenderTexture> portraits=new();
+        readonly Dictionary<Look,Texture2D> portraits=new();
         const int PortraitLayer=30;
-        internal RenderTexture Portrait(Look look)
+        internal Texture2D Portrait(Look look)
         {
             if(portraits.TryGetValue(look,out var cached))return cached;
             var rig=new GameObject("Portrait studio");
-            var target=new RenderTexture(160,160,24,RenderTextureFormat.ARGB32){name="Portrait"};
+            var target=RenderTexture.GetTemporary(160,160,24,RenderTextureFormat.ARGB32);
+            Texture2D? portrait=null;
+            Camera? camera=null;
             var previous=RenderTexture.active;
             try
             {
@@ -95,21 +97,40 @@ namespace Liandan.Shell
                 var bounds=actor.GetComponentsInChildren<Renderer>()[0].bounds;
                 foreach(var r in actor.GetComponentsInChildren<Renderer>())bounds.Encapsulate(r.bounds);
                 var focus=bounds.center+Vector3.up*bounds.size.y*.20f;
-                var camera=Child("Portrait camera",rig.transform).AddComponent<Camera>();
+                camera=Child("Portrait camera",rig.transform).AddComponent<Camera>();
                 camera.enabled=false; camera.orthographic=true;
                 camera.orthographicSize=bounds.size.y*.34f; camera.aspect=1;
                 camera.transform.position=focus+new Vector3(.65f,.22f,-3f)*bounds.size.y;
                 camera.transform.LookAt(focus); camera.cullingMask=1<<PortraitLayer;
                 camera.clearFlags=CameraClearFlags.SolidColor;
                 camera.backgroundColor=new Color(.22f,.28f,.35f);
-                if(!target.Create())throw new InvalidOperationException("Cannot allocate portrait texture");
+                camera.allowHDR=false;
+                camera.allowMSAA=false;
+                camera.useOcclusionCulling=false;
                 camera.targetTexture=target;
-                RenderPipeline.SubmitRenderRequest(camera,new RenderPipeline.StandardRequest{destination=target});
-                portraits.Add(look,target);
-                return target;
+#if UNITY_6000_0_OR_NEWER || LIANDAN_URP
+                var request=new UnityEngine.Rendering.Universal.UniversalRenderPipeline.SingleCameraRequest{destination=target};
+#else
+                var request=new RenderPipeline.StandardRequest{destination=target};
+#endif
+                RenderPipeline.SubmitRenderRequest(camera,request);
+                // The UI displays an opaque thumbnail. Keep it independent of the render
+                // target's alpha channel and lifetime, including across panel redraws.
+                RenderTexture.active=target;
+                portrait=new Texture2D(target.width,target.height,TextureFormat.RGB24,false){name="Portrait "+key};
+                portrait.ReadPixels(new Rect(0,0,target.width,target.height),0,0,false);
+                portrait.Apply(false,true);
+                portraits.Add(look,portrait);
+                return portrait;
             }
-            catch { Release(target); throw; }
-            finally { RenderTexture.active=previous; Remove(rig); }
+            catch { if(portrait!=null)Release(portrait); throw; }
+            finally
+            {
+                if(camera!=null)camera.targetTexture=null;
+                RenderTexture.active=previous;
+                RenderTexture.ReleaseTemporary(target);
+                Remove(rig);
+            }
         }
 
         void ClearPortraits()
