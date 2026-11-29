@@ -125,7 +125,7 @@ function build(region,level,district,track,floor){
     street.cars.forEach(collect);
     for(const car of instances.slice(start))car.halfLength=PROPS[car.id].size[1]/2;
     streets.set(streetKey,{model:store.model(street.root,node=>!!node.userData.placement),items,
-      motion:{key:streetKey,cars:instances.splice(start),walkers:street.walkers,lanes:street.lanes}});street.dispose();
+      motion:{key:streetKey,cars:instances.splice(start),walkers:street.walkers,lanes:street.lanes,obstacles:street.obstacles,grove:street.grove}});street.dispose();
   }
   const street=streets.get(streetKey);instances.push(...street.items);
   let egg=null,eggCable='';if(furnaceG.visible){room.sync({own:false,racks:0,staff:[]});frame(0,0,{night:0});scene.updateMatrixWorld(true);

@@ -53,9 +53,19 @@ namespace Liandan.Shell
             game.Button(list,"diplomacy",State.DiplomacyText("diplomacy"),()=>game.Local("diplomacy",Diplomacy));
             var rows=State.Leaderboard(includeCeo:true); var min=rows.Min(row=>Num(row,"bench"))-6; var max=rows.Max(row=>Num(row,"bench")); int rank=0;
             foreach(var row in rows){
-                var card=Box(list,"card"); Label(card,++rank+"   "+row!["name"]+"   "+Fixed(Num(row,"bench"),1),Flag(row,"me")?"good":"copy");
-                Label(card,row["model"]!.ToString()); Meter(card,Math.Max(4,(Num(row,"bench")-min)/(max-min)*100));
-                if(row["ceo"] is JsonObject ceo){Label(card,ceo["style"]+" · "+ceo["opinion"]); Label(card,ceo["recent"]!.ToString()); game.CeoDetail(card,(string)ceo["id"]!);}
+                var card=Box(list,"rank-card");
+                var line=Box(card,"rank-line");
+                Label(line,(++rank).ToString(),"rank-index");
+                var names=Box(line,"rank-names");
+                Label(names,row!["name"]!.ToString(),"rank-company");
+                Label(names,row["model"]!.ToString(),"rank-model");
+                var fill=Box(Box(line,"meter"),"fill");
+                fill.style.width=Length.Percent((float)Math.Max(4,(Num(row,"bench")-min)/(max-min)*100));
+                var ceo=row["ceo"] as JsonObject;
+                var color=ceo==null ? Data["co"]?["brand"] : Data["rivals"]!.AsArray().FirstOrDefault(r=>r!["id"]?.ToString()==ceo["id"]?.ToString())?["color"];
+                if(UnityEngine.ColorUtility.TryParseHtmlString(color?.ToString()??"#888888",out var tint)) fill.style.backgroundColor=tint;
+                Label(line,Fixed(Num(row,"bench"),1),"rank-score");
+                if(ceo!=null) game.CeoDetail(card,ceo);
             }
             Label(list,Text(Flag(Data,"ownModel")?"ui.board.note.own":"ui.board.note",("前沿",Fixed(State.Frontier(Num(Data,"t")),1)),("火候",Fixed(State.MyCap,1))));
         }
@@ -102,20 +112,23 @@ namespace Liandan.Shell
         {
             string uid=person["uid"]!.ToString(); var role=Def("ROLES")[person["role"]!.ToString()]!;
             var card=Box(list,"card"); var salary=State.Currency(State.MonthlySalary(person)); string quirk=person["quirk"]?.ToString()??"";
-            var look=Look.Of(uid,person["role"]!.ToString()); game.Avatar(card,look,36);
+            var head=Box(card,"person-head");
+            var look=Look.Of(uid,person["role"]!.ToString()); game.Avatar(head,look,48);
+            var info=Box(head,"person-info");
             var trait=quirk==""?null:Def("STAFF_QUIRKS")[quirk];
-            Label(card,person["name"]+"   "+role["name"]+"   "+trait?["name"],"section");
+            Label(info,person["name"]!.ToString(),"section");
+            Label(info,role["name"]+(trait==null?"":" · "+trait["name"]));
             if(Flag(person,"red") && Data["ideo"]!=null)Label(card,State.StoryText("ideo.page.redTag"));
-            Label(card,new string('●',(int)Num(person,"skill"))+"   "+Text("ui.person.pay",("月薪",salary)));
+            Label(card,game.UiCopy("skill",person["skill"]!)+"   "+Text("ui.person.pay",("月薪",salary)));
             game.Hover(card,()=>person["name"]+"\n"+Text("ui.pop.role",("图标",role["icon"]!),("岗位",role["name"]!),("能力",person["skill"]!))+"\n"+Text(hired?"ui.pop.now":"ui.pop.would")+"\n"+State.StaffImpact(person)+"\n"+Text(hired?"ui.pop.pay.hired":"ui.pop.pay.cand",("月薪",salary),("日期",Date(person,"since"))),"who:"+uid,bubble=>game.Avatar(bubble,look,76).style.marginBottom=6);
             if(!hired){string? why=State.HireReason(person); game.Button(card,"hire:"+uid,Text("ui.cand.hire")+(why==null?"":" · "+why),()=>{
-                var result=game.LocalResult(s=>s.Hire(uid));if(result==null)return;if(result["err"]==null)game.State.FinishFocus("hire:"+uid);game.Cue(result["err"]==null?"hire":"error");game.ShowResult(result);
+                var result=game.LocalResult(s=>s.Hire(uid));if(result==null)return;if(result["err"]==null)game.State.FinishFocus("hire:"+uid);game.Cue(result["err"]==null?"hire":"error");game.ActionFeedback(result);
             },why==null);
                 if(why!=null)card.RegisterCallback<PointerDownEvent>(e=>{if(card.Q<Button>("hire:"+uid).worldBound.Contains(e.position))game.Cue("error");},TrickleDown.TrickleDown);
                 return;}
             game.Button(card,"fire:"+uid,"×",()=>game.Local("fire",parent=>{
                 Label(parent,Text("ui.fire.title",("名字",person["name"]!)),"heading");Label(parent,Text("ui.fire.text",("月数",Param("fire.payMonths")),("金额",State.Currency(State.Severance(person)))));
-                game.Button(parent,"confirm",Text("ui.fire.ok"),()=>{game.Cue("fire");game.ShowResult(game.LocalResult(s=>s.Fire(uid))!);});
+                game.Button(parent,"confirm",Text("ui.fire.ok"),()=>{game.Cue("fire");game.ActionFeedback(game.LocalResult(s=>s.Fire(uid))!);});
             }));
         }
         internal JsonNode? Chain(string id) => id=="ideo"?new JsonObject{["title"]=State.StoryText("ideo.page.chain"),["icon"]=State.StoryText("ideo.page.chainIcon")}:game.DisplayTables.Chain(id)??State.StoryChainInfo(id);
@@ -128,7 +141,7 @@ namespace Liandan.Shell
                 var eta=Text(left<=0?"ui.proj.check":kind=="ap"?"ui.proj.apOnly":rate>.01?"ui.proj.eta":"ui.proj.stalled",("月数",rate>0?Math.Ceiling(left/rate):0));
                 Label(card,Text("ui.proj.line",("类型",Def("KIND_NAME")[kind]!), ("进度",eta),("日期",Date(project,"due"))));
                 if(left>0 && Num(project,"due")-Num(Data,"t")<=Param("advice.proj.urgent"))Label(card,Text("ui.proj.late"),"bad");
-                game.Button(card,"push:"+uid,Text("ui.proj.push"),()=>{var result=game.LocalResult(s=>s.PushProject(uid));if(result!=null){game.State.FinishFocus("push:"+uid);game.ShowResult(result);}},left>0 && Num(Data,"ap")>=1);
+                game.Button(card,"push:"+uid,Text("ui.proj.push"),()=>{var result=game.LocalResult(s=>s.PushProject(uid));if(result!=null){game.State.FinishFocus("push:"+uid);game.ActionFeedback(result);}},left>0 && Num(Data,"ap")>=1);
             }
             var chains=Data["chains"]!.AsObject(); if(chains.Count>0)Heading(Text("ui.chain.log"));
             foreach(var row in chains.Select(pair=>pair.Value!).OrderBy(row=>Flag(row,"done")).ThenByDescending(row=>Num(row,"t"))){var info=Chain(row["id"]!.ToString()); Heading(info?["icon"]+" "+(info?["title"]??row["id"])+(Flag(row,"done")?" · "+Text("ui.chain.done"):""));foreach(var note in row["notes"]!.AsArray().Reverse())Label(list,Date(note!)+"   "+note!["text"]);}

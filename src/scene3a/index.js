@@ -75,6 +75,34 @@ export function createOffice(container) {
   const art = makeArt(k);
   stage.onFrame((dt, t, env) => { for (const m of k.nightMats) m[0].emissiveIntensity = m[1] + (m[2] - m[1]) * env.night; });   // 天黑以后：灯、屏幕、招牌、车灯亮起来
   const city = createCity(stage, k, PROPS, art.wide), room = createRoom(stage, k, PROPS, art, city), rain = makeRain(stage);
+  const portraits=new Map();
+  function portrait(id, role) {
+    const key=JSON.stringify([id,role,!!v.bci]);
+    if(portraits.has(key))return portraits.get(key);
+    const studio=new THREE.Scene();
+    studio.background=new THREE.Color('#394759');
+    const model=room.portraitModel(id,role);
+    studio.add(model,new THREE.HemisphereLight(0xffffff,0xffdfc8,1.6));
+    const keyLight=new THREE.DirectionalLight(0xfff4df,2.4);
+    keyLight.position.set(2,3,4);studio.add(keyLight);
+    const bounds=new THREE.Box3().setFromObject(model),height=bounds.max.y-bounds.min.y;
+    const focus=bounds.getCenter(new THREE.Vector3());focus.y+=height*.2;
+    const radius=height*.34,camera=new THREE.OrthographicCamera(-radius,radius,radius,-radius,.05,20);
+    camera.position.copy(focus).add(new THREE.Vector3(.65,.22,3).multiplyScalar(height));camera.lookAt(focus);
+    const size=128,rt=new THREE.WebGLRenderTarget(size,size);
+    rt.texture.colorSpace=THREE.SRGBColorSpace;
+    const renderer=stage.renderer,previous=renderer.getRenderTarget(),pixels=new Uint8Array(size*size*4);
+    try{
+      renderer.setRenderTarget(rt);renderer.render(studio,camera);renderer.readRenderTargetPixels(rt,0,0,size,size,pixels);
+    } finally {renderer.setRenderTarget(previous);rt.dispose();}
+    const canvas=document.createElement('canvas');canvas.width=canvas.height=size;
+    const ctx=canvas.getContext('2d'),frame=ctx.createImageData(size,size);
+    for(let y=0;y<size;y++)frame.data.set(pixels.subarray((size-1-y)*size*4,(size-y)*size*4),y*size*4);
+    ctx.putImageData(frame,0,0);
+    const url=canvas.toDataURL();
+    if(portraits.size>=128)portraits.delete(portraits.keys().next().value);
+    portraits.set(key,url);return url;
+  }
   let v = { mode: '' }, lastT = null, lastNight = null, titleDrift = false, cityOpts = null, detail = 1, wasBusy = false;
   // 换画质档：城市细节跟着变（手机档只留近处，极致档多一圈街区），贴图各向异性也跟着调
   const maxAniso = stage.renderer.capabilities.getMaxAnisotropy();
@@ -110,7 +138,7 @@ export function createOffice(container) {
     stage.setAlert(!!v.alert && mode === 'play');
   }
   return {
-    sync,
+    sync, portrait,
     play(name, data) { room.play(name, data); },
     lift: () => room.lift(),
     setInsets(i) { stage.setInsets(i); },

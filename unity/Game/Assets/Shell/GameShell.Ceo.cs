@@ -19,6 +19,7 @@ namespace Liandan.Shell
         JsonObject Connections => (JsonObject)(aiSettings["connections"] ??= new JsonObject());
         JsonObject Bindings => (JsonObject)(aiSettings["bindings"] ??= new JsonObject());
         string aiPath="", aiStatus="", editingKey="";
+        string talkDraft="";
         CeoTurn? ceoTurn;
         GameState? ceoOwner;
         int ceoMonth;
@@ -26,6 +27,7 @@ namespace Liandan.Shell
         bool restoredTurn;
         internal bool MockCeos {get;private set;}
         Autoplay? live;
+        Autoplay? auditDriver;
         internal string LiveSpeaker {get;private set;}="";
         internal bool CeoReady(string id) => ceoTurn?.CanTalk(id)==true;
         int WaitSeconds => Mathf.Clamp((int?)aiSettings["wait"]??(int)Tables.Parameter("ceo.wait"),(int)Tables.Parameter("ceo.waitMin"),(int)Tables.Parameter("ceo.waitMax"));
@@ -86,7 +88,7 @@ namespace Liandan.Shell
         ICeoProvider? ProviderFor(string? key,string id="",int month=0)
         {
             if (key==null || Connections[key] is not JsonObject c) return null;
-            if (MockCeos) return new MockCeoProvider();
+            if (MockCeos) return auditDriver?.MockProvider() ?? new MockCeoProvider();
             try {return new RemoteCeoProvider((string)c["type"]!,(string)c["address"]!,(string)c["model"]!,(string)c["cipher"]!,live?.Stats,id,month);}
             catch {return null;}
         }
@@ -209,35 +211,51 @@ namespace Liandan.Shell
             catch(RemoteCeoProvider.ProviderFailure error) {return Ai("failed")+" · "+error.Message;}
             catch {return Ai("failed")+" · "+Ai("net");}
         }
-        internal void CeoDetail(VisualElement card,string id)
+        internal void CeoDetail(VisualElement card,JsonObject ceo)
         {
-            Button(card,"ceo:"+id,Ai("opinion"),()=>Local("ceo:"+id,parent=>DrawCeoDetail(parent,id)));
+            string id=ceo["id"]!.ToString();
+            var button=Button(card,"ceo:"+id,"",()=>Local("ceo:"+id,parent=>DrawCeoDetail(parent,id)));
+            button.AddToClassList("ceo-detail");
+            button.tooltip=Ai("opinion");
+            var head=Box(button,"ceo-head");
+            Avatar(head,Look.Of(id,"biz"),36);
+            Label(head,ceo["style"]+" · "+ceo["opinion"],"ceo-opinion");
+            Label(button,ceo["recent"]!.ToString(),"ceo-recent");
         }
         void DrawCeoDetail(VisualElement parent,string id)
         {
             var c=View.CeoContext(id,"player","");
+            Avatar(parent,Look.Of(id,"biz"),68);
             Label(parent,c["company"]+" · "+Ai("opinion"),"heading");
             var opinion=View.Leaderboard(true).First(row=>row?["ceo"]?["id"]?.ToString()==id)!["ceo"]!["opinion"];
             Label(parent,opinion!.ToString());
             foreach(var entry in c["memories"]!.AsArray()) Label(parent,entry!["month"]+" · "+entry["text"]);
             foreach(var promise in c["pending"]!.AsArray()) Label(parent,Ai("pending")+" · "+DescribeTerms(promise!["offer"]!));
             if (ceoTurn?.CanTalk(id)==true || State.CurrentCeoMonth?["ceos"]?[id]?["talks"]?.AsArray().Count>0)
-                Button(parent,"talk:"+id,Ai("talk"),()=>Local("talk:"+id,target=>DrawTalk(target,id)));
+                Button(parent,"talk:"+id,Ai("talk"),()=>{
+                    talkDraft="";
+                    Local("talk:"+id,target=>DrawTalk(target,id),scroll:false);
+                });
         }
+        string TermTitle(JsonNode terms) => (string?)terms["kind"]=="intent"
+            ? Ai((int)terms["value"]! == 0 ? "intent":"invest") : Ai(terms["kind"]!.ToString());
         string DescribeTerms(JsonNode terms)
         {
             string kind=terms["kind"]!.ToString();
-            if(kind=="intent") return Ai((int)terms["value"]! == 0 ? "intent":"invest");
-            return Ai(kind)+" · "+Text("ceo."+kind+"Terms",("月",terms["months"]!),("值",terms["value"]!),("量",terms["quantity"]!));
+            if(kind=="intent") return TermTitle(terms);
+            return TermTitle(terms)+" · "+Text("ceo."+kind+"Terms",("月",terms["months"]!),("值",terms["value"]!),("量",terms["quantity"]!));
         }
-        void DrawTalk(VisualElement parent,string id)
+        void DrawTalk(VisualElement panel,string id)
         {
             var record=State.CurrentCeoMonth!["ceos"]![id]!;
             var talks=record["talks"]!.AsArray(); int max=State.CeoLimit("rounds");
-            Label(parent,Ai("talk")+" · "+View.CeoContext(id,"player","")["company"],"heading");
-            Label(parent,Text("ceo.rounds",("次数",talks.Count),("上限",max)));
+            Avatar(panel,Look.Of(id,"biz"),48);
+            Label(panel,Ai("talk")+" · "+View.CeoContext(id,"player","")["company"],"heading");
+            Label(panel,Text("ceo.rounds",("次数",talks.Count),("上限",max)));
+            var history=Scroll(panel);
             foreach(var (talk,index) in talks.Select((row,i)=>(row!,i)))
             {
+                var parent=Box(history,"card");
                 Label(parent,talk["player"]!.ToString());
                 if (!(bool)talk["hidden"]!)
                 {
@@ -250,15 +268,18 @@ namespace Liandan.Shell
                     bool declined=(string?)talk["status"]=="rejected";
                     bool open=(bool?)talk["accepted"]!=true && !declined && ceoTurn!.CanTalk(id);
                     Button(parent,"accept:"+index,Ai(declined?"rejected":(bool)talk["accepted"]!?"accepted":"accept"),()=>{ceoTurn!.Accept(id,index);Store.SaveGame(State);Draw();},open);
-                    if(open) Button(parent,"decline:"+index,Language.English?"Decline terms":"拒绝条款",()=>{
+                    if(open) Button(parent,"decline:"+index,UiCopy("decline"),()=>{
                         talk["status"]="rejected"; Store.SaveGame(State); Draw();
                     });
                 }
             }
-            var input=new TextField(Ai("input")) {name="ceo-input",maxLength=State.CeoLimit("message")}; parent.Add(input);
+            var composer=Box(panel,"composer");
+            var input=new TextField(Ai("input")) {name="ceo-input",maxLength=State.CeoLimit("message"),value=talkDraft}; composer.Add(input);
+            input.RegisterValueChangedCallback(e=>talkDraft=e.newValue);
             bool ready=ceoTurn!.CanTalk(id);
-            Button(parent,"send:"+id,ready?Ai("send"):Ai("thinking"),async ()=>{
-                var session=ceoTurn; var task=session.Talk(id,input.value,TimeSpan.FromSeconds(WaitSeconds)); Store.SaveGame(State); Draw();
+            Button(composer,"send:"+id,ready?Ai("send"):Ai("thinking"),async ()=>{
+                if(string.IsNullOrWhiteSpace(input.value)) return;
+                var session=ceoTurn; var task=session.Talk(id,input.value,TimeSpan.FromSeconds(WaitSeconds)); talkDraft=""; Store.SaveGame(State); Draw();
                 if (await task && ceoTurn==session) Store.SaveGame(State);
                 if(this && ScreenId=="local" && LocalId=="talk:"+id) Draw();
             },ready && talks.Count<max);
@@ -280,11 +301,26 @@ namespace Liandan.Shell
                     {
                         string reference=(string)line!["ref"]!;
                         string[] parts=reference.Split('/');
-                        var talk=parts.Length==3 ? months[parts[0].Replace("month-","")]?["ceos"]?[parts[1]]?["talks"]?.AsArray().FirstOrDefault(t=>(string?)t!["id"]==reference) : null;
+                        string sourceMonth=parts.Length==3 && parts[0].StartsWith("month-")?parts[0].Substring(6):"";
+                        var talk=sourceMonth!="" ? months[sourceMonth]?["ceos"]?[parts[1]]?["talks"]?.AsArray().FirstOrDefault(t=>(string?)t!["id"]==reference) : null;
+                        var card=Box(parent,"card");
+                        if(talk!=null)
+                        {
+                            var company=View.Snapshot["rivals"]!.AsArray().FirstOrDefault(c=>c!["id"]?.ToString()==parts[1])?["name"];
+                            var offer=talk["offer"];
+                            string topic=offer==null?Ai("talk"):TermTitle(offer);
+                            Label(card,UiCopy("agreement",company?.ToString()??Ai("talk"),topic,sourceMonth),"section");
+                            Label(card,talk["player"]!.ToString());
+                        }
+                        Label(card,Ai((string)line["status"]!));
+                        if(line["terms"]!=null) Label(card,DescribeTerms(line["terms"]!));
                         string reason=(string?)line["reason"]??"";
-                        if (reason=="无违约证据" && Language.English) reason="No evidence of breach";
-                        if (line["evidence"] is JsonValue citation) reason+=" · "+citation;
-                        Label(parent,reference+" "+talk?["player"]+" "+Ai((string)line["status"]!)+" "+(line["terms"]!=null ? DescribeTerms(line["terms"]!)+" " : "")+reason);
+                        if(reason!="") Label(card,reason=="无违约证据"?UiCopy("noBreach"):reason);
+                        if(line["evidence"] is JsonValue citation && r["evidence"]?[citation.ToString()] is JsonObject fact)
+                        {
+                            string key=fact["action"]?.ToString() switch {"leasePayment"=>"rent","headhunt"=>"playerHire","poach"=>"rivalHire",_=>""};
+                            if(key!="") Label(card,UiCopy(key));
+                        }
                     }
                 }
             }));

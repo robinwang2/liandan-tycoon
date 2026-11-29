@@ -2,7 +2,10 @@ Noto Sans SC 可变字体（NotoSansSC-VF.ttf）
 来源：本机 Windows 字体目录 C:\Windows\Fonts。
 © 2014-2021 Adobe (http://www.adobe.com/), with Reserved Font Name 'Source'.
 授权：SIL Open Font License 1.1。全文如下。
-当前使用默认字重，其他可变字重未经播放器验证。
+ShellFont 使用 Regular（400），粗体映射到 ShellFontBold（700）。两份静态字体保留完整字符集。
+可在此目录用 fontTools 重建，例如
+python -m fontTools.varLib.instancer NotoSansSC-VF.ttf wght=400 --update-name-table --no-recalc-timestamp -o NotoSansSC-Regular.ttf
+python -m fontTools.varLib.instancer NotoSansSC-VF.ttf wght=700 --update-name-table --no-recalc-timestamp -o NotoSansSC-Bold.ttf
 
 -----------------------------------------------------------
 SIL OPEN FONT LICENSE Version 1.1 - 26 February 2007

@@ -60,7 +60,7 @@ namespace Liandan.Shell
         private void Resize(){
             var rect=main.rootVisualElement.layout;width=Mathf.Max(1,rect.width);height=Mathf.Max(1,rect.height);
             diagonal=new Vector2(width,height).magnitude;
-            cols=Math.Max(1,(Screen.width+15)/16);rows=Math.Max(1,(Screen.height+15)/16);dx=width/cols;dy=height/rows;
+            cols=Mathf.CeilToInt(width/16);rows=Mathf.CeilToInt(height/16);dx=width/cols;dy=height/rows;
             mask=new float[(cols+1)*(rows+1)];jitter=new float[cols/2+1];strips.Clear();
             int band=65535/(cols+1)-1;
             for(int first=0;first<rows;first+=band)strips.Add(new Strip(first,Math.Min(rows-first,band),cols,rows,width,height,kind=="burn"));
@@ -82,7 +82,7 @@ namespace Liandan.Shell
         internal void Tick(){
             if(!Playing)return;
             var rect=main.rootVisualElement.layout;
-            if(width!=rect.width || height!=rect.height || cols!=(Screen.width+15)/16 || rows!=(Screen.height+15)/16){
+            if(width!=Mathf.Max(1,rect.width) || height!=Mathf.Max(1,rect.height)){
                 float previous=time;Resize();Replay(previous);canvas.MarkDirtyRepaint();
             }
             if(pinned)return;

@@ -174,7 +174,7 @@ namespace Liandan.Kernel
             List("hist").Add(new JsonArray(RoundJs(cash), FixedNumber(users, 1), RoundJs(Valuation())));
             if (t % P("news.every") == 0 && tables.News.Count > 0) News(Tx("news.paper", ("新闻", FormatNews((string)Pick(tables.News.ToArray())!))));
             RefreshCandidates();
-            ap = Js.Clamp(P("ap.base") + (A.N("mgmt") >= P("ap.mgmtLine") ? P("ap.mgmtBonus") : 0) + Mod("apAdd") + apNext, P("ap.min"), P("ap.max"));
+            ap = Js.Clamp(MonthlyActionPoints + apNext, P("ap.min"), P("ap.max"));
             apNext = 0;
         }
 

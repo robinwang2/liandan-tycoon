@@ -1,0 +1,283 @@
+{
+  "v": 1,
+  "rs": 1475954525,
+  "t": 1,
+  "founder": {
+    "name": "Robin",
+    "attrs": {
+      "tech": 7,
+      "cha": 7,
+      "mgmt": 6,
+      "biz": 7,
+      "net": 8,
+      "luck": 8
+    },
+    "traits": [
+      "phd",
+      "influencer",
+      "d_paloalto"
+    ],
+    "outfit": "turtleneck"
+  },
+  "co": {
+    "name": "Juniper AI",
+    "region": "bay",
+    "route": "model",
+    "track": "chat",
+    "office": 1,
+    "modelName": "June",
+    "logo": null,
+    "brand": "#ff6b4a"
+  },
+  "cash": 160.20000000000002,
+  "equity": 100,
+  "stage": 0,
+  "lastRaiseT": -9,
+  "raiseBoost": 0,
+  "ap": 1,
+  "apNext": 0,
+  "hype": 39.25,
+  "rep": 57.5,
+  "morale": 65,
+  "reg": 10,
+  "bubble": 35,
+  "burstT": 0,
+  "outage": 0,
+  "users": 3.3,
+  "fake": 0,
+  "quality": 28,
+  "ownModel": true,
+  "model": {
+    "cap": 38.11408877091505,
+    "bench": 38.11408877091505,
+    "ver": 1,
+    "name": "June-1",
+    "infl": 0
+  },
+  "E": 0,
+  "furnace": {
+    "on": true,
+    "data": "open",
+    "months": 0
+  },
+  "lastReleaseT": -9,
+  "upstream": "misan",
+  "apiIdx": 1,
+  "gpu": 8,
+  "gpuBase": 1.5,
+  "quotaBase": 50,
+  "quotaAdd": 0,
+  "quotaEarn": 0,
+  "staff": [
+    {
+      "uid": "e1",
+      "name": "Lily Cohen",
+      "role": "eng",
+      "skill": 6,
+      "quirk": null,
+      "salary": 4.4,
+      "since": 1
+    },
+    {
+      "uid": "e2",
+      "name": "Diego Müller",
+      "role": "eng",
+      "skill": 4,
+      "quirk": null,
+      "salary": 2.6,
+      "since": 1
+    }
+  ],
+  "cands": [
+    {
+      "uid": "e3",
+      "name": "Jenny Tanaka",
+      "role": "legal",
+      "skill": 6,
+      "quirk": "juan",
+      "salary": 4.2,
+      "since": 1
+    },
+    {
+      "uid": "e4",
+      "name": "Yuki Müller",
+      "role": "eng",
+      "skill": 5,
+      "quirk": null,
+      "salary": 3.5,
+      "since": 1
+    }
+  ],
+  "uid": 5,
+  "policies": {
+    "work": "965",
+    "price": "std",
+    "safety": "std"
+  },
+  "dirt": [],
+  "exposed": 0,
+  "exposedCrime": 0,
+  "hadDirt": false,
+  "perks": [],
+  "feats": [],
+  "sprint": null,
+  "projects": [],
+  "chains": {},
+  "flags": {},
+  "temp": [],
+  "rivals": [
+    {
+      "id": "openbi",
+      "name": "OpenBI",
+      "boss": "山姆·奥特慢",
+      "model": "GTP",
+      "budget": 6,
+      "trust": 0,
+      "moves": {},
+      "color": "#10a37f",
+      "off": 0.14439806248992682,
+      "drift": 0,
+      "cheat": 2,
+      "ver": 4,
+      "cap": 56.63113607137457,
+      "bench": 58.63113607137457,
+      "hype": 40,
+      "rel": 0,
+      "next": 3
+    },
+    {
+      "id": "misan",
+      "name": "厌世智能",
+      "boss": "达里欧",
+      "model": "Clod",
+      "budget": 6,
+      "trust": 3,
+      "moves": {},
+      "color": "#d97757",
+      "off": -0.7105209575966001,
+      "drift": 0,
+      "cheat": 0,
+      "ver": 3,
+      "cap": 55.77621705128804,
+      "bench": 55.77621705128804,
+      "hype": 40,
+      "rel": 0,
+      "next": 7
+    },
+    {
+      "id": "goggle",
+      "name": "Goggle 深矿",
+      "boss": "哈萨比萨",
+      "model": "Gemimi",
+      "budget": 6,
+      "trust": 1,
+      "moves": {},
+      "color": "#4285f4",
+      "off": -0.15193138178437948,
+      "drift": 0,
+      "cheat": 1,
+      "ver": 3,
+      "cap": 56.334806627100264,
+      "bench": 57.334806627100264,
+      "hype": 40,
+      "rel": 0,
+      "next": 6
+    },
+    {
+      "id": "xai",
+      "name": "叉AI",
+      "boss": "马一龙",
+      "model": "Grook",
+      "budget": 6,
+      "trust": -3,
+      "moves": {},
+      "color": "#555",
+      "off": -0.6231014160439372,
+      "drift": 0,
+      "cheat": 4,
+      "ver": 4,
+      "cap": 55.863636592840706,
+      "bench": 59.863636592840706,
+      "hype": 40,
+      "rel": 0,
+      "next": 5
+    },
+    {
+      "id": "deepsleep",
+      "name": "深度摸鱼",
+      "boss": "梁老板",
+      "model": "DeepSleep",
+      "budget": 6,
+      "trust": 2,
+      "moves": {},
+      "color": "#4d6bfe",
+      "off": -2.6561716506257653,
+      "drift": 0,
+      "cheat": 0,
+      "ver": 4,
+      "cap": 53.83056635825888,
+      "bench": 53.83056635825888,
+      "hype": 40,
+      "rel": 0,
+      "next": 7
+    },
+    {
+      "id": "bytejump",
+      "name": "字跳",
+      "boss": "张老板",
+      "model": "豆沙包",
+      "budget": 6,
+      "trust": 0,
+      "moves": {},
+      "color": "#fe2c55",
+      "off": -3.700639528222382,
+      "drift": 0,
+      "cheat": 3,
+      "ver": 3,
+      "cap": 52.78609848066226,
+      "bench": 55.78609848066226,
+      "hype": 40,
+      "rel": 0,
+      "next": 5
+    }
+  ],
+  "sched": [
+    {
+      "id": "chepole_1",
+      "at": 3
+    },
+    {
+      "id": "leather_rumor",
+      "at": 13
+    }
+  ],
+  "seen": {},
+  "q": [],
+  "fxq": [],
+  "log": [
+    {
+      "t": 1,
+      "msg": "🏠 Juniper AI 在湾区的车库里成立了。"
+    }
+  ],
+  "cd": {},
+  "last": {
+    "rev": 0,
+    "cost": 0,
+    "net": 0
+  },
+  "vam": null,
+  "streak": {
+    "profit": 0,
+    "x996": 0
+  },
+  "stats": {
+    "maxUsers": 0,
+    "raised": 0,
+    "events": 0
+  },
+  "hist": [],
+  "ach": [],
+  "over": null,
+  "ideoAt": 31
+}

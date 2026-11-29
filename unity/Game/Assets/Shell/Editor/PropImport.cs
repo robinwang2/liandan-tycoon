@@ -111,7 +111,7 @@ namespace Liandan.EditorTools
             public float widthDepthTolerance = 0, heightTolerance = 0;
         }
 
-        public override uint GetVersion() => 8;
+        public override uint GetVersion() => 9;
         void OnPreprocessTexture()
         {
             if (!InPackage) return;
@@ -267,6 +267,9 @@ namespace Liandan.EditorTools
                     break;
                 }
             }
+            var heights = policy.thresholds;
+            if (heights.Length != 3 || !(1 >= heights[0] && heights[0] > heights[1] && heights[1] > 0 && heights[2] == 0))
+                throw new InvalidDataException(assetPath + " requires two decreasing LOD thresholds and a persistent final LOD");
             var lods = new LOD[3];
             for (int level=0;level<lods.Length;level++)
             {

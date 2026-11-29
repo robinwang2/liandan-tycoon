@@ -46,8 +46,8 @@ namespace Liandan.Shell
                         int slot=0;
                         while(workers.Exists(other=>other.Group==group.Key && other.Slot==slot))slot++;
                         var seat=seats[slot<seats.Length?slot:active.level<5?0:slot%seats.Length];
-                        var look=boss?Look.Of("founder","eng"):Look.Of(id,roles[i]);
-                        string key=boss?id:$"{roles[i]}-{look.Style}-{(look.Glasses?1:0)}-{(look.Headphones?1:0)}";
+                        var look=boss?Look.Founder(outfit):Look.Of(id,roles[i]);
+                        string key=look.ModelKey;
                         var actor=AddModel(actorModels[key],id,team.transform,look);
                         seat.Apply(actor.transform);
                         w=new Worker(actor.transform,id,group.Key,slot,seat.pose=="sit" && (slot<seats.Length || active.level<5),

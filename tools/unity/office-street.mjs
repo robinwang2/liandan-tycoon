@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { createCity, loopPos } from '../../src/scene3a/city.js';
+import { createCity, loopPos, trafficLane } from '../../src/scene3a/city.js';
 import { startKind } from '../../src/scene3a/office.js';
 
 // Sample the web rounded rectangle at uniform travel distances, including the seam.
@@ -79,7 +79,7 @@ export function streetSnapshot(kit, props, art, region, level, district, L, stor
   });
   for (const batch of pedestrians) batch.removeFromParent();
   const hx = L.W / 2 + 3.4, hz = L.D / 2 + 3.4;
-  const lanes = [1.3,-1.5].map(off => lane(hx+3.8+off, hz+3.8+off, 2.2));
+  const lanes = [0,1].map(index => { const {a,b,radius}=trafficLane(hx,hz,index); return lane(a,b,radius); });
   for (const off of [0,.5,1]) lanes.push(lane(hx+8.8+off,hz+8.8+off,1.2));
   root.traverse(node => {
     if (node.isBatchedMesh) return;
@@ -105,5 +105,6 @@ export function streetSnapshot(kit, props, art, region, level, district, L, stor
   });
   for (const mesh of expanded) root.add(mesh);
   root.updateMatrixWorld(true);
-  return { root, cars, walkers, lanes, dispose: () => city.destroy() };
+  const local = row => Math.abs(row.x)-row.w/2 < limit && Math.abs(row.z)-row.d/2 < limit;
+  return { root, cars, walkers, lanes, obstacles: root.userData.obstacles.filter(local), grove: root.userData.grove.filter(local), dispose: () => city.destroy() };
 }

@@ -791,3 +791,8 @@ body.lang-en #ui { font-family: "Segoe UI", Arial, sans-serif; }
 .lang-en #ui .lb .nm { width: 128px; }
 .lang-en #ui .tabs .tab { flex: 1 1 auto; }
 .lang-en #ui .tabs .tab span { font-size: 10px; }
+
+#ui .left { bottom: auto; max-height: calc(100% - 98px); }
+#ui .left .scroll { flex: 0 1 auto; min-height: 0; overflow-y: auto; }
+.toast.change-notice { top: 82px; bottom: auto; pointer-events: none; }
+.cand .bd { overflow-wrap: anywhere; white-space: normal; }
