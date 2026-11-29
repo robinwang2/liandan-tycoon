@@ -110,6 +110,11 @@ namespace Liandan.Shell
         {
             if(active==null)return;
             motionTime+=dt;
+            if(title && !dragging && dt>0)
+            {
+                orbitTime+=dt;
+                Frame();
+            }
             StepLift(dt);
             if(pendingRelease && rideDuration<=0){releaseLeft=1.6f;pendingRelease=false;}
             heat=Mathf.Lerp(heat,targetHeat,1-Mathf.Exp(-dt*3));

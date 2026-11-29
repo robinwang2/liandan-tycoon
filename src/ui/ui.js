@@ -69,6 +69,7 @@ function rollName(wizard, field) {
   wizard.autoNames |= nameBits[field];
 }
 const TITLE_STAFF = ['res', 'eng', 'eng', 'ops', 'biz', 'legal', 'res'].map((role, i) => ({ id: 't' + i, role, mood: 60 + i * 5 }));
+const visualAudit = Boolean(import.meta.env?.DEV && typeof location !== 'undefined' && new URLSearchParams(location.search).has('visual-audit'));
 const brandLogo = (co, size) => (co?.logo ? logoSVG(co.logo, co.brand, size) : '🖥️');
 
 // ───────── 标题 / 建角 / 局外 ─────────
@@ -80,7 +81,7 @@ function title() {
   ${save ? `<button class="btn big" data-a="continue">${uh('ui.title.continue')}<small>${esc(playerName(save, 'coName'))} · ${G.dateStr(save.t)}</small></button>` : ''}
   ${!save && auto.status !== 'empty' ? '<small>'+uh('slots.'+auto.status)+'</small>' : ''}
   <button class="btn" data-a="slots">${uh('slots.title')}</button>${langButton()}<button class="btn" data-a="meta">${uh('ui.title.meta')}<small>${uh('ui.points', { 点数: meta.points })}</small></button><button class="btn" data-a="settings">${icon('settings', 18)}${uh('ui.title.settings')}</button></div>
-  ${office?.quality?.()?.igpu ? `<p class="gpu-tip">${uh('ui.title.igpu', { 显卡: esc(office.quality().gpu), 建议: uh('ui.gpuTip') })}</p>` : ''}
+  ${!visualAudit && office?.quality?.()?.igpu ? `<p class="gpu-tip">${uh('ui.title.igpu', { 显卡: esc(office.quality().gpu), 建议: uh('ui.gpuTip') })}</p>` : ''}
   <p class="fine">${uh('ui.title.fine')}<br>${uh('ui.title.record', { 次数: meta.runs, 最高分: meta.best })}</p></section>`;
 }
 const firstOf = (group, region) => TRAITS[group].find(t => !t.region || t.region === region).id;
@@ -991,10 +992,23 @@ export function boot(root, scene) {
     const p = ui.querySelector('[data-live="perf"]'); if (p) p.textContent = perfText();
   }, 500);
   if (import.meta.env?.DEV) window.__game = { get S() { return S; }, G, A, pump, render, office, audio };   // 仅开发模式：调试用
-  if (import.meta.env.DEV && new URLSearchParams(location.search).has('visual-audit')) {
+  if (visualAudit) {
     window.loadVisualScene = (snapshot, scene, language) => {
       setLang(language);
       resetView();
+      if (scene.screen === 'title') {
+        if (snapshot) G.saveGame(unmark(snapshot));
+        S = null;
+        V.screen = 'title';
+        V.dlg = V.res = V.dialogView = null;
+        office.debug.stage.st.capture = scene.camera;
+        office.debug.stage.st.lapse = 0;
+        render();
+        office.debug.stage.setTime(16.4, 0, false);
+        office.debug.stage.setWeather('clear');
+        office.debug.stage.refreshSky();
+        return 0;
+      }
       S = unmark(snapshot);
       V.screen = 'play'; V.ltab = 'rd'; V.rtab = 'board';
       V.dlg = V.res = V.dialogView = null;

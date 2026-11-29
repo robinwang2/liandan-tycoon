@@ -61,15 +61,31 @@ namespace Liandan.Shell
             {
                 var scene=entry!;
                 string id=scene["id"]!.ToString();
-                var save=Path.Combine(Path.GetDirectoryName(file)!,scene["save"]!.ToString());
-                game.State=new GameState(JsonNode.Parse(File.ReadAllText(save))!.AsObject(),game.Tables);
-                game.Seed=(int)manifest["seed"]!;
-                game.Tab="rd";game.Side="board";
-                game.Pump();
+                bool isTitle=scene["screen"]?.ToString()=="title";
+                var saveName=scene["save"]?.ToString()??"";
                 var action=scene["action"]!.ToString();
-                if(action!="")game.Act(action);
-                if(game.ScreenId!=(action==""?"main":"event") || game.State.Snapshot["t"]!.ToString()!=scene["month"]!.ToString())
-                    throw new InvalidDataException("Unexpected capture state: "+id);
+                game.Seed=(int)manifest["seed"]!;
+                if(isTitle)
+                {
+                    if(saveName!="")
+                    {
+                        var save=Path.Combine(Path.GetDirectoryName(file)!,saveName);
+                        var stored=new GameState(JsonNode.Parse(File.ReadAllText(save))!.AsObject(),game.Tables);
+                        game.Store.SaveGame(stored);
+                    }
+                    game.Title();
+                    if(game.ScreenId!="title") throw new InvalidDataException("Unexpected capture state: "+id);
+                }
+                else
+                {
+                    var save=Path.Combine(Path.GetDirectoryName(file)!,saveName);
+                    game.State=new GameState(JsonNode.Parse(File.ReadAllText(save))!.AsObject(),game.Tables);
+                    game.Tab="rd";game.Side="board";
+                    game.Pump();
+                    if(action!="")game.Act(action);
+                    if(game.ScreenId!=(action==""?"main":"event") || game.State.Snapshot["t"]!.ToString()!=scene["month"]!.ToString())
+                        throw new InvalidDataException("Unexpected capture state: "+id);
+                }
                 yield return null;
                 yield return null;
                 var c=scene["camera"]!;
@@ -91,22 +107,30 @@ namespace Liandan.Shell
                 var boxes=new JsonObject();
                 if(auditCamera.rect!=new Rect(0,0,1,1)) errors.Add("Office camera does not cover the screen");
                 foreach(var (key,cls) in new[]{("top","bar"),("left","left"),("right","right"),("focus","tutorial"),
-                    ("ticker","ticker"),("furnace","furnace-widget"),("product","product-widget"),("save","save-corner"),("modal","panel")})
+                    ("ticker","ticker"),("furnace","furnace-widget"),("product","product-widget"),("save","save-corner"),("modal","panel"),
+                    ("titleHeading","title-heading"),("titleButtons","title-buttons"),("titlePrimary","title-primary"),("titleFine","title-fine")})
                 {
                     var element=game.Root.Q(className:cls);
                     if(element==null){boxes[key]=null;continue;}
                     boxes[key]=ScreenBox(element.worldBound);
                 }
                 var fonts=new JsonObject();
-                foreach(var (key,cls) in new[]{("action","action-desc"),("rank","rank-model"),("focus","focus-body"),("ticker","ticker"),("dialog","sprint-copy"),("choice","choice-note")})
+                foreach(var (key,cls) in new[]{("action","action-desc"),("rank","rank-model"),("focus","focus-body"),("ticker","ticker"),("dialog","sprint-copy"),("choice","choice-note"),("titleFine","title-fine-text")})
                 {
                     var label=game.Root.Q<TextElement>(className:cls);
                     fonts[key]=label==null?null:JsonValue.Create(label.resolvedStyle.fontSize*AuditSize.y/game.Root.worldBound.height);
                 }
+                var titleSlot=isTitle?game.Root.Q<Button>("slots"):null;
+                fonts["titleButton"]=titleSlot==null?null:JsonValue.Create(titleSlot.resolvedStyle.fontSize*AuditSize.y/game.Root.worldBound.height);
                 var anchors=new JsonArray();
                 var headings=new JsonObject();
                 var portraits=new JsonObject();
-                if(action=="")
+                if(isTitle)
+                {
+                    headings["title"]=HeadingSample(game.Root.Q<Label>(className:"title-heading"));
+                    headings["start"]=HeadingSample(game.Root.Q<Button>("new"));
+                }
+                else if(action=="")
                 {
                     if(game.Root.Q<Button>("side:diplomacy")==null)errors.Add("Missing diplomacy tab");
                     foreach(var (key,cls) in new[]{("action","action-name"),("cash","metric-value"),("company","rank-company")})
@@ -134,7 +158,8 @@ namespace Liandan.Shell
                 }
                 SaveAuditPng(id);
                 File.WriteAllText(Path.Combine(shots,id+".json"),new JsonObject{
-                    ["anchors"]=anchors,["boxes"]=boxes,["fonts"]=fonts,["headings"]=headings,["portraits"]=portraits,["sceneVisible"]=VisibleScene((int)limits["maxUiAlpha"]!),["month"]=game.State.Snapshot["t"]!.DeepClone(),["rng"]=game.State.Snapshot["rs"]!.DeepClone(),
+                    ["anchors"]=anchors,["boxes"]=boxes,["fonts"]=fonts,["headings"]=headings,["portraits"]=portraits,["sceneVisible"]=VisibleScene((int)limits["maxUiAlpha"]!),
+                    ["month"]=isTitle?0:game.State.Snapshot["t"]!.DeepClone(),["rng"]=isTitle?0:game.State.Snapshot["rs"]!.DeepClone(),
                     ["errors"]=new JsonArray(errors.Select(msg=>(JsonNode)JsonValue.Create(msg)!).ToArray())
                 }.ToJsonString());
                 if(errors.Count!=0)throw new InvalidOperationException(string.Join("\n",errors));

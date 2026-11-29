@@ -73,8 +73,23 @@ namespace Liandan.Shell
         Layout active=null!;
         public int Floors => active.floors;
         object? currentSession;
-        bool ownModel,title;
+        bool ownModel,title,dragging;
         Rect viewport=new Rect(0,0,1,1);
+        Material? skyMaterial;
+
+        internal void AttachSky()
+        {
+            var shader=Resources.Load<Shader>("OfficeSky");
+            view.backgroundColor=new Color(.14f,.34f,.64f);
+            if(!shader)return;
+            if(skyMaterial)Release(skyMaterial);
+            skyMaterial=new Material(shader);
+            var skybox=view.GetComponent<Skybox>() ?? view.gameObject.AddComponent<Skybox>();
+            skybox.material=skyMaterial;
+            view.clearFlags=CameraClearFlags.Skybox;
+        }
+
+        internal void SetDragging(bool active) => dragging=active;
 
         public void Initialize(Camera camera)
         {
@@ -269,7 +284,7 @@ namespace Liandan.Shell
             bool changed=active!=layout || !sameSession;
             bool ride=changed && sameSession && active!=null && active.region==region && active.level==level && active.floor!=floor;
             float previousLift=liftFloor,previousTarget=cameraTarget,previousHeight=cameraHeight;
-            if(!sameSession){ClearPortraits();motionTime=0;orbit=0;zoom=1;pan=Vector3.zero;}
+            if(!sameSession){ClearPortraits();motionTime=0;orbitTime=0;orbit=0;zoom=1;pan=Vector3.zero;dragging=false;}
             currentSession=session;
             title=titleView;
             targetHeat=own?Mathf.Clamp01(heat):0;
@@ -331,14 +346,16 @@ namespace Liandan.Shell
             float h=lift!=null?cameraHeight:active.h;
             float halfHeight=.5f*Mathf.Max(diag/(viewport.width*view.aspect),
                 (diag*Mathf.Sin(el)+(h+3.4f)*Mathf.Cos(el))/viewport.height)/.9f/(title?.76f:1f)/zoom;
-            var target=pan+Vector3.up*((lift!=null?cameraTarget:active.target)+(title?5:0));
+            float targetY=(lift!=null?cameraTarget:active.target)+(title?5:0);
+            var target=pan+Vector3.up*targetY;
             float fov=title?28:22, distance=halfHeight/Mathf.Tan(fov*Mathf.Deg2Rad*.5f);
-            float az=Mathf.PI/4+orbit;
+            float idleOrbit=title?Mathf.Sin(orbitTime*.07f)*.4f:0f;
+            float az=Mathf.PI/4+orbit+idleOrbit;
             var eye=new Vector3(Mathf.Sin(az)*Mathf.Cos(el),Mathf.Sin(el),-Mathf.Cos(az)*Mathf.Cos(el));
             SetCamera(target+eye*distance,target,fov,Mathf.Max(8,distance*.2f),2400,viewport.center);
         }
 
-        float orbit,zoom=1;
+        float orbit,orbitTime,zoom=1;
         Vector3 pan;
         internal void SetCamera(Vector3 position,Vector3 target,float fov,float near,float far,Vector2 center)
         {
@@ -366,7 +383,8 @@ namespace Liandan.Shell
         {
             if(translate)
             {
-                float perPixel=2*Vector3.Dot(pan+Vector3.up*active.target-view.transform.position,view.transform.forward)
+                float targetY=(lift!=null?cameraTarget:active.target)+(title?5:0);
+                float perPixel=2*Vector3.Dot(pan+Vector3.up*targetY-view.transform.position,view.transform.forward)
                     *Mathf.Tan(view.fieldOfView*Mathf.Deg2Rad/2)/height;
                 pan=Vector3.ClampMagnitude(pan+(-view.transform.right*delta.x+view.transform.up*delta.y)*perPixel,12);
                 Frame();
@@ -395,6 +413,8 @@ namespace Liandan.Shell
             ClearRoom();
             foreach(var mat in materials.Values)Release(mat);
             foreach(var tex in textures.Values)Release(tex);
+            if(skyMaterial)Release(skyMaterial);
+            skyMaterial=null;
         }
     }
 }

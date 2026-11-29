@@ -33,6 +33,7 @@ namespace Liandan.Shell
                 RenderSettings.ambientSkyColor=new Color(.48f,.54f,.62f);
                 RenderSettings.ambientEquatorColor=new Color(.36f,.37f,.4f);
                 RenderSettings.ambientGroundColor=new Color(.24f,.21f,.19f);
+                office.AttachSky();
                 return camera;
             }
             var material = GameShell.Required<Material>("Whitebox");

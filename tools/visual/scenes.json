@@ -89,6 +89,34 @@
           0.5
         ]
       }
+    },
+    {
+      "id": "title",
+      "screen": "title",
+      "save": "garage-january.json",
+      "month": 0,
+      "action": "",
+      "camera": {
+        "projection": "perspective",
+        "target": [
+          0,
+          6.08,
+          0
+        ],
+        "position": [
+          50.846542,
+          31.516481,
+          50.846542
+        ],
+        "zoom": 1,
+        "fov": 28,
+        "near": 15.254852,
+        "far": 2400,
+        "center": [
+          0.696,
+          0.5
+        ]
+      }
     }
   ]
 }

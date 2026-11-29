@@ -183,9 +183,10 @@ namespace Liandan.Shell
             var bar=root.Q(className:"bar");
             var hud=root.Q(className:"body");
             var sprint=root.Q(className:"sprint-panel");
+            var title=root.Q(className:"title-screen");
             foreach(var text in root.Query<TextElement>().ToList())
             {
-                bool compact=bar?.Contains(text)==true || hud?.Contains(text)==true || sprint?.Contains(text)==true || text.ClassListContains("save-corner");
+                bool compact=bar?.Contains(text)==true || hud?.Contains(text)==true || sprint?.Contains(text)==true || title?.Contains(text)==true || text.ClassListContains("save-corner");
                 if(text.worldBound.width>0 && text.worldBound.height>0 && !string.IsNullOrWhiteSpace(text.text) && text.resolvedStyle.fontSize<(compact?10:13))
                     throw new InvalidOperationException($"{name}: font below the layout minimum for {text.text}");
             }

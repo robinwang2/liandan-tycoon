@@ -103,7 +103,7 @@ namespace Liandan.Shell
         }
         private void DrawMenu(VisualElement panel){Label(panel,Text("ui.menu.title"),"heading");var slot=State==null?Store.Inspect(0):null;
             Button(panel,"resume",Language.Tr("继续"),()=>{if(State!=null)Page("main");else LoadSlot(slot!);},State!=null || slot?.State!=null);
-            Button(panel,"new",Text("ui.title.new"),NewWizard); Button(panel,"meta",Text("ui.meta.shop"),()=>Page("meta")); Button(panel,"ach",Text("ui.meta.ach"),()=>Page("ach"));Button(panel,"ends",Text("ui.meta.ends"),()=>Page("ends"));
+            Button(panel,"new",Text("ui.title.new"),NewWizard); Button(panel,"meta",Text("ui.meta.shop"),()=>{metaReturn="menu";Page("meta");}); Button(panel,"ach",Text("ui.meta.ach"),()=>Page("ach"));Button(panel,"ends",Text("ui.meta.ends"),()=>Page("ends"));
             Button(panel,"settings",Text("ui.set.h"),OpenSettings);Button(panel,"title",Text("ui.end.title"),Title);Button(panel,"quit",Language.Tr("退出游戏"),()=>Application.Quit());}
         private void DrawCatalogue(VisualElement panel){var ends=ScreenId=="ends";var catalogue=DisplayTables.Definition(ends?"ENDINGS":"ACHIEVEMENTS").AsObject();var known=Meta[ScreenId]!.AsObject();Label(panel,Text("ui.meta."+ScreenId)+"   "+known.Count+" / "+catalogue.Count,"heading");var body=Scroll(panel);
             foreach(var pair in catalogue){bool unlocked=known.ContainsKey(pair.Key);var row=pair.Value!;
@@ -153,7 +153,7 @@ namespace Liandan.Shell
             theme=next;Root.AddToClassList("theme-"+next);ThemeChanged?.Invoke(next);
             if(audible)Cue(next=="cold"?"freeze":FxKind(next));
         }
-        private void OnDestroy(){ClearSlotImages();ceoTurn?.Dispose();ceoTurn=null;Transition?.Stop();auditDriver?.ReleaseAuditTargets();audit?.Dispose();if(soundSource!=null)soundSource.Stop();if(soundClip!=null)Destroy(soundClip);foreach(var texture in textures.Values)Destroy(texture);}
+        private void OnDestroy(){ClearSlotImages();if(titleScrim!=null)Destroy(titleScrim);ceoTurn?.Dispose();ceoTurn=null;Transition?.Stop();auditDriver?.ReleaseAuditTargets();audit?.Dispose();if(soundSource!=null)soundSource.Stop();if(soundClip!=null)Destroy(soundClip);foreach(var texture in textures.Values)Destroy(texture);}
         private bool NavigateBack(){
             if(Controls.TryGetValue("back",out var back)) back();
             else if(Controls.TryGetValue("close",out var close)) close();

@@ -258,3 +258,69 @@
 .widget-status, .widget-detail { font-size: 10.5px; color: #b3bdcd; }
 .widget-status { margin-left: 3px; flex-shrink: 1; white-space: normal; }
 .widget-detail { white-space: normal; }
+
+/* Title screen: cinematic floating layout matching the web homepage. */
+.title-scrim { position: absolute; left: 0; right: 0; top: 0; bottom: 0; -unity-background-scale-mode: stretch-to-fill; }
+.title-layer { position: absolute; left: 0; right: 0; top: 0; bottom: 0; justify-content: center; align-items: flex-start; padding-left: 5%; }
+.title-screen { width: 430px; max-width: 90%; }
+.shell .title-heading {
+    margin: 0; padding: 0; font-size: 76px; -unity-font-style: bold;
+    color: #f4cc7b; letter-spacing: 3px; white-space: normal;
+    text-shadow: 0 3px 16px rgba(0, 0, 0, .55);
+}
+.english .title-heading { letter-spacing: 1px; }
+.shell .title-sub {
+    margin: 12px 0 24px; padding: 0; font-size: 12px; color: var(--ink);
+    letter-spacing: 2px; white-space: normal; text-shadow: 0 2px 8px rgba(0, 0, 0, .68);
+}
+.title-buttons { align-items: flex-start; margin-top: 0; }
+.title-btn-row { flex-direction: row; width: 246px; margin-bottom: 10px; }
+.shell .title-screen .title-btn {
+    width: 246px; min-height: 45px; margin: 0 0 10px; padding: 11px 18px;
+    border-width: 1px; border-color: rgba(255, 255, 255, .20); border-radius: 10px;
+    background-color: var(--glass-soft); color: var(--ink);
+    font-size: 13px; -unity-font-style: bold; -unity-text-align: middle-left;
+    align-items: flex-start; justify-content: center;
+}
+.shell .title-screen .title-btn:hover {
+    background-color: var(--surface); border-color: rgba(242, 196, 109, .55); color: #ffffff;
+}
+.shell .title-screen .title-btn:active {
+    background-color: var(--base); border-color: var(--gold); color: var(--gold);
+}
+.shell .title-screen .title-btn:focus { border-color: var(--gold); }
+.shell .title-screen .title-btn.title-primary {
+    min-height: 48px; padding: 12px 18px; font-size: 15px;
+    background-color: var(--gold); border-color: var(--gold); color: #0c0f16;
+}
+.shell .title-screen .title-btn.title-primary:hover {
+    background-color: #fad78c; border-color: #ffe1a3; color: #0c0f16;
+}
+.shell .title-screen .title-btn.title-primary:active {
+    background-color: #c99543; border-color: var(--gold); color: #0c0f16;
+}
+.shell .title-screen .title-btn.title-multiline { padding: 10px 18px; min-height: 61px; }
+.shell .title-screen .title-btn.title-continue {
+    min-height: 64px; padding: 10px 18px;
+    background-color: var(--glass); border-color: rgba(242, 196, 109, .32);
+}
+.shell .title-screen .title-btn.title-continue:hover {
+    background-color: var(--surface); border-color: var(--gold);
+}
+.shell .title-screen .title-btn-row > .title-btn { width: auto; flex-grow: 1; flex-basis: 0; margin-bottom: 0; }
+.shell .title-screen .title-btn-row > .title-lang { flex-grow: 0; flex-basis: auto; width: 92px; margin-right: 10px; -unity-text-align: middle-center; align-items: center; }
+.shell .title-screen .title-btn.icon-button { flex-direction: row; align-items: center; justify-content: flex-start; }
+.shell .title-screen .title-btn .button-glyph { margin-right: 7px; }
+.shell .title-screen .title-btn .button-caption { font-size: 13px; -unity-font-style: bold; color: var(--ink); }
+.shell .title-screen .title-btn:active .button-caption { color: var(--gold); }
+.shell .title-screen .title-btn-main { font-size: 13px; -unity-font-style: bold; color: var(--ink); margin: 0; padding: 0; white-space: normal; }
+.shell .title-screen .title-continue .title-btn-main { font-size: 15px; }
+.shell .title-screen .title-btn-sub { font-size: 11px; -unity-font-style: normal; color: #9aa4b5; margin: 2px 0 0; padding: 0; white-space: normal; }
+.shell .title-screen .title-btn:active .title-btn-main { color: var(--gold); }
+.shell .title-screen .title-btn-last { margin-bottom: 0; }
+.shell .title-screen .title-warning { margin: 0 0 10px; padding: 6px 10px; font-size: 12px; color: #ffd38a; background-color: rgba(60, 40, 8, .65); border-width: 1px; border-color: rgba(242, 196, 109, .35); border-radius: 8px; }
+.shell .title-fine {
+    align-self: flex-start; max-width: 410px; margin: 26px 0 11px; padding: 10px 14px;
+    background-color: var(--glass); border-width: 1px; border-color: rgba(255, 255, 255, .10); border-radius: 14px;
+}
+.shell .title-fine-text { font-size: 10.5px; color: #9aa4b5; white-space: normal; margin: 0; padding: 0; -unity-paragraph-spacing: 3px; }

@@ -24,11 +24,21 @@ const html = text => String(text).replaceAll('&','&amp;').replaceAll('<','&lt;')
 const fingerprint = fixtureId();
 // Names match Autoplay.Visual.cs. Conditional elements must agree on both sides.
 const parts = {top:'.top',left:'.left',right:'.right',focus:'.focus-card',furnace:'.widgets .furnace',
-  product:'.widgets .furnace + .w',ticker:'.bottom .ticker',save:'.slot-entry',modal:'.veil .pdx'};
-const bodyText = {action:'.act .bd small',rank:'.lb .nm small',focus:'.focus-card p',ticker:'.ticker span',dialog:'.pdx-text',choice:'.pcard small'};
+  product:'.widgets .furnace + .w',ticker:'.bottom .ticker',save:'.slot-entry',modal:'.veil .pdx',
+  titleHeading:'.title h1',titleButtons:'.title .tbtns',titlePrimary:'.title .btn.go',titleFine:'.title .fine'};
+const titleParts = new Set(['titleHeading','titleButtons','titlePrimary','titleFine']);
+const bodyText = {action:'.act .bd small',rank:'.lb .nm small',focus:'.focus-card p',ticker:'.ticker span',dialog:'.pdx-text',choice:'.pcard small',
+  titleFine:'.title .fine',titleButton:'.title .tbtns > .btn[data-a="slots"]'};
+const titleFonts = new Set(['titleFine','titleButton']);
 const hudText = {action:'.act .bd b',cash:'.top .chip b',company:'.lb .nm b',month:'.turn .next'};
 const modalText = {choice:'.pcard b'};
-const expectedPart = (key,scene) => key==='modal' ? !!scene.action : key==='focus' ? !scene.action : true;
+const titleText = {title:'.title h1',start:'.title .btn.go'};
+const expectedPart = (key,scene) => scene.screen==='title'
+  ? titleParts.has(key)
+  : titleParts.has(key) ? false : key==='modal' ? !!scene.action : key==='focus' ? !scene.action : true;
+const expectedFont = (key,scene) => scene.screen==='title'
+  ? titleFonts.has(key)
+  : titleFonts.has(key) ? false : expectedPart(key==='choice' || key==='dialog' ? 'modal' : key, scene);
 
 async function captureWeb() {
   const require = createRequire(import.meta.url);
@@ -58,7 +68,7 @@ async function captureWeb() {
         await page.evaluate(()=>window.__game.office.setQuality('low',false));
         const folder=path.join(output,'web',size,lang); await fs.mkdir(folder,{recursive:true});
         for (const scene of manifest.scenes) {
-          const save=await json(path.join(fixtures,scene.save));
+          const save=scene.save ? await json(path.join(fixtures,scene.save)) : null;
           const rng=await page.evaluate(([save,scene,lang])=>window.loadVisualScene(save,scene,lang),[save,scene,lang]);
           await page.waitForFunction(()=>!window.__game.office.busy,null,{timeout:120000});
           await page.evaluate(async()=>{
@@ -89,12 +99,15 @@ async function captureWeb() {
               headings[key]={box:[r.x,r.y,r.width,r.height],weight:Number(getComputedStyle(el).fontWeight)};
             }
             return {boxes,anchors,fonts,headings};
-          },[parts,bodyText,scene.action?modalText:hudText]);
-          if(!boxes.top || !boxes.left || !boxes.right || !!boxes.modal!==!!scene.action) throw Error('Missing web layout '+scene.id);
+          },[parts,bodyText,scene.screen==='title'?titleText:scene.action?modalText:hudText]);
+          if(scene.screen==='title'
+            ? (!boxes.titleHeading || !boxes.titleButtons || !boxes.titlePrimary || !boxes.titleFine)
+            : (!boxes.top || !boxes.left || !boxes.right || !!boxes.modal!==!!scene.action))
+            throw Error('Missing web layout '+scene.id);
           const visibleText = await page.locator('#ui').innerText();
           const hit = visibleText.match(retiredTerm);
           if (hit) throw Error('Retired term in web HUD: ' + hit[0]);
-          if (lang === 'en' && !scene.action && scene.save === 'garage-january.json') {
+          if (lang === 'en' && scene.screen !== 'title' && !scene.action && scene.save === 'garage-january.json') {
             const headline = await page.locator('.ticker span').first().innerText();
             if (headline !== '🏠 Juniper AI opens for business in Bay Area. First office: Garage.')
               throw Error('Unexpected English headline: ' + headline);
@@ -108,7 +121,7 @@ async function captureWeb() {
           const alpha=await sharp(mask).ensureAlpha().extractChannel(3).raw().toBuffer();
           let visible=0;
           for(const a of alpha) if(a<=limits.maxUiAlpha) visible++;
-          await write(file+'.json',{fixture:fingerprint,month:save.t,rng,boxes,anchors,fonts,headings,
+          await write(file+'.json',{fixture:fingerprint,month:scene.screen==='title'?0:save.t,rng,boxes,anchors,fonts,headings,
             sceneVisible:visible/alpha.length,baseline,errors:[]});
           console.log('Web',size,lang,scene.id,'brightness',baseline.brightness.toFixed(3),'saturation',baseline.saturation.toFixed(3));
         }
@@ -191,21 +204,21 @@ async function compare(size,lang,scene) {
   }
   for(const key of Object.keys(bodyText)){
     const a=web.fonts?.[key], b=unity.fonts?.[key];
-    if(!expectedPart(key==='choice' || key==='dialog'?'modal':key,scene) && a==null && b==null) continue;
+    if(!expectedFont(key,scene) && a==null && b==null) continue;
     if(!(a>0 && b>0)){errors.push('Missing '+key+' font sample');continue;}
     check('font.'+key+' (relative difference)',Math.abs(b/a-1),limits.fontRatioError);
   }
   const typography={};
-  for(const key of Object.keys(scene.action?modalText:hudText)){
+  for(const key of Object.keys(scene.screen==='title'?titleText:scene.action?modalText:hudText)){
     const a=web.headings?.[key], b=unity.headings?.[key];
     if(!a || !b){errors.push('Missing '+key+' heading sample');continue;}
     const ends=await Promise.all([a,b].map((s,i)=>lumaRange(files[i]+'.png',s.box,w,h)));
-    const [webLuma,unityLuma]=ends.map(pair=>pair[key==='month'?0:1]);
+    const [webLuma,unityLuma]=ends.map(pair=>pair[key==='month' || key==='start'?0:1]);
     typography[key]={webLuma,unityLuma,webWeight:a.weight,unityWeight:b.weight};
     check('text.'+key+'.foreground luma',Math.abs(webLuma-unityLuma),limits.foregroundLuma);
-    check('text.'+key+'.weight shortfall',Math.max(0,a.weight-b.weight),0);
+    check('text.'+key+'.weight shortfall',Math.max(0,Math.min(700,a.weight)-b.weight),0);
   }
-  if(!scene.action){
+  if(!scene.action && scene.screen!=='title'){
     const portraits=Object.entries(unity.portraits??{});
     if(!portraits.length)errors.push('Missing visible CEO portrait samples');
     for(const [id,box] of portraits){

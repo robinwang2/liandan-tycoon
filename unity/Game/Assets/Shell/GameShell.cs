@@ -48,6 +48,28 @@ namespace Liandan.Shell
         private Office? office;
         private bool officeRelease;
         private static readonly string[] TitleRoles={"res","eng","eng","ops","biz","legal","res"};
+        private static readonly string[] TitleStaffIds={"t0","t1","t2","t3","t4","t5","t6"};
+        private static readonly float[] TitleStaffMoods={60,65,70,75,80,85,90};
+        private Texture2D? titleScrim;
+        private Texture2D TitleScrimTexture()
+        {
+            if (titleScrim != null) return titleScrim;
+            const int width = 256;
+            var texture = new Texture2D(width, 1, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Bilinear };
+            var pixels = new Color[width];
+            for (int i = 0; i < width; i++)
+            {
+                float u = i / (float)(width - 1);
+                float alpha = u < .28f ? Mathf.Lerp(.82f, .55f, u / .28f)
+                    : u < .50f ? Mathf.Lerp(.55f, .12f, (u - .28f) / .22f)
+                    : u < .62f ? Mathf.Lerp(.12f, 0f, (u - .50f) / .12f)
+                    : 0f;
+                pixels[i] = new Color(6f / 255f, 9f / 255f, 14f / 255f, alpha);
+            }
+            texture.SetPixels(pixels);
+            texture.Apply(false, true);
+            return titleScrim = texture;
+        }
         internal double RandomValue() => GameState.NextRandom(ref Seed);
         internal static double Number(JsonNode value) => double.Parse(value.ToString(), System.Globalization.CultureInfo.InvariantCulture);
         internal string Text(string key, params (string, object)[] vars) => DisplayTables.Text(key, ScreenId == "wizard" ? Wizard.Region == "bay" : State?.Company.Region == "bay", vars);
@@ -160,7 +182,7 @@ namespace Liandan.Shell
                 click();
             }
             var button = new Button(Press) { name = id, text = text, enableRichText = false }; parent.Add(button); button.SetEnabled(enabled);
-            if (enabled && (group is "option" or "act" or "tab" or "side" or "advance" || ScreenId=="local" && group=="confirm"))
+            if (enabled && (group is "option" or "act" or "tab" or "side" or "advance" || ScreenId=="title" || ScreenId=="local" && group=="confirm"))
                 button.RegisterCallback<PointerEnterEvent>(_=>Cue("hover"));
             if (selected) button.AddToClassList("selected"); if (enabled) Controls.Add(id, Press);
             return button;
@@ -291,7 +313,7 @@ namespace Liandan.Shell
                 office!.Show(Wizard.Region,1,Wizard.District,Wizard.Track,-1,Wizard.OwnModel?1:0,Array.Empty<string>(),Wizard.OwnModel,
                     outfit:Wizard.Outfit,session:Wizard,animateRacks:false);
             else if(State==null)
-                office!.Show("bay",3,"","",-1,4,TitleRoles,titleView:true);
+                office!.Show("bay",3,"","",-1,4,TitleRoles,titleView:true,ids:TitleStaffIds,moods:TitleStaffMoods);
             else
             {
                 var snapshot=State.Snapshot;
@@ -314,7 +336,36 @@ namespace Liandan.Shell
                 if(officeRelease && own)office.PlayRelease();
             }
             officeRelease=false;
-            if(ScreenId!="main")office!.Viewport(new Rect(0,0,1,1));
+            if(ScreenId!="main" && ScreenId!="title")office!.Viewport(new Rect(0,0,1,1));
+        }
+
+        private void FrameTitle(VisualElement card)
+        {
+            var bounds=card.worldBound;
+            var root=Root.worldBound;
+            if(card.panel==null || bounds.width<=0 || root.width<=0 || root.height<=0)return;
+            float pad=8f/shellPanel.scale;
+            float xMin=Mathf.Min(bounds.xMax+pad,root.xMax-160f/shellPanel.scale);
+            office!.Viewport(new Rect((xMin-root.x)/root.width,0,Mathf.Max(.2f,(root.xMax-xMin)/root.width),1));
+        }
+
+        private void BindSceneInput(VisualElement surface)
+        {
+            if(!office)return;
+            int pointer=-1;
+            bool translate=false;
+            surface.RegisterCallback<PointerDownEvent>(e=>{
+                if(pointer!=-1 || e.button<0 || e.button>2)return;
+                pointer=e.pointerId; translate=e.button!=0 || e.shiftKey;
+                office!.SetDragging(true);
+                surface.CapturePointer(pointer);
+            });
+            surface.RegisterCallback<PointerMoveEvent>(e=>{
+                if(pointer==e.pointerId)office!.Drag(translate?e.deltaPosition:e.deltaPosition*(Screen.height/Root.layout.height),translate,Root.layout.height);
+            });
+            surface.RegisterCallback<PointerUpEvent>(e=>{if(pointer==e.pointerId)surface.ReleasePointer(pointer);});
+            surface.RegisterCallback<PointerCaptureOutEvent>(_=>{pointer=-1;office!.SetDragging(false);});
+            surface.RegisterCallback<WheelEvent>(e=>{office!.Wheel(e.delta.y);e.StopPropagation();});
         }
 
         private void FrameStage(VisualElement stage)
@@ -405,10 +456,71 @@ namespace Liandan.Shell
             }
             if(page!=lastPage && !SuppressThemeFx && Pref("themefx",1)!=0 && pendingTheme==null && !Transition.Playing)
             {
-                var surface=Root.Q(className:"panel") ?? Root.Q(className:"body");
+                var surface=Root.Q(className:"panel") ?? Root.Q(className:"title-screen") ?? Root.Q(className:"body");
                 surface?.experimental.animation.Start(0.55f,1f,150,(element,alpha)=>element.style.opacity=alpha);
             }
             lastPage=page;
+        }
+
+        private void DrawTitle()
+        {
+            var surface=Box(Root,"scene-input");
+            BindSceneInput(surface);
+            var scrim=Box(Root,"title-scrim");
+            scrim.pickingMode=PickingMode.Ignore;
+            scrim.style.backgroundImage=new StyleBackground(TitleScrimTexture());
+            var layer=Box(Root,"title-layer");
+            layer.pickingMode=PickingMode.Ignore;
+            if(office) layer.RegisterCallback<WheelEvent>(e=>{office!.Wheel(e.delta.y);e.StopPropagation();});
+            var card=Box(layer,"title-screen");
+            card.pickingMode=PickingMode.Ignore;
+            if(office) card.RegisterCallback<GeometryChangedEvent>(_=>FrameTitle(card));
+            var title=Label(card,Text("ui.title.name"),"heading");
+            title.AddToClassList("title-heading");
+            title.pickingMode=PickingMode.Ignore;
+            string subText=Text("ui.title.sub");
+            if(!string.IsNullOrEmpty(subText))
+            {
+                var sub=Label(card,subText,"title-sub");
+                sub.pickingMode=PickingMode.Ignore;
+            }
+            var buttons=Box(card,"title-buttons");
+            buttons.pickingMode=PickingMode.Ignore;
+            Button TitleButton(VisualElement parent,string id,string caption,Action click,params string[] styles)
+            {
+                var btn=Button(parent,id,caption,click);
+                btn.AddToClassList("title-btn");
+                foreach(var style in styles) btn.AddToClassList(style);
+                return btn;
+            }
+            TitleButton(buttons,"new",Text("ui.title.new"),NewWizard,"title-primary");
+            var autoSlot=Store.Inspect(0); var save=autoSlot.State;
+            if(save!=null)
+            {
+                var resume=TitleButton(buttons,"continue","",()=>LoadSlot(autoSlot),"title-secondary","title-continue","title-multiline");
+                Label(resume,Text("ui.title.continue"),"title-btn-main").pickingMode=PickingMode.Ignore;
+                var saveView=Language.View(save);
+                Label(resume,Language.CompanyName(save)+" · "+saveView.DateText(Number(save.Snapshot["t"]!)),"title-btn-sub").pickingMode=PickingMode.Ignore;
+            }
+            else if(!autoSlot.Writable)
+            {
+                var warn=Label(buttons,Text("slots."+autoSlot.Status),"title-warning");
+                warn.pickingMode=PickingMode.Ignore;
+            }
+            TitleButton(buttons,"slots",Text("slots.title"),OpenSlots,"title-secondary");
+            var row=Box(buttons,"title-btn-row");
+            row.pickingMode=PickingMode.Ignore;
+            TitleButton(row,"language",Language.English?"中文":"EN",()=>SetLanguage(!Language.English),"title-secondary","title-lang");
+            TitleButton(row,"menu",Language.Tr("菜单"),OpenMenu,"title-secondary");
+            var meta=TitleButton(buttons,"meta","",()=>{metaReturn="title";Page("meta");},"title-secondary","title-multiline");
+            Label(meta,Text("ui.title.meta"),"title-btn-main").pickingMode=PickingMode.Ignore;
+            Label(meta,Text("ui.points",("点数",Meta["points"]!)),"title-btn-sub").pickingMode=PickingMode.Ignore;
+            var settings=TitleButton(buttons,"settings",Text("ui.title.settings"),OpenSettings,"title-secondary","title-btn-last");
+            Picture(settings,"icon-settings",18,18);
+            var fine=Box(card,"title-fine");
+            fine.pickingMode=PickingMode.Ignore;
+            var fineText=Label(fine,Text("ui.title.fine")+"\n"+Text("ui.title.record",("次数",Meta["runs"]!),("最高分",Meta["best"]!)),"title-fine-text");
+            fineText.pickingMode=PickingMode.Ignore;
         }
 
         private void DrawHud()
@@ -436,19 +548,7 @@ namespace Liandan.Shell
             if(office)
             {
                 stage.RegisterCallback<GeometryChangedEvent>(_=>FrameStage(stage));
-                int pointer=-1;
-                bool translate=false;
-                surface.RegisterCallback<PointerDownEvent>(e=>{
-                    if(pointer!=-1 || e.button<0 || e.button>2)return;
-                    pointer=e.pointerId; translate=e.button!=0 || e.shiftKey;
-                    surface.CapturePointer(pointer);
-                });
-                surface.RegisterCallback<PointerMoveEvent>(e=>{
-                    if(pointer==e.pointerId)office!.Drag(translate?e.deltaPosition:e.deltaPosition*(Screen.height/Root.layout.height),translate,Root.layout.height);
-                });
-                surface.RegisterCallback<PointerUpEvent>(e=>{if(pointer==e.pointerId)surface.ReleasePointer(pointer);});
-                surface.RegisterCallback<PointerCaptureOutEvent>(_=>pointer=-1);
-                surface.RegisterCallback<WheelEvent>(e=>{office!.Wheel(e.delta.y);e.StopPropagation();});
+                BindSceneInput(surface);
             }
         }
 
@@ -463,6 +563,11 @@ namespace Liandan.Shell
             if (ScreenId == "main")
             {
                 DrawHud();
+                return;
+            }
+            if (ScreenId == "title")
+            {
+                DrawTitle();
                 return;
             }
             if (ScreenId == "endingMovie")
@@ -488,21 +593,12 @@ namespace Liandan.Shell
                 overlay.style.top=overlay.style.bottom=overlay.style.left=overlay.style.right=0;
             }
             var panel = Box(overlay, "panel");
-            if(office && ScreenId=="title")
-            {
-                overlay.style.flexDirection=FlexDirection.Row;
-                overlay.style.backgroundColor=Color.clear;
-                panel.style.width=Length.Percent(35);
-                var stage=Box(overlay,"stage");
-                stage.style.alignSelf=Align.Stretch;
-                stage.RegisterCallback<GeometryChangedEvent>(_=>FrameStage(stage));
-            }
             if(overHud) overlay.AddToClassList("hud-veil");
             if (ScreenId is "result" or "event" or "prelude" or "end" || ScreenId=="local" && scrollLocal) panel.AddToClassList("content-panel");
-            else if(ScreenId!="title") panel.AddToClassList("scroll-panel");
+            else panel.AddToClassList("scroll-panel");
             if(ScreenId=="event" && ActionId=="sprint") panel.AddToClassList("sprint-panel");
             bool settings=ScreenId is "event" or "result" or "end" or "wizard";
-            bool saves=ScreenId is "title" or "event" or "result" or "local" or "prelude" or "end" or "focus-prompt" or "ceo-wait";
+            bool saves=ScreenId is "event" or "result" or "local" or "prelude" or "end" or "focus-prompt" or "ceo-wait";
             if(settings || saves)
             {
                 var tools=Box(overlay,"corner-tools");
@@ -544,15 +640,11 @@ namespace Liandan.Shell
                         Label(shop, Text("ui.meta."+group.Item1)+"   "+known.Count+" / "+catalogue.Count,"heading");
                         foreach (var entry in catalogue.Where(pair=>known.ContainsKey(pair.Key))) Label(shop,entry.Value!["name"]+"   "+(group.Item1=="ends"?Text("ui.meta.endCount",("次数",known[entry.Key]!)):entry.Value["desc"]?.ToString()));
                     }
-                    Button(panel, "back", Text("ui.back"), OpenMenu); break;
+                    Button(panel, "back", Text("ui.back"), ()=>Page(metaReturn)); break;
                 default:
-                    Label(panel, Text("ui.title.name"), "heading"); if(!string.IsNullOrEmpty(Text("ui.title.sub"))) Label(panel, Text("ui.title.sub")); Label(panel, Text("ui.title.fine"));
-                    Button(panel, "new", Text("ui.title.new"), NewWizard);
-                    var autoSlot = Store.Inspect(0); var save = autoSlot.State;
-                    if (!autoSlot.Writable) Label(panel,Text("slots."+autoSlot.Status));
-                    if (save != null) Button(panel, "continue", Text("ui.title.continue") + " · " + Language.CompanyName(save), () => LoadSlot(autoSlot));
-                    Button(panel, "meta", Text("ui.title.meta"), () => Page("meta")); Button(panel,"menu",Language.Tr("菜单"),OpenMenu); break;
+                    Root.Clear(); DrawTitle(); break;
             }
         }
+        internal string metaReturn = "menu";
     }
 }
