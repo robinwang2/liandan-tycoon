@@ -3,6 +3,7 @@ import './ending-show.css';
 import { beginEndingJournal, endingCard, endingPhase } from '../game/ending-show.js';
 import { slotMenu } from './save-slots.js';
 import './save-slots.css';
+import { historyText } from '../i18n/history-text.js';
 import { unmark } from '../game/save-slots.js';
 import { dialogView, restoreDialog } from './dialog-view.js';
 // 《大模型大亨》界面层：DOM 浮层，负责渲染、接收点击、调度引擎和 3D 场景。
@@ -219,7 +220,7 @@ function ideoPanel() {
     <p class="note">${esc(IDEO.leanText(S))}</p>
     <p class="note">${ivh('ideo.page.rule')}<br>${ivh('ideo.page.equity', { 股权: `<b class="${S.equity < IDEO.IDEO_EQUITY ? 'bad' : S.equity < P['ideo.equityWarn'] ? 'warn' : 'good'}">${S.equity.toFixed(0)}%</b>`, 底线: IDEO.IDEO_EQUITY })}${heatLine() ? `<br>${heatLine()}` : ''}${reds ? `<br>${ivh('ideo.page.reds', { 人数: reds })}` : ''}</p>
     <h4>${ivh('ideo.page.cast')}</h4><div class="cast">${['rep', 'red', 'cap'].map(k => `<div class="${k}"><b>${esc(C[k].name)}</b><small>${esc(C[k].role)}</small><p>${esc(C[k].desc)}</p></div>`).join('')}</div>`;
-    if (I.picks.length) h += `<h4>${ivh('ideo.page.picks')}</h4><ul class="ipicks">${I.picks.slice(-6).reverse().map(p => `<li class="${p.side}"><small>${ivh('ideo.page.pickN', { 级: p.n })}</small>${esc(tr(p.label))}</li>`).join('')}</ul>`;
+    if (I.picks.length) h += `<h4>${ivh('ideo.page.picks')}</h4><ul class="ipicks">${I.picks.slice(-6).reverse().map(p => `<li class="${p.side}"><small>${ivh('ideo.page.pickN', { 级: p.n })}</small>${esc(historyText(S, p.label))}</li>`).join('')}</ul>`;
     return h;
   }
   const R = RESULT_OF(I.result), st = [];
@@ -263,7 +264,7 @@ function chainTab() {
   }).join('');
   const logs = Object.values(S.chains).sort((a, b) => (a.done ? 1 : 0) - (b.done ? 1 : 0) || b.t - a.t).map(c => {
     const ch = chainInfo(c.id) || { title: c.id, icon: '📜' };
-    return `<div class="chainlog ${c.done ? 'done' : ''}"><b>${ch.icon} ${ch.title}</b>${c.done ? `<i>${uh('ui.chain.done')}</i>` : ''}${c.notes.slice().reverse().map(n => `<p><small>${G.dateStr(n.t)}</small>${esc(n.text)}</p>`).join('')}</div>`;
+    return `<div class="chainlog ${c.done ? 'done' : ''}"><b>${ch.icon} ${ch.title}</b>${c.done ? `<i>${uh('ui.chain.done')}</i>` : ''}${c.notes.slice().reverse().map(n => `<p><small>${G.dateStr(n.t)}</small>${esc(historyText(S, n.text))}</p>`).join('')}</div>`;
   }).join('');
   return (proj || `<p class="empty">${uh('ui.proj.none')}</p>`) + (logs ? `<h4>${uh('ui.chain.log')}</h4>${logs}` : '');
 }
@@ -745,7 +746,7 @@ const CMD = {
   slot(op,id) { return V.slots?.command(op,id); },
   retryEnding: enterEnding,
   finishEnding() { G.finishEnding(S); V.screen = endingPhase(S); render(); },
-  lang() { setLang(getLang() === 'zh' ? 'en' : 'zh'); if (V.dlg?.local) { const reopen = V.reopen; V.dlg = null; reopen(); } else render(); },
+  lang() { V.actionLine = null; setLang(getLang() === 'zh' ? 'en' : 'zh'); if (V.dlg?.local) { const reopen = V.reopen; V.dlg = null; reopen(); } else render(); },
   new() { V.W = newWizard(); V.screen = 'wizard'; V.dlg = null; render(); },
   continue() { const slot = G.inspectSlot(0); if (slot.state) resumeSlot(slot); else render(); },
   meta() { V.screen = 'meta'; render(); },

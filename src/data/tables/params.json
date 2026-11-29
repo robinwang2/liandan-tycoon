@@ -1,7 +1,7 @@
 {
  "ROWS":[
-  {"key":"MONTHS","value":72,"unit":"月","desc":"一局游戏一共多少个月（72 = 大模型历一年一月到六年十二月）","use":"引擎、界面"},
-  {"key":"START_YEAR","value":1,"unit":"年","desc":"游戏从哪一年开始","use":"日期显示"},
+  {"key":"MONTHS","value":72,"unit":"月","desc":"一局游戏一共多少个月（72 = 2023 年 1 月到 2028 年 12 月）","use":"引擎、界面"},
+  {"key":"START_YEAR","value":2023,"unit":"年","desc":"游戏从哪一年开始","use":"日期显示"},
   {"key":"AGI_CAP","value":100,"desc":"模型能力到这个数就算训练出 AGI","use":"发布模型"},
   {"key":"fire.payMonths","value":2,"unit":"月","desc":"裁人时赔几个月工资","use":"团队页裁人"},
   {"key":"fire.starSkill","value":7,"desc":"能力到多少算骨干（裁骨干士气掉得更多）","use":"团队页裁人"},
@@ -498,7 +498,7 @@
  ],
  "P":{
   "MONTHS":72,
-  "START_YEAR":1,
+  "START_YEAR":2023,
   "AGI_CAP":100,
   "fire.payMonths":2,
   "fire.starSkill":7,

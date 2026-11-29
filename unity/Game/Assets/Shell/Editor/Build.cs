@@ -79,7 +79,7 @@ namespace Liandan.EditorTools
                 importer.SaveAndReimport();
             }
             var source = RequiredAsset<Font>(sourcePath);
-            foreach (char glyph in "中文与 English 混排，大模型大亨 ¥1.23M · $999K / Jan, MY 1 — “AI”")
+            foreach (char glyph in "中文与 English 混排，大模型大亨 ¥1.23M · $999K / Jan 2023 — “AI”")
                 if (!source.HasCharacter(glyph)) throw new IOException($"Shell 字体缺少 U+{(int)glyph:X4} {glyph}");
             if (!File.Exists(fontPath))
             {

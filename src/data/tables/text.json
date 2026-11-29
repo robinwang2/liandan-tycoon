@@ -2,7 +2,7 @@
  "TEXT":{
   "unit.yi":{"text":"亿"},
   "unit.wan":{"text":"万"},
-  "date":{"text":"大模型历{年}年{月}月"},
+  "date":{"text":"{年}年{月}月"},
   "default.model":{"text":"混沌"},
   "news.founded":{"text":"🏠 {公司} 在{地区}的{办公室}里成立了。"},
   "news.award":{"text":"🏆 成就达成：{成就}"},

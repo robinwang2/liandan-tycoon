@@ -2,7 +2,7 @@
 // 所有人物与公司均为虚构恶搞，如有雷同，那一定是现实在抄袭游戏。
 
 export const MONTHS = 72;
-export const START_YEAR = 1;
+export const START_YEAR = 2023;
 export const AGI_CAP = 100;
 
 export const ATTRS = [
@@ -39,7 +39,7 @@ export const ROUTES = {
   },
 };
 
-// arpu：每万用户每月收入（万）；infer：每万用户占用的显卡数；cap：大模型历六年年底的市场总容量（万人）
+// arpu：每万用户每月收入（万）；infer：每万用户占用的显卡数；cap：2028 年底的市场总容量（万人）
 export const TRACKS = {
   chat: { id: 'chat', name: '通用助手', icon: '💬', cap: 60000, arpu: 0.6, infer: 0.5, growth: 1.0, desc: '市场最大也最卷，拼的是模型能力' },
   code: { id: 'code', name: 'AI 编程', icon: '⌨️', cap: 10000, arpu: 3.0, infer: 1.0, growth: 0.8, desc: '用户少但付费猛，烧 token 也猛' },

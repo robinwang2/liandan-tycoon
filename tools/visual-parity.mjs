@@ -12,6 +12,7 @@ const fixtures = path.join(root,'tools/visual');
 const json = async file => JSON.parse(await fs.readFile(file,'utf8'));
 const manifest = await json(path.join(fixtures,'scenes.json'));
 const limits = await json(path.join(fixtures,'thresholds.json'));
+const retiredTerm = new RegExp(await json(path.join(fixtures,'rebrand-pattern.json')), 'i');
 const args = process.argv.slice(2);
 const outputIndex = args.indexOf('--out');
 if (outputIndex !== -1 && !args[outputIndex+1]) throw Error('Missing --out directory');
@@ -90,6 +91,14 @@ async function captureWeb() {
             return {boxes,anchors,fonts,headings};
           },[parts,bodyText,scene.action?modalText:hudText]);
           if(!boxes.top || !boxes.left || !boxes.right || !!boxes.modal!==!!scene.action) throw Error('Missing web layout '+scene.id);
+          const visibleText = await page.locator('#ui').innerText();
+          const hit = visibleText.match(retiredTerm);
+          if (hit) throw Error('Retired term in web HUD: ' + hit[0]);
+          if (lang === 'en' && !scene.action && scene.save === 'garage-january.json') {
+            const headline = await page.locator('.ticker span').first().innerText();
+            if (headline !== '🏠 Juniper AI opens for business in Bay Area. First office: Garage.')
+              throw Error('Unexpected English headline: ' + headline);
+          }
           const file=path.join(folder,scene.id);
           await page.screenshot({path:file+'.png',animations:'disabled',timeout:90000});
           const baseline=await measure(file+'.png',size);

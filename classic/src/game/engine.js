@@ -25,7 +25,7 @@ export function money(S, x, sign = false) {
   return s + REGIONS[S.co.region].cur + body;
 }
 export const fmtUsers = x => (x >= 10000 ? (x / 10000).toFixed(2) + '亿' : x >= 100 ? Math.round(x) + '万' : +x.toFixed(1) + '万');
-export const dateStr = t => `大模型历${START_YEAR + Math.floor((t - 1) / 12)}年${((t - 1) % 12) + 1}月`;
+export const dateStr = t => `${START_YEAR + Math.floor((t - 1) / 12)}年${((t - 1) % 12) + 1}月`;
 export const news = (S, msg) => { S.log.unshift({ t: S.t, msg }); if (S.log.length > 60) S.log.length = 60; };
 export const award = (S, id) => { if (ACHIEVEMENTS[id] && !S.ach.includes(id)) { S.ach.push(id); news(S, `🏆 成就达成：${ACHIEVEMENTS[id].name}`); } };
 

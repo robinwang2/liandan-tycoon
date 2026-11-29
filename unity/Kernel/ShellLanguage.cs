@@ -20,6 +20,7 @@ namespace Liandan.Kernel
         private readonly Dictionary<string,string> staffNames = new Dictionary<string,string>();
         private readonly Dictionary<string,string> investors = new Dictionary<string,string>();
         private readonly HistoryTemplate[] history;
+        private readonly HistoryTemplate[] datedHistory;
         private static readonly Regex Token = new Regex(@"\{([^{}\s]+)\}");
         private static readonly CultureInfo Invariant = CultureInfo.InvariantCulture;
 
@@ -36,6 +37,8 @@ namespace Liandan.Kernel
                     investors[label.Split('：')[0]] = Translate(label).Split(':')[0];
             }
             history = pack["history"]!.AsArray().Select(n => new HistoryTemplate(n!.ToString())).ToArray();
+            datedHistory = history.Where(h => h.Keys.Contains("日期"))
+                .SelectMany(h => new[] { h, new HistoryTemplate(Translate(h.Source)) }).ToArray();
             var names = Source.Definitions["NAMES"]!["sz"]!;
             foreach (var a in names["a"]!.AsArray())
                 foreach (var b in names["b"]!.AsArray()) staffNames[a!.ToString() + b] = Translate(a.ToString()) + Translate(b!.ToString());
@@ -44,7 +47,7 @@ namespace Liandan.Kernel
         private string Translate(string value) => catalog.Str(value, value);
         public string Tr(string value) => English ? Translate(value) : value;
         internal static string Date(int year, int month) =>
-            (month >= 1 && month <= 12 ? Invariant.DateTimeFormat.GetAbbreviatedMonthName(month) : "undefined") + ", MY " + year;
+            (month >= 1 && month <= 12 ? Invariant.DateTimeFormat.GetAbbreviatedMonthName(month) : "undefined") + " " + year;
 
         internal static string Compact(double value)
         {
@@ -108,6 +111,30 @@ namespace Liandan.Kernel
             }
         }
 
+        // A saved plan announcement contains its deadline as prose. Replace only
+        // the date argument, since company names can also contain calendar text.
+        public string HistoryDates(string raw)
+        {
+            if (!raw.Contains("大模型历") && !raw.Contains(", MY ")) return raw;
+            foreach (var template in datedHistory)
+            {
+                if (!raw.StartsWith(template.Prefix, StringComparison.Ordinal)) continue;
+                Match sentence;
+                try { sentence = template.Pattern.Match(raw); } catch (RegexMatchTimeoutException) { continue; }
+                if (!sentence.Success) continue;
+                var slot = sentence.Groups[Array.IndexOf(template.Keys, "日期") + 1];
+                var zh = Regex.Match(slot.Value, @"^大模型历(\d{1,2})年(\d{1,2})月$");
+                var en = Regex.Match(slot.Value, @"^([A-Z][a-z]{2}), MY (\d{1,2})$");
+                int first = (int)Source.Parameter("START_YEAR");
+                string date;
+                if (zh.Success) date = (first - 1 + int.Parse(zh.Groups[1].Value)) + "年" + zh.Groups[2].Value + "月";
+                else if (en.Success) date = en.Groups[1].Value + " " + (first - 1 + int.Parse(en.Groups[2].Value));
+                else continue;
+                return raw.Substring(0, slot.Index) + date + raw.Substring(slot.Index + slot.Length);
+            }
+            return raw;
+        }
+
         public GameState View(GameState original)
         {
             if (!English) return original;
@@ -154,7 +181,7 @@ namespace Liandan.Kernel
                         };
                     });
                 }
-                var date = Regex.Match(raw, @"^大模型历(\d+)年(\d{1,2})月$");
+                var date = Regex.Match(raw, @"^(\d{4})年(\d{1,2})月$");
                 if (date.Success) return Date(int.Parse(date.Groups[1].Value), int.Parse(date.Groups[2].Value));
                 return Units(raw);
             }
@@ -175,13 +202,13 @@ namespace Liandan.Kernel
             foreach (var row in data["log"]!.AsArray()) {
                 if(row?["diplomatic"] is JsonObject receipt) {
                     Field(receipt,"name",Staff);row["msg"]=view.DiplomaticNews(receipt);
-                } else Field(row,"msg",s => Historical(s));
+                } else Field(row,"msg",s => Historical(HistoryDates(s)));
             }
             foreach (var pair in data["chains"].Entries())
                 if (pair.Value?["notes"] is JsonArray notes)
                     foreach (var note in notes) Field(note,"text",s => Historical(s));
             if (data["ideo"]?["picks"] is JsonArray picks)
-                foreach (var pick in picks) Field(pick,"label",Translate);
+                foreach (var pick in picks) Field(pick,"label",s => Historical(s));
             return view;
         }
     }

@@ -126,10 +126,10 @@ namespace Liandan.Shell
                 Label(cell,Math.Floor(value+.5).ToString(),"gauge-value");
                 game.Hover(cell,()=>game.Text("ui.gauge."+key+".tip",("过高",game.DisplayTables.Parameter("reg.high"))));
             }
-            var tabs=Box(parent,"side-tabs"); foreach (var (key,icon) in new[]{("board","board"),("chain","pin"),("team","team"),("safe","safe"),("perks","cards"),("fin","ledger"),("log","news")}){
+            var tabs=Box(parent,"side-tabs"); foreach (var (key,icon) in new[]{("board","board"),("diplomacy","board"),("chain","pin"),("team","team"),("safe","safe"),("perks","cards"),("fin","ledger"),("log","news")}){
                 if(!game.Allows("right",key))continue;
                 int badge=key=="safe"?game.View.Snapshot["dirt"]!.AsArray().Count:key=="chain"?game.View.Snapshot["projects"]!.AsArray().Count:0;
-                string caption=game.Text("ui.rtab."+key)+(badge>0?" · "+badge:"");
+                string caption=(key=="diplomacy"?game.View.DiplomacyText(key):game.Text("ui.rtab."+key))+(badge>0?" · "+badge:"");
                 game.IconButton(tabs,"side:"+key,icon,caption,()=> {game.Side=key;game.Draw();},game.Side==key);
             }
 

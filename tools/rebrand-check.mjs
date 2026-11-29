@@ -3,7 +3,7 @@ import path from 'node:path';
 import { parseAst } from 'vite';
 import { readTables, TABLE_DIR, JSON_DIR } from './tables/lib/convert.mjs';
 
-const legacy = /丹|炉|火候|炼|⚗|alchem(?:y|ist|ical)|elixirs?|furnaces?|cauldrons?|\bliandan\b|liandan[\s_-]*tycoon|AI\s*(?:公司|创业肉鸽)模拟器|ChatGPT|\bExcel\b|微信/i;
+const legacy = new RegExp(JSON.parse(readFileSync(new URL('./visual/rebrand-pattern.json',import.meta.url), 'utf8')), 'i');
 const errors = new Set();
 const read = file => readFileSync(file, 'utf8');
 function check(source, value) {
@@ -49,12 +49,23 @@ function* files(dir) {
 }
 
 const codeKey = /^(?:furnace|[\w.-]*\.furnace(?:\.[\w.-]+)?|furnace\.[\w.-]+|丹炉最少|丹炉月份|火候门槛)$/;
+// Also scan words split across adjacent string constants ("fur" + "nace").
+function constantText(node) {
+  if (node.type === 'Literal' && typeof node.value === 'string') return node.value;
+  if (node.type === 'BinaryExpression' && node.operator === '+') {
+    const left = constantText(node.left), right = constantText(node.right);
+    if (left !== undefined && right !== undefined) return left + right;
+  }
+}
 function js(node, file, parent) {
   if (!node || typeof node !== 'object') return;
   if (node.type === 'Literal' && typeof node.value === 'string') {
     const userCopy = ['tr','fill','alert'].includes(parent?.callee?.name)
       || ['name','title','label','text','desc','hint'].includes(parent?.key?.name);
     if (userCopy || !codeKey.test(node.value)) check(file, node.value);
+  } else if (node.type === 'BinaryExpression' && node.operator === '+') {
+    const value = constantText(node);
+    if (value !== undefined) check(file, value);
   } else if (node.type === 'TemplateElement') {
     check(file, node.value.raw.replace(/\bclass="[^"]*(?:"|$)/g,''));
   }
@@ -83,14 +94,16 @@ for (const dir of ['.','classic']) for (const file of readdirSync(dir)) {
     check(file,source.match(/<title>(.*?)<\/title>/i)?.[1] || '');
   } else markup(file,source);
 }
-for (const dir of ['unity/Kernel','unity/Game/Assets/Shell']) for (const file of files(dir)) {
+for (const dir of ['unity/Kernel','unity/Game/Assets/Shell','unity/Game/Assets/CeoRuntime']) for (const file of files(dir)) {
   if (file.endsWith('.uxml')) markup(file,read(file));
   if (!file.endsWith('.cs')) continue;
   // Match literals and comments together so quoted text in comments is ignored.
   const source = read(file);
-  for (const m of source.matchAll(/\/\/[^\n]*|\/\*[\s\S]*?\*\/|"(?:\\.|[^"\\\n])*"/g)) {
+  for (const m of source.matchAll(/\/\/[^\n]*|\/\*[\s\S]*?\*\/|"(?:\\.|[^"\\\n])*"(?:\s*\+\s*"(?:\\.|[^"\\\n])*")*/g)) {
     if (!m[0].startsWith('"')) continue;
-    const v = m[0].slice(1,-1);
+    const v = m[0].slice(1,-1).replace(/"\s*\+\s*"/g,'');
+    // Windows DPAPI blob description, stored with the local provider key.
+    if (v === 'Liandan' && source.slice(0,m.index).endsWith('CryptProtectData(ref input,')) continue;
     // These prefixes are machine-read markers in the editor/player capture logs.
     if (/^Liandan (?:audio coverage|audio prefs|audiotest|autoplay|slot round trip|eggs|A\/B|Render|batch1 A\/B|theme fx)\b/.test(v)) continue;
     if (['model furnace upstream sprint vam over','furnace-widget'].includes(v)) continue;
@@ -99,6 +112,8 @@ for (const dir of ['unity/Kernel','unity/Game/Assets/Shell']) for (const file of
     check(file,v);
   }
 }
+for (const [key, languages] of Object.entries(JSON.parse(read('unity/Game/Assets/Shell/Resources/InterfaceText.json'))))
+  for (const [lang, value] of Object.entries(languages)) check('InterfaceText/'+key+'/'+lang, value);
 check('Unity productName',read('unity/Game/ProjectSettings/ProjectSettings.asset').match(/^  productName: (.+)$/m)?.[1] || '');
 if (errors.size) { console.error([...errors].join('\n')); process.exitCode=1; }
 else console.log('Rebrand OK · workbooks, exported tables, English catalogs, web and Unity presentation');

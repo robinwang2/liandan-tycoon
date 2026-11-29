@@ -49,10 +49,14 @@ namespace Liandan.Verification
             string saved = state.ToSnapshotJson();
             var view = lang.View(state);
             Check(view.Founder.Name=="叉AI" && view.Company.Name=="First Principles" && view.Snapshot["model"]!["name"]!.ToString()=="High Sage-1", "player name flags");
-            Check(view.DateText(27)=="Mar, MY 3" && view.Currency(123.4)=="$1.23M" && view.UsersText(0.09995)=="1K", "date or units");
+            Check(view.DateText(27)=="Mar 2025" && view.Currency(123.4)=="$1.23M" && view.UsersText(0.09995)=="1K", "date or units");
+            Check(view.DateText(1)=="Jan 2023" && view.DateText(72)=="Dec 2028", "calendar endpoints");
+            Check(state.DateText(1)=="2023年1月" && state.DateText(72)=="2028年12月", "Chinese calendar endpoints");
+            Check(lang.HistoryDates("🚀 大模型历1年1月 的「登月计划」立项：大模型历3年3月前达到模型能力 50。") ==
+                "🚀 大模型历1年1月 的「登月计划」立项：2025年3月前达到模型能力 50。", "legacy plan deadline and custom name");
             Check(view.Leaderboard().Any(r=>r!["name"]!.ToString()=="ByteHop" && r["model"]!.ToString().StartsWith("Bean Bun-")), "rival board");
             Check(view.Snapshot["log"]![0]!["msg"]!.ToString().Contains("First Principles"), "saved news");
-            Check(lang.DisplayTables.Text("ui.top.when",true,("日期","Mar, MY 3"),("月",27),("总",72),("地区","Bay Area"),("办公室"," · A")).Contains("Month 27/72"), "monthly heading");
+            Check(lang.DisplayTables.Text("ui.top.when",true,("日期","Mar 2025"),("月",27),("总",72),("地区","Bay Area"),("办公室"," · A")).Contains("Month 27/72"), "monthly heading");
             Check(lang.DisplayTables.Definition("ROUTES")["app"]!["desc"]![0]!.ToString().Contains("20K users"), "resolved table units");
             Check(saved == state.ToSnapshotJson(), "display changed source save");
             var probe = Start(lang,"bay","model",173);

@@ -10,7 +10,7 @@ namespace Liandan.Kernel
         public bool TutorialAllows(string group,string id)=>TutorialOpen((group,id) switch {
             ("left","rd") or ("act","code") or ("chip","cash")=>"start",
             ("left","ideo") or ("left","cap") or ("chip","val" or "equity") or ("gauge","bubble") or ("act","raise" or "roadshow" or "ipo" or "selfdev" or "subsidy")=>"cap",
-            ("left","ops") or ("right","board") or ("act","release" or "furnace" or "paper" or "beg" or "sweep")=>"model",
+            ("left","ops") or ("right","board" or "diplomacy") or ("act","release" or "furnace" or "paper" or "beg" or "sweep")=>"model",
             ("chip","users") or ("right","fin") or ("act","sprint")=>"product",
             ("right","team" or "log") or ("left","team") or ("gauge","morale") or ("act","headhunt" or "teambuild" or "pie" or "office")=>"team",
             ("left","pr") or ("gauge","hype" or "rep") or ("act","hype" or "ads" or "goodpr" or "sellcourse")=>"pr",

@@ -3,6 +3,7 @@ import book from '../data/tables/rival_ceo.json' with { type: 'json' };
 import { RIVALS } from '../data/defs.js';
 import { fill } from '../data/text.js';
 import { localize } from '../i18n/tables.js';
+import { displayStaffName, historyText } from '../i18n/history-text.js';
 import { applyFx, clamp, cond, news, rivalName, rivalOf, rnd } from './engine.js';
 
 localize('rival_ceo', book);
@@ -85,7 +86,10 @@ export function rivalCeoView(r,S) {
 }
 
 export function rivalLogText(S, entry) {
-  if (entry.diplomatic) return diplomaticNews(S,entry.diplomatic);
+  if (entry.diplomatic) {
+    const receipt = entry.diplomatic;
+    return diplomaticNews(S, { ...receipt, name: displayStaffName(receipt.name) });
+  }
   const move = MOVES[entry.actionId];
-  return move ? fill(move.text, { 对手: rivalName(rivalOf(S, entry.rivalId)) }) : entry.msg;
+  return move ? fill(move.text, { 对手: rivalName(rivalOf(S, entry.rivalId)) }) : historyText(S, entry.msg);
 }

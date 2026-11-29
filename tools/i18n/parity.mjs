@@ -6,6 +6,7 @@ import * as G from '../../src/game/engine.js';
 import * as A from '../../src/game/actions.js';
 import { getLang, setLang, tr, units } from '../../src/i18n/index.js';
 import { dialogView } from '../../src/ui/dialog-view.js';
+import { rivalLogText } from '../../src/game/rival-ceo.js';
 import { seeded } from '../parity/operations.mjs';
 import { mkSetup, setups } from '../bot.mjs';
 
@@ -27,11 +28,16 @@ if (!process.argv.includes('--worker')) {
         : ['OpenBI', '厌世智能', 'Goggle 深矿', '叉AI', '深度摸鱼', '字跳']).sort());
       assert.equal(rows.find(row => row.id === byte.id).model, `${en ? 'Bean Bun' : '豆沙包'}-${byte.ver}`);
       assert.equal(G.fmt(game, '{co}|{me}|{model}|{rival}', { rival: byte.id }), en ? 'First Principles|叉AI|High Sage-1|ByteHop' : '第一性原理|叉AI|太上-1|字跳');
+      assert.equal(rivalLogText(game, game.log[0]), en
+        ? '🏠 First Principles opens for business in Bay Area. First office: Garage.'
+        : '🏠 第一性原理 在湾区的车库里成立了。');
       assert.equal(JSON.stringify(game), saved);
     }
     const copy = JSON.parse(saved);
     copy.flags.autoNames = 0;
     assert.equal(G.fmt(copy, '{co}|{model}'), '第一性原理|太上-1');
+    const oldPlan = { msg: '🚀 第一性原理 的「登月计划」立项：大模型历3年3月前达到月收入 $123万。' };
+    assert.equal(rivalLogText(copy, oldPlan), '🚀 第一性原理 launches a Moonshot: reach Monthly revenue of $1.23M by Mar 2025.');
     delete copy.flags.autoNames; // 中英切换前的旧存档：随机池里的名字也按随机名翻译
     assert.equal(G.fmt(copy, '{co}|{model}'), 'First Principles|High Sage-1');
     Object.assign(copy.co, { name: '自己起的名', modelName: '自研' }); copy.model.name = '自研-1';
@@ -56,7 +62,9 @@ if (!process.argv.includes('--worker')) {
   assert.equal(G.money({ co: { region: 'bay' } }, 123.4), getLang() === 'en' ? '$1.23M' : '$123万');
   assert.equal(G.money({ co: { region: 'sz' } }, -100000), getLang() === 'en' ? '-¥1B' : '-¥10.0亿');
   assert.equal(units('123.4万 / 2 亿'), getLang() === 'en' ? '1.23M / 200M' : '123.4万 / 2 亿');
-  assert.equal(G.dateStr(27), getLang() === 'en' ? 'Mar, MY 3' : '大模型历3年3月');
+  assert.equal(G.dateStr(27), getLang() === 'en' ? 'Mar 2025' : '2025年3月');
+  assert.equal(G.dateStr(1), getLang() === 'en' ? 'Jan 2023' : '2023年1月');
+  assert.equal(G.dateStr(72), getLang() === 'en' ? 'Dec 2028' : '2028年12月');
   assert.equal(tr('UNLISTED_TEST_VALUE'), 'UNLISTED_TEST_VALUE');
   const prose = new Set(['name', 'modelName', 'boss', 'model', 'desc', 'text', 'msg', 'note', 'staffName', 'title', 'label']);
   for (const [seed, setup] of setups.entries()) {

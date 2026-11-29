@@ -44,13 +44,13 @@ const TITLE_STAFF = ['res', 'eng', 'eng', 'ops', 'biz', 'legal', 'res'].map((rol
 const LONGHAIR = `<svg class="art" width="118" height="118" viewBox="0 0 120 120"><path d="M26 60Q22 14 60 12Q98 14 94 60L98 104Q88 96 84 70L36 70Q32 96 22 104Z" fill="#2b2220" stroke="#1e2233" stroke-width="3"/><ellipse cx="60" cy="56" rx="26" ry="29" fill="#f3c9a3" stroke="#1e2233" stroke-width="3"/><path d="M34 46Q40 22 60 24Q80 22 86 46Q72 34 60 38Q48 34 34 46Z" fill="#2b2220"/><rect x="38" y="48" width="18" height="13" rx="3" fill="#fff" stroke="#111" stroke-width="3.5"/><rect x="64" y="48" width="18" height="13" rx="3" fill="#fff" stroke="#111" stroke-width="3.5"/><path d="M56 54h8" stroke="#111" stroke-width="3.5"/><circle cx="47" cy="55" r="2.5"/><circle cx="73" cy="55" r="2.5"/><ellipse cx="60" cy="74" rx="8" ry="6" fill="#7a1f1f" stroke="#1e2233" stroke-width="2.5"/><path d="M30 118Q32 92 60 92Q88 92 90 118Z" fill="#c8402f" stroke="#1e2233" stroke-width="3"/><path d="M44 94v24M60 92v26M76 94v24M32 106h56" stroke="#7a1f1f" stroke-width="2" opacity=".7"/></svg>`;
 import brandText from '../../../src/data/tables/text.json' with { type: 'json' };
 const brandSubtitle = brandText.TEXT['ui.title.sub'].text;
-document.title = brandSubtitle;
+document.title = brandSubtitle || brandText.TEXT['ui.title.name'].text;
 const brandLogo = (co, size) => (co?.logo ? logoSVG(co.logo, co.brand, size) : '🖥️');
 
 // ───────── 标题 / 建角 / 局外 ─────────
 function title() {
   const save = G.loadGame();
-  return `<section class="title"><h1>大模型大亨</h1><p class="sub">${brandSubtitle}</p>
+  return `<section class="title"><h1>大模型大亨</h1>${brandSubtitle ? `<p class="sub">${esc(brandSubtitle)}</p>` : ''}
   <div class="tbtns"><button class="btn big go" data-a="new">开始创业</button>
   ${save ? `<button class="btn big" data-a="continue">继续上一局<small>${esc(save.co.name)} · ${G.dateStr(save.t)}</small></button>` : ''}
   <button class="btn" data-a="meta">局外成长 · 图鉴<small>人脉点 ${meta.points}</small></button></div>
