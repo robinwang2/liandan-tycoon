@@ -19,7 +19,25 @@ export function text(key, vars, bay = false) {
 }
 
 export const calendarMonths = 'Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec'.split(' ');
+// 纪年：开局为「元年」，之后「二年」「三年」……（英文 Year 1、Year 2）。内核仍按月份序号计算，这里只管显示。
+const ERA_DIGITS = ['', '一', '二', '三', '四', '五', '六', '七', '八', '九'];
+export function eraYear(year) {
+  if (year <= 1) return '元年';
+  const tens = Math.floor(year / 10), ones = year % 10;
+  const t = tens === 0 ? '' : (tens === 1 ? '十' : ERA_DIGITS[tens] + '十');
+  return t + ERA_DIGITS[ones] + '年';
+}
+export function eraYearNumber(label) {
+  if (label === '元年' || label === '元') return 1;
+  const s = label.replace(/年$/, '');
+  if (/^\d+$/.test(s)) return +s;
+  const d = c => ERA_DIGITS.indexOf(c);
+  if (s === '十') return 10;
+  if (s.startsWith('十')) return 10 + d(s[1]);
+  if (s.includes('十')) { const [a, b] = s.split('十'); return d(a) * 10 + (b ? d(b) : 0); }
+  return d(s);
+}
 export function dateStr(turn) {
-  const year = params.P.START_YEAR + Math.floor((turn - 1) / 12), month = (turn - 1) % 12;
-  return getLang() === 'en' ? calendarMonths[month] + ' ' + year : text('date', { 年: year, 月: month + 1 });
+  const year = Math.floor((turn - 1) / 12) + 1, month = (turn - 1) % 12;
+  return getLang() === 'en' ? calendarMonths[month] + ', Year ' + year : text('date', { 年: eraYear(year), 月: month + 1 });
 }

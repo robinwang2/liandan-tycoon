@@ -64,6 +64,9 @@ namespace Liandan.Shell
             public readonly string Id,Group;
             public readonly int Slot;
             public bool Tired;
+            public Vector3 HomePosition=>home;
+            public bool IsSeated=>seated;
+            public bool IsBoss=>boss;
             public readonly Transform Root;
             readonly Transform rig,head,leftArm,rightArm,leftLeg,rightLeg;
             readonly Vector3 home,aisle,paceEnd;

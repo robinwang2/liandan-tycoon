@@ -9,6 +9,7 @@ import { createDelivery, rackSlot } from './delivery.js';
 import { batchPool } from './kit.js';
 import { lookOf, FOUNDER_OUTFITS } from '../scene/looks.js';
 import { FLOOR_PLANS, DEPTS } from '../data/defs.js';
+import { DESK_SEAT_DZ, DESK_TOP_Y, deskTrinketsFor } from './trinkets.js';
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const lerp = (a, b, t) => a + (b - a) * t;
@@ -120,8 +121,8 @@ export function buildElevatorCabin(k, accent) {
 
 export function createRoom(stage, k, PROPS, art, traffic) {
   const world = new THREE.Group(); world.position.y = Y0; stage.scene.add(world);
-  const roomG = new THREE.Group(), rackG = new THREE.Group(), furnaceG = new THREE.Group(), actorsG = new THREE.Group(), fxG = new THREE.Group(), floorsG = new THREE.Group();
-  world.add(roomG, floorsG, rackG, furnaceG, actorsG, fxG);
+  const roomG = new THREE.Group(), rackG = new THREE.Group(), furnaceG = new THREE.Group(), actorsG = new THREE.Group(), fxG = new THREE.Group(), floorsG = new THREE.Group(), trinketsG = new THREE.Group();
+  world.add(roomG, floorsG, rackG, furnaceG, actorsG, fxG, trinketsG);
   // 多层楼的状态：N 层，层高 FH；open = 正在看的楼层（-1 = 全楼总览），cut = 电梯此刻停在第几层（小数，总览 = N）
   const tw = { on: false, plan: null, N: 0, FH: 4.5, EZ: 0, F: [], open: -1, target: -1, cut: 0, ride: null, camY: 0, frame: null, bounce: 0, doorT: 0, roof: null, car: null, doors: null, beacon: null, labels: [], labelKey: '', res: 0, boss: 0, queue: [], qT: 0, pending: [] };
   const st = { view: { mode: 'title', region: 'bay', level: 1, staff: [] }, L: LEVELS[1], key: '', signKey: '', heat: 0, alarm: 0, pop: 0, ledT: 0, t: 0 };
@@ -222,7 +223,8 @@ export function createRoom(stage, k, PROPS, art, traffic) {
     for (const b of bakes) b.userData.dispose?.(); for (const x of owned) x.dispose?.();
     const dead = new Set(owned); for (let i = k.nightMats.length - 1; i >= 0; i--) if (dead.has(k.nightMats[i][0])) k.nightMats.splice(i, 1);
     for (const s of tw.labels) s.material.map?.dispose();
-    owned = []; bakes = []; ticks = []; seats = []; stands = []; drops = []; dropsNew = []; roomG.clear(); floorsG.clear(); tw.on = false; tw.F = []; tw.ride = null; tw.labels = []; tw.queue = []; tw.pending = [];
+    for (const a of actors.values()) freeTrinkets(a);
+    owned = []; bakes = []; ticks = []; seats = []; stands = []; drops = []; dropsNew = []; roomG.clear(); floorsG.clear(); trinketsG.clear(); tw.on = false; tw.F = []; tw.ride = null; tw.labels = []; tw.queue = []; tw.pending = [];
     furnaceG.position.y = rackG.position.y = 0; furnaceG.visible = rackG.visible = true;
     const v = st.view, T = themeOf(v.region, v.level, v.district), L0 = LEVELS[v.level] || LEVELS[1], L = (st.L = T.H ? { ...L0, H: T.H } : L0), brand = v.brand || '#ff6b4a', { W, D, H } = L, bay = v.region === 'bay', lv = v.level, g = k.group();
     st.kind = T.kind || ''; st.shutter = !!T.shutter;
@@ -964,15 +966,63 @@ export function createRoom(stage, k, PROPS, art, traffic) {
     return { id, role, kind, root, rig, legs, arms, head, crown, parts, ph: (parseInt(String(id).replace(/\D/g, ''), 10) || 0) * 1.7, mode: 'idle', path: null, emo: null, emoT: portrait ? 0 : 3 + Math.random() * 8, scare: 0, mood: 60, bubble: null, bubT: 0, born: 0 };
   }
   let pool = null;
-  const freeActor = a => { for (const [h] of a.parts || []) pool?.remove(h); a.parts = []; dropBubble(a); if (a.emo) a.emo.material.dispose(); };
+  const freeTrinkets = a => {
+    if (!a) return;
+    if (a.trinketRoot) { trinketsG.remove(a.trinketRoot); a.trinketRoot = null; }
+    if (a.trinketOwned?.length) {
+      const dead = new Set(a.trinketOwned);
+      for (const x of a.trinketOwned) x.dispose?.();
+      for (let i = k.nightMats.length - 1; i >= 0; i--) if (dead.has(k.nightMats[i][0])) k.nightMats.splice(i, 1);
+      a.trinketOwned = [];
+    }
+    a.trinketTicks = null;
+    a.trinketKey = '';
+  };
+  const syncActorTrinkets = a => {
+    if (!a || a.kind !== 'staff' || !a.sit || !a.home) { freeTrinkets(a); return; }
+    const v = st.view, month = v.t | 0, region = v.region || '', track = v.track || '', brandCol = v.brand || '#ff6b4a';
+    const since = a.since == null ? month : (a.since | 0), quirk = a.quirk || '';
+    const deskX = a.home.x, deskY = a.home.y + 0.06 + DESK_TOP_Y, deskZ = a.home.z + DESK_SEAT_DZ;
+    const key = `${month}|${since}|${region}|${track}|${quirk}|${brandCol}|${deskX.toFixed(3)}|${deskY.toFixed(3)}|${deskZ.toFixed(3)}`;
+    if (a.trinketKey === key) return;
+    freeTrinkets(a);
+    a.trinketKey = key;
+    const list = deskTrinketsFor({ id: a.id, since, quirk }, { month, region, track });
+    if (!list.length) return;
+    const root = new THREE.Group();
+    root.name = `trinkets-${a.id}`;
+    root.position.set(deskX, deskY, deskZ);
+    const ownedLocal = [], ticksLocal = [];
+    for (const item of list) {
+      const spec = PROPS[item.prop];
+      if (!spec) continue;
+      const g = spec.build(k, { seed: item.seed, brand: brandCol });
+      if (!g) continue;
+      g.name = `trinket-${item.id}`;
+      g.position.set(item.x, 0, item.z);
+      g.rotation.y = item.yawRad;
+      g.scale.setScalar(item.scale);
+      if (g.userData.tick) ticksLocal.push(g.userData.tick);
+      if (g.userData.own) ownedLocal.push(...g.userData.own);
+      root.add(g);
+    }
+    root.visible = !tw.on || (!tw.ride && tw.open >= 0 && a.floor === tw.open);
+    trinketsG.add(root);
+    a.trinketRoot = root;
+    a.trinketOwned = ownedLocal;
+    a.trinketTicks = ticksLocal.length ? ticksLocal : null;
+  };
+  const freeActor = a => { freeTrinkets(a); for (const [h] of a.parts || []) pool?.remove(h); a.parts = []; dropBubble(a); if (a.emo) a.emo.material.dispose(); };
   const syncPool = () => {                                                   // 动画算完以后，把每个零件的世界矩阵抄进合批池
-    if (!pool) return; world.updateMatrixWorld(true);
-    const each = a => {                                                       // 多层楼：只有正在看的那层的人露面
+    const eachVis = a => {
       if (!a) return;
-      const vis = !tw.on || (!tw.ride && tw.open >= 0 && a.floor === tw.open); a.root.visible = vis;
-      for (const [h, o] of a.parts) pool.set(h, o.matrixWorld, vis);
+      const vis = !tw.on || (!tw.ride && tw.open >= 0 && a.floor === tw.open);
+      a.root.visible = vis;
+      if (a.trinketRoot) a.trinketRoot.visible = vis;
+      if (pool) for (const [h, o] of a.parts) pool.set(h, o.matrixWorld, vis);
     };
-    for (const a of actors.values()) each(a); each(founder); each(cameo); for (const a of leaving) each(a);
+    if (pool) world.updateMatrixWorld(true);
+    for (const a of actors.values()) eachVis(a); eachVis(founder); eachVis(cameo); for (const a of leaving) eachVis(a);
   };
   const actors = new Map(), leaving = []; let founder = null, cameo = null;
   const freeSeat = a => {
@@ -1000,11 +1050,14 @@ export function createRoom(stage, k, PROPS, art, traffic) {
   }
   function syncStaff(list, instant) {
     const ids = new Set(list.map(s => s.id));
-    for (const [id, a] of actors) if (!ids.has(id)) { a.mode = 'leave'; a.leaveT = 0; actors.delete(id); leaving.push(a); }
+    for (const [id, a] of actors) if (!ids.has(id)) { freeTrinkets(a); a.mode = 'leave'; a.leaveT = 0; actors.delete(id); leaving.push(a); }
     for (const s of list) {
       let a = actors.get(s.id);
       if (!a) { a = buildActor(s.id, s.role, 'staff'); a.dept = s.role; a.floor = tw.on ? floorOfRole(s.role) : 0; a.seatI = freeSeat(a); actors.set(s.id, a); actorsG.add(a.root); seatActor(a, !instant); }
       a.mood = s.mood ?? 60;
+      a.since = s.since;
+      a.quirk = s.quirk || '';
+      syncActorTrinkets(a);
     }
   }
   function buildFounder() {
@@ -1102,6 +1155,7 @@ export function createRoom(stage, k, PROPS, art, traffic) {
     delivery.step(dt);
     if (tw.on) towerStep(dt);
     for (const f of ticks) f(t, dt);
+    for (const a of actors.values()) if (a.trinketTicks && a.trinketRoot?.visible) for (const f of a.trinketTicks) f(t, dt);
     lampA.intensity = lampB.intensity = tw.on && (tw.open < 0 || tw.ride) ? 0 : n * 9;      // 总览、坐电梯途中没有哪层是「打开」的
     for (const s of screens) s.m.emissiveIntensity = lerp(0.85, 1.5, n);
     if (signMat) signMat.emissiveIntensity = lerp(0.3, 0.85, n);

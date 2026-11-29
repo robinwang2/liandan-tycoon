@@ -667,7 +667,7 @@ const maps = refMaps(DEFS), byAction = Object.fromEntries(actions.ACTIONS.map(ro
 const byEvent = Object.fromEntries(events.EVENTS_CORE.map(row => [row.id, row]));
 const opt = (id, label) => byEvent[id]?.options.find(row => row.label === label);
 function assertNumber(where, text, pattern, value, source) {
-  const match = pattern.exec(text ?? '');
+  const match = pattern.exec((text ?? '').replace(/\[(好|坏|中|good|bad|neutral):([^[\]]*)\]/g, '$2'));  // 先去掉富文本标记
   if (!match || Number(match[1]) !== value) problem(where, `文案写的是${match ? ' ' + match[1] : '（未找到数字）'}，${source}是 ${value}；请核对并修改文案或对应参数`);
 }
 assertNumber('设定.xlsx › 成就（winter）', DEFS.ACHIEVEMENTS.winter.desc, /不够烧\s*(\d+)\s*个月/, byEvent.bubble_burst.p.裸泳线, '系统事件 bubble_burst 的裸泳线');

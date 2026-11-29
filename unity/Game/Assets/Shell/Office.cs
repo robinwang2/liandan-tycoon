@@ -62,6 +62,7 @@ namespace Liandan.Shell
             public Street[] traffic=null!;
             public Delivery[] deliveries=null!;
             public Binding[] bindings=null!;
+            public TrinketCatalog trinkets=null!;
         }
 
         string Folder => Path.Combine(Application.streamingAssetsPath,"office");
@@ -281,7 +282,7 @@ namespace Liandan.Shell
 
         public void Show(string region,int level,string district,string track,int floor,int rackCount,string[] roles,bool own=true,bool titleView=false,
             string[]? ids=null,float[]? moods=null,float heat=.7f,string outfit="turtleneck",object? session=null,bool animateRacks=true,bool wizardView=false,
-            bool endingView=false,int month=1,bool nightPolicy=false,bool alert=false)
+            bool endingView=false,int month=1,bool nightPolicy=false,bool alert=false,int[]? since=null,string[]? quirks=null)
         {
             if(level>2)district="";
             else if(!catalog.layouts.Any(entry=>entry.region==region && entry.district==district && entry.level==1))
@@ -347,6 +348,8 @@ namespace Liandan.Shell
             SyncRacks(own?rackCount:0,animateRacks && !changed && own && !title && level<5 && !routeChanged);
             endingRoles=roles; endingIds=ids; endingOutfit=outfit;
             SyncStaff(roles,ids,moods,outfit,!changed);
+            SetTrinketContext(month,region,track,ids,since,quirks);
+            SyncTrinkets();
             SyncEnvironmentState(region,month,nightPolicy,alert);
             Frame(0f,immediate:changed || !enabled);
             UpdateCutaways(0f,true);

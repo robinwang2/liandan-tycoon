@@ -796,3 +796,6 @@ body.lang-en #ui { font-family: "Segoe UI", Arial, sans-serif; }
 #ui .left .scroll { flex: 0 1 auto; min-height: 0; overflow-y: auto; }
 .toast.change-notice { top: 82px; bottom: auto; pointer-events: none; }
 .cand .bd { overflow-wrap: anywhere; white-space: normal; }
+#ui .rt.good { color: var(--good); font-weight: 700; }
+#ui .rt.bad { color: var(--bad); font-weight: 700; }
+#ui .rt.neutral { color: var(--ink-1); font-weight: 700; }

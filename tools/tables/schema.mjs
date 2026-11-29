@@ -538,7 +538,7 @@ const AUDIO = {
 // ───────── 美术.xlsx ─────────
 const ART = {
   file: '美术.xlsx', out: 'art',
-  about: ['美术资源清单：给 3D 模型和插画的制作管线（Tripo / Blender）跟进用，游戏不读这本表。', '「道具」「插画」里的尺寸、三角面、材质数、用到几处由 node tools/art/inventory.mjs 从代码里重新算；「状态」「源文件」「来源」「授权」「备注」手填，重新算的时候会保留。'],
+  about: ['美术资源清单与工位饰品配置：道具/插画/素材来源给 3D 模型和插画的制作管线（Tripo / Blender）跟进用；「工位饰品参数」「工位饰品池」会由网页与 Unity 办公室场景直接读取。', '「道具」「插画」里的尺寸、三角面、材质数、用到几处由 node tools/art/inventory.mjs 从代码里重新算；「状态」「源文件」「来源」「授权」「备注」以及工位饰品两张表手填，重新算的时候会保留。'],
   sheets: [
     {
       name: '道具', about: '3D 场景里的全部道具（src/scene3a/props.js）。尺寸单位是米（宽 × 深 × 高）；三角面是四种随机外观里最多的那种；面数预算和 tools/props-check.mjs 用的一样。',
@@ -557,6 +557,23 @@ const ART = {
         ['提示词','prompt','文本',{w:62}], ['积分','credits','整数'], ['日期','date','文本'], ['授权及依据','license','文本',{w:48}],
         ['文件位置','file','文本',{w:48}], ['质检结果（面数、尺寸）','qc','文本',{w:56}], ['状态','status','文本',{w:34}]]),
       ...list('SOURCES'),
+    },
+    {
+      name: '工位饰品参数', about: '员工工位小饰品的生长参数（展示层独立随机流，不消耗规则随机数）。',
+      cols: C([['键', 'key', '标识', { w: 16 }], ['值', 'value', '小数', { w: 10 }], ['说明', 'note', '文本', { w: 48 }]]),
+      pack: d => Object.entries(d.TRINKET_CFG || {}).map(([key, value]) => ({ key, value, note: d.TRINKET_CFG_DOC?.[key] })),
+      unpack: (rows, out) => { out.TRINKET_CFG = {}; out.TRINKET_CFG_DOC = {}; for (const r of rows) { out.TRINKET_CFG[r.key] = r.value; if (r.note != null) out.TRINKET_CFG_DOC[r.key] = r.note; } },
+    },
+    {
+      name: '工位饰品池', about: '员工在岗每满一个月有概率抽得的桌面小饰品池。「道具」对应 src/scene3a/props.js 与 Unity 资产 id，「缩放」缩放到桌面尺寸（约 10~20 cm），偏好地区/赛道/性格可选。',
+      cols: C([
+        ID, NAME, ['道具', 'prop', '标识', { w: 18 }], ['缩放', 'scale', '小数', { w: 7 }], ['权重', 'weight', '小数', { w: 7 }],
+        ['偏好地区', 'region', '标识', { w: 9, list: ['bay', 'sz'] }],
+        ['偏好赛道', 'track', '标识', { w: 11, list: ['chat', 'code', 'companion', 'video'] }],
+        ['偏好性格', 'quirk', '标识', { w: 10, list: ['juan', 'moyu', 'dazui', 'loyal', 'genius', 'guanxi'] }],
+        ['朝向偏角', 'yaw', '小数', { w: 9 }],
+      ]),
+      ...list('TRINKETS'),
     },
   ],
 };

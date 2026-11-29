@@ -15,6 +15,7 @@ const expected = {
   display_counter:[1.6,.6,1], hand_truck:[.6,.7,1.3], led_ticker:[2.4,.12,.35], parts_shelf:[1.4,.45,1.9],
   plastic_stools:[1.6,1.6,.8], shoe_rack:[.8,.3,.9], chat_sign:[1.1,.35,1.6], rubber_duck:[.8,.9,.9], plush_bear:[.9,.8,1.1], film_set:[1.9,1.3,2],
   desk_set:[1.5,.75,1.25], office_chair:[.65,.65,1.05], desk_lamp:[.3,.3,.5], server_rack:[.7,1,2.1], rack_cooling:[.7,1,2.1], whiteboard:[1.8,.5,1.9], tv_wall:[2.2,.15,1.3], poster_frame:[.9,.05,1.2], pendant_lamp:[.5,.5,1.2], wall_clock:[.4,.06,.4], fire_extinguisher:[.25,.2,.6], ac_split:[.9,.25,.3], locker:[1.2,.5,1.9], standing_desk:[1.5,.75,1.5], glass_room:[4.2,3.2,2.6], pantry:[2.6,.7,2.1], gong:[1,.5,1.5], neon_slogan:[2.4,.12,.6],
+  desk_mug:[.14,.12,.13], desk_figure:[.11,.11,.17], desk_trophy:[.16,.12,.16], desk_books:[.16,.13,.1], desk_thermos:[.08,.08,.19],
   traffic_light:[.5,2.6,4.2], bus_stop:[3.6,1.5,2.6], billboard:[6,.6,5.2], billboard_roof:[6,1,3.2], neon_sign:[.9,.3,3.2], shop_awning:[3,1.1,.9], food_cart:[1.8,1.2,2.2], food_truck:[2.4,5.2,3], kiosk:[2,2,2.6], bike_rack:[3.2,1.8,1.1], planter_box:[1.6,.6,.9], bollard:[.2,.2,.8], trash_public:[.6,.5,1], parking_meter:[.25,.25,1.3], manhole:[.8,.8,.03], utility_pole:[1.8,.4,7.5], power_box:[1,.5,1.4], scaffold:[4,1.2,6], crane_tower:[14,3,30], tree_street:[2.4,2.4,4.6], tree_cypress:[1,1,5], flower_bed:[2.4,1.2,.5],
   ac_unit:[1,.45,.8], water_tank:[1.6,1.6,2.4], water_tower_wood:[2,2,3.4], roof_vent:[.8,.8,.9], roof_hvac:[2.6,1.6,1.4], solar_array:[3.2,2,.8], sat_dish:[1.2,1.2,1.3], antenna_mast:[.6,.6,6], roof_garden:[4,3,2.4], helipad:[7,7,.1], laundry_line:[2.4,.6,1.9],
   car_sedan:[1.5,3.3,1.2], car_suv:[1.6,3.5,1.45], car_hatch:[1.45,2.9,1.25], car_pickup:[1.7,4,1.5], car_taxi:[1.5,3.3,1.35], robotaxi:[1.6,3.5,1.75], van_delivery:[1.7,4.2,2.1], bus_city:[2.2,8,2.6], scooter_delivery:[.7,1.7,1.5],
@@ -26,7 +27,7 @@ const source = readFileSync(new URL('../src/scene3a/props.js', import.meta.url),
 assert(!/Math\.random\s*\(/.test(source), 'nondeterministic random');
 assert(!/new\s+(?:\w+\.)*(?:\w*Light|\w*Texture|Mesh\w*Material)\s*\(/.test(source), 'props must use kit materials and no lights/textures');
 const small = new Set('plant_small trash_bin coffee_table desk_lamp pendant_lamp wall_clock fire_extinguisher ac_split poster_frame neon_slogan bollard parking_meter manhole roof_vent skateboard surfboard lucky_cat traffic_cone mailbox flower_bed'.split(' '));
-for (const name of 'picket_fence news_rack kick_scooter guitar_stand pizza_stack string_lights led_ticker manhole_steam road_barrier'.split(' ')) small.add(name);
+for (const name of 'picket_fence news_rack kick_scooter guitar_stand pizza_stack string_lights led_ticker manhole_steam road_barrier desk_mug desk_figure desk_trophy desk_books desk_thermos'.split(' ')) small.add(name);
 const budget = n => ['crane_tower','glass_room','roof_garden','scaffold'].includes(n) ? 40000 : /^(car|robotaxi|van_|bus_city|scooter|food_truck)/.test(n) ? 20000 : /tree|bush|plant_tall/.test(n) ? 14000 : small.has(n) ? 6000 : 15000;
 const errors = [], rows = [], k = makeKit();
 const coachIds = new Set(['car_pickup','car_taxi','robotaxi','van_delivery','bus_city']);
