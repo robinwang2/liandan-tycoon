@@ -74,7 +74,18 @@ namespace Liandan.Shell
         internal void Draw(VisualElement panel)
         {
             RefreshDefinitions();
-            Label(panel, (Step + 1) + " / 5   " + game.Text("ui.wiz.steps").Split('\n')[Step], "heading"); var body = Scroll(panel);
+            var steps=game.Text("ui.wiz.steps").Split('\n');
+            Label(panel,(Step+1)+" / "+steps.Length+"    "+steps[Step],"heading");
+            var progress=Box(panel,"step-track");
+            for(int i=0;i<steps.Length;i++)
+                Box(progress,i<=Step?"step-complete":"step-pending");
+            var columns=Box(panel,"wizard-columns");
+            var preview=Box(columns,"wizard-preview");
+            game.Avatar(preview,Look.Founder(Outfit),104);
+            var founderName=Label(preview,game.Language.DisplayName("name",names["name"],Region,autoNames),"heading");
+            Label(preview,defs["REGIONS"][Region]!["name"]+" · "+defs["TRACKS"][Track]!["name"]);
+            var body = Scroll(columns);
+            body.AddToClassList("wizard-options");
             void Field(string key, string textKey, int limit)
             {
                 string display = game.Language.DisplayName(key, names[key], Region, autoNames);
@@ -85,6 +96,7 @@ namespace Liandan.Shell
                     field.maxLength = limit;
                     names[key] = change.newValue.Substring(0, Math.Min(limit, change.newValue.Length));
                     field.SetValueWithoutNotify(names[key]);
+                    if(key=="name") founderName.text=names[key];
                 });
             }
             void Choices(string group, IEnumerable<JsonNode?> rows)
@@ -99,7 +111,6 @@ namespace Liandan.Shell
                 }
             }
             IEnumerable<JsonNode?> Values(string key) => defs[key].AsObject().Select(pair=>pair.Value);
-            if(Step==0)game.Avatar(body,Look.Founder(picks["outfit"]),72);
             if (Step == 0) { Field("name","ui.wiz.name.label",12); game.Button(body,"rand",game.Text("ui.wiz.rand"),()=>{Reroll("name","name");game.Draw();}); Choices("region",Values("REGIONS")); Choices("outfit",defs["OUTFITS"].AsArray()); Choices("motto",Eligible("motto")); }
             if (Step == 1)
             {
@@ -115,7 +126,7 @@ namespace Liandan.Shell
             if (Step == 3) { Choices("route",Values("ROUTES")); Choices("track",Values("TRACKS")); foreach (string key in new[]{"cofounder","seed","district"}) Choices(key,Eligible(key)); }
             if (Step == 4) { Field("coName","ui.wiz.co.label",10); Field("modelName","ui.wiz.model.label",8); game.Button(body,"randco",game.Text("ui.wiz.rand"),()=>{Reroll("coName","co");Reroll("modelName","model");game.Draw();}); Choices("mission",Eligible("mission")); }
             if(Step==4) { var toggle=new Toggle(game.Text("ui.wiz.tutorial")){value=Tutorial}; body.Add(toggle); toggle.RegisterValueChangedCallback(change=>Tutorial=change.newValue); DrawBrand(body); }
-            var foot = Box(panel,"row"); game.Button(foot,"back",game.Text(Step==0?"ui.back":"ui.wiz.prev"),()=> { if (Step==0) game.Title(); else { Step--; game.Draw(); } });
+            var foot = Box(panel,"wizard-foot"); game.Button(foot,"back",game.Text(Step==0?"ui.back":"ui.wiz.prev"),()=> { if (Step==0) game.Title(); else { Step--; game.Draw(); } });
             game.Button(foot,"forward",game.Text(Step==4?"ui.wiz.start":"ui.wiz.next"),()=> { if (Step<4) { Step++; game.Draw(); } else Start(); });
         }
         private void Start()

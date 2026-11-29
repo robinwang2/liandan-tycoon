@@ -30,12 +30,47 @@ if(motionShots)methods.set(mode,'CaptureMotion');
 if(endingShots)methods.set(mode,'CaptureEndings');
 const shotBatch = /^art-(batch[1-9]\d*)$/.exec(mode)?.[1];
 const checking = mode === 'editor-parity' || mode === 'run-probe';
+const shotSizes = ['1280x720','1600x900','1920x1080','2560x1440','3840x2160'];
+const auditPages = ['title','settings',...[1,2,3,4,5].map(i=>'wizard-'+i),'event','result','main','monthly-focus',
+  ...['board','chain','team','safe','perks','fin','log'].map(id=>'side-'+id),'financing','negotiation','report','slots','tutorial-focus','ending'];
+
+function checkPng(file, size) {
+  const png = readFileSync(file);
+  const actual = png.length >= 24 ? `${png.readUInt32BE(16)}x${png.readUInt32BE(20)}` : 'truncated';
+  if (png.subarray(0,8).toString('hex') !== '89504e470d0a1a0a' || actual !== size)
+    throw new Error(`${file} 实际为 ${actual}，要求 ${size}`);
+}
 
 async function run() {
   const resource = ['batch6','batch7','batch8'].includes(shotBatch) ? shotBatch.replace('batch','Batch') : shotBatch && batchConfig(shotBatch).resource;
   if (shotBatch) methods.set(mode, 'CaptureSelectedBatch');
   const gamePath = folder => join(project, 'Build', folder, 'Liandan.exe');
   const testPlayer = process.env.LIANDAN_PLAYER ? resolve(process.env.LIANDAN_PLAYER) : gamePath('Game');
+  if (mode === 'ui-audit') {
+    if (!input || extra.length) throw new Error('用法：ui-audit <全新或空截图目录>');
+    const dest=resolve(input);
+    mkdirSync(dest,{recursive:true});
+    if(readdirSync(dest).length) throw new Error('验收目录必须为空，以免覆盖基准图：'+dest);
+    if (!process.env.LIANDAN_PLAYER) {
+      const build=spawnSync(process.execPath,[fileURLToPath(import.meta.url),'build-game'],{cwd:root,stdio:'inherit'});
+      if(build.error || build.status!==0) throw build.error || new Error('验收播放器构建失败');
+    }
+    for(const size of ['1280x720','1920x1080','3840x2160']) for(const lang of ['zh','en']) {
+      const folder=join(dest,size,lang), [width,height]=size.split('x');
+      mkdirSync(folder,{recursive:true});
+      const log=join(folder,'player.log');
+      console.log(`UI 验收 ${size} / ${lang}：${folder}`);
+      const result=spawnSync(testPlayer,['-autoplay','20261129','-ui-audit','-ceo-mock','-audit-'+lang,
+        '-shots',folder,'-popupwindow','-screen-width',width,'-screen-height',height,'-screen-fullscreen','0','-logFile',log],
+        {cwd:project,stdio:'inherit',timeout:15*60*1000});
+      const report=existsSync(log)?readFileSync(log,'utf8'):'';
+      if(result.error || result.status!==0 || !report.includes('Liandan autoplay OK:') || report.includes('Liandan autoplay FAILED:'))
+        throw result.error || new Error('UI 截图失败：'+log);
+      for(const name of auditPages) checkPng(join(folder,name+'.png'),size);
+    }
+    console.log(`UI 验收截图完成：${auditPages.length*6} 张，${dest}`);
+    return;
+  }
   function checkMix(shots) {
     const proc = spawnSync(process.execPath, [join(root,'tools/audio/check-output.mjs'),shots], {stdio:'inherit'});
     if (proc.error || proc.status!==0) throw proc.error || new Error('播放器混音验收失败：'+shots);
@@ -83,12 +118,12 @@ async function run() {
     const slots = mode === 'save-shots', live = mode === 'ceo-live', bilingual = mode === 'i18n-shots', ceo = mode === 'ceo-shots' || live;
     if (live && (extra.length !== 3 || !['1280x720','1600x900','1920x1080'].includes(extra[2]) || !/^\d+$/.test(extra[1]) || Number(extra[1]) < 3 || Number(extra[1]) > 72))
       throw new Error('用法：ceo-live <整数种子> <全新或空截图目录> <3 至 72 个月> <1280x720|1600x900|1920x1080>');
-    const size = extra.length > 1 && ['1280x720', '1600x900', '1920x1080'].includes(extra.at(-1)) ? extra.pop() : '1600x900';
+    const size = extra.length > 1 && shotSizes.includes(extra.at(-1)) ? extra.pop() : '1600x900';
     const [width, height] = size.split('x');
     const [shotsArg, months = ceo ? '3' : undefined] = extra;
     if (bilingual && months !== undefined) throw new Error('用法：i18n-shots <整数种子> <空目录> [分辨率]');
     if (!/^-?\d+$/.test(input || '') || Number(input) < -2147483648 || Number(input) > 2147483647 || !shotsArg || extra.length > 2 || (months !== undefined && (!/^\d+$/.test(months) || Number(months) < 1 || Number(months) > 2147483647)))
-      throw new Error('用法：autoplay <整数种子> <全新或空截图目录> [月数] [1280x720|1600x900|1920x1080]');
+      throw new Error('用法：autoplay <整数种子> <全新或空截图目录> [月数] ['+shotSizes.join('|')+']');
     const shots = resolve(shotsArg), exe = testPlayer;
     if (!existsSync(exe)) throw new Error('请先 build-game：' + exe);
     mkdirSync(shots, { recursive: true });
@@ -135,16 +170,12 @@ async function run() {
     }
     if (proc.error || proc.status !== 0 || (!bilingual && !ceo && !slots && !output.includes('Liandan audio coverage:')) || !output.includes('Liandan autoplay OK:') || required.some(name => !images.includes(name + '.png')))
       throw proc.error || new Error('试玩或截图未完成：' + log);
-    for (const name of images) {
-      const png = readFileSync(join(shots, name));
-      const actual = `${png.readUInt32BE(16)}x${png.readUInt32BE(20)}`;
-      if (png.subarray(0,8).toString('hex') !== '89504e470d0a1a0a' || actual !== size) throw new Error(`${name} 实际为 ${actual}，要求 ${size}`);
-    }
+    for (const name of images) checkPng(join(shots,name),size);
     if (!bilingual && !ceo && !slots) checkMix(shots);
     return;
   }
   if ((!methods.has(mode) && mode !== 'run-probe') || extra.length || (input && !checking && !motionShots && !endingShots))
-    throw new Error('用法：compile | editor-parity [数学样本] | build-probe | run-probe [数学样本] | setup-ui | office-shots [motion|endings] | audio-render | art-furnace | art-batchN | art-repair | build-game | build-game-il2cpp | audiotest <录音目录> | i18n-shots <种子> <截图目录> | autoplay <种子> <截图目录> [月数] [1280x720|1600x900|1920x1080]');
+    throw new Error('用法：compile | editor-parity [数学样本] | build-probe | run-probe [数学样本] | setup-ui | office-shots [motion|endings] | audio-render | art-furnace | art-batchN | art-repair | build-game | build-game-il2cpp | audiotest <录音目录> | ui-audit <空目录> | i18n-shots <种子> <截图目录> [分辨率] | autoplay <种子> <截图目录> [月数] ['+shotSizes.join('|')+']');
   const exe = mode === 'run-probe' ? player : editor;
   if (!existsSync(exe)) throw new Error('找不到可执行文件：' + exe);
   if (mode==='office-shots' || mode==='setup-ui' || mode==='build-game' || mode==='build-game-il2cpp') {

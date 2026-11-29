@@ -17,6 +17,8 @@ namespace Liandan.Shell
         internal string Shots => shots;
         internal bool SlotShots { get; }
         internal bool LanguageShots { get; }
+        internal bool UiAudit { get; }
+        private readonly bool auditEnglish;
         private string? chineseScreen;
         internal readonly string SaveDirectory;
         private readonly HashSet<string> captured = new HashSet<string>();
@@ -71,6 +73,8 @@ namespace Liandan.Shell
         internal Autoplay(GameShell game,string[] args)
         {
             this.game=game; SlotShots=args.Contains("-save-shots"); LanguageShots=args.Contains("-i18n-shots");
+            UiAudit=args.Contains("-ui-audit");
+            auditEnglish=args.Contains("-audit-en");
             Live=args.Contains("-ceo-live");
             string Arg(string key) { int at=Array.IndexOf(args,key); if(at<0 || at+1>=args.Length) throw new ArgumentException("缺少参数："+key); return args[at+1]; }
             game.Seed=int.Parse(Arg("-autoplay")); shots=Path.GetFullPath(Arg("-shots")); limit=args.Contains("-months")?int.Parse(Arg("-months")):int.MaxValue;
@@ -113,6 +117,15 @@ namespace Liandan.Shell
             }
             CheckRow(game.Root.Q(className:"bar"));
             game.Root.Query(className:"tab-strip").ForEach(CheckRow);
+            var icons=game.Root.Q(className:"side-tabs");
+            if(icons!=null)
+            {
+                foreach(var button in icons.Children())
+                    if(!icons.worldBound.Contains(button.worldBound.center) ||
+                       button.worldBound.xMax>icons.worldBound.xMax+1 ||
+                       Mathf.Abs(button.worldBound.yMin-icons[0].worldBound.yMin)>1)
+                        throw new InvalidOperationException("Side tab outside single row: "+button.name);
+            }
         }
         private string Pick(IEnumerable<string> items) { var choices=items.ToArray(); return choices[(int)(game.RandomValue()*choices.Length)]; }
         private bool TickLanguageShots()
@@ -274,11 +287,12 @@ namespace Liandan.Shell
         internal IEnumerator Run()
         {
             Application.runInBackground=true;
+            var audit=UiAudit?AuditScreens():null;
             int exit=1;
             for(int tick=0;Live || tick<30000;tick++)
             {
                 yield return null; yield return new WaitForEndOfFrame();
-                try { if(failed) break; if(SlotShots ? TickSlots() : Live ? TickLive() : game.MockCeos ? TickCeo() : LanguageShots ? TickLanguageShots() : Tick()) { exit=failed?1:0; break; } }
+                try { if(failed) break; if(audit!=null ? !audit.MoveNext() : SlotShots ? TickSlots() : Live ? TickLive() : game.MockCeos ? TickCeo() : LanguageShots ? TickLanguageShots() : Tick()) { exit=failed?1:0; break; } }
                 catch(Exception error) { Debug.LogException(error); break; }
             }
             // 留出一个前瞻窗口，让最后一次界面操作产生的声部开始发声。

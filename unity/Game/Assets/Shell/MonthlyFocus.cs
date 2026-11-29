@@ -39,17 +39,33 @@ namespace Liandan.Shell
             Button(panel,"focus:off",Text("focus.off"),()=>Answer(0));
         }
 
-        private void DrawFocus(VisualElement parent)
+        private bool briefingExpanded;
+
+        private void DrawBriefing(VisualElement parent)
         {
-            if (!FocusVisible) return;
-            var card = Box(parent,"tutorial");
-            Label(card,Text("focus.heading"),"section");
-            if (Advice.Count == 0) { Label(card,Text((bool?)State.Snapshot["tut"]?["on"] == true ? "focus.mentorEmpty" : "focus.empty")); return; }
-            var h = Advice[0]!;
+            if(!FocusVisible && State.TutorialTip==null && theme=="default") return;
+            var card=Box(parent,"tutorial");
+            var h=Advice.Count>0?Advice[0]:null;
+            if(FocusVisible)
+            {
+                var head=Box(card,"briefing-head");
+                var toggle=Button(head,"focus:expand",(briefingExpanded?"▾  ":"▸  ")+Text("focus.heading")
+                    +(h==null?"":"  ·  "+h["title"]),()=>{briefingExpanded=!briefingExpanded;Draw();});
+                toggle.AddToClassList("briefing-toggle");
+                if(h!=null) FocusActions(head,h);
+            }
+            if(!briefingExpanded && State.TutorialTip==null && theme=="default") return;
+            card.EnableInClassList("briefing-open",briefingExpanded || State.TutorialTip!=null);
+            var details=Scroll(card);
+            details.AddToClassList("briefing-details");
+            if(briefingExpanded && FocusVisible)
+                Label(details,h?["text"]?.ToString()??Text((bool?)State.Snapshot["tut"]?["on"]==true?"focus.mentorEmpty":"focus.empty"));
+            DrawTutorial(details);
+        }
+
+        private void FocusActions(VisualElement buttons,JsonNode h)
+        {
             string id = h["id"]!.ToString();
-            Label(card,h["title"]!.ToString(),"section");
-            Label(card,h["text"]!.ToString());
-            var buttons = Box(card,"row");
             Button(buttons,"hint:"+id,Text("focus.go"),()=>LocateFocus(h));
             Button(buttons,"mute:"+id,Text("focus.ignore"),()=>{
                 State.FinishFocus(id);

@@ -54,7 +54,15 @@ namespace Liandan.Shell
                 if(!game.Allows("act",id))continue;
                 var why=item["why"]?.ToString(); var cost=game.View.Currency((double)item["cost"]!);
                 var cooldown=game.View.CooldownText(id); if(cooldown.Length>0 && why!=cooldown)why=string.Join(" · ",new[]{why,cooldown}.Where(value=>!string.IsNullOrEmpty(value)));
-                var action=game.Button(list,"act:"+id,row["icon"]+"  "+item["name"] + (game.Recommended(id)?" · "+game.Text("ui.act.rec"):"")+" · " + game.Text("ui.top.ap") + " " + row["ap"] + (Number(item["cost"]!)>0?" · " + cost:"") + "\n" + item["desc"] + (string.IsNullOrEmpty(why)?"":"\n"+why),()=>game.Act(id),string.IsNullOrEmpty(why));action.AddToClassList("action-card");
+                var action=game.Button(list,"act:"+id,"",()=>game.Act(id),string.IsNullOrEmpty(why));
+                action.AddToClassList("action-card");
+                Label(action,row["icon"]+"  "+item["name"],"action-name");
+                var badges=Box(action,"row");
+                Label(badges,game.Text("ui.top.ap")+" "+row["ap"],"cost-badge");
+                if(Number(item["cost"]!)>0) Label(badges,cost,"cost-badge");
+                if(game.Recommended(id)) Label(badges,game.Text("ui.act.rec"),"recommended");
+                Label(action,item["desc"]?.ToString()??"");
+                if(!string.IsNullOrEmpty(why)) Label(action,why!,"action-reason");
             }
         }
     }
@@ -67,12 +75,13 @@ namespace Liandan.Shell
                 double value=key=="dirt"?Math.Min(100,game.View.DirtTotal):Number(game.View.Snapshot[key]!);var cell=Box(gauges,"gauge");Label(cell,game.Text("ui.gauge."+key)+"  "+Math.Floor(value+0.5));Box(Box(cell,"meter"),"fill").style.width=Length.Percent((float)value);
                 game.Hover(cell,()=>game.Text("ui.gauge."+key+".tip",("过高",game.DisplayTables.Parameter("reg.high"))));
             }
-            var tabs=Box(parent,"tab-strip"); foreach (var (key,icon) in new[]{("board","board"),("chain","pin"),("team","team"),("safe","safe"),("perks","cards"),("fin","ledger"),("log","news")}){
+            var tabs=Box(parent,"side-tabs"); foreach (var (key,icon) in new[]{("board","board"),("chain","pin"),("team","team"),("safe","safe"),("perks","cards"),("fin","ledger"),("log","news")}){
                 if(!game.Allows("right",key))continue;
                 int badge=key=="safe"?game.View.Snapshot["dirt"]!.AsArray().Count:key=="chain"?game.View.Snapshot["projects"]!.AsArray().Count:0;
-                var button=game.Button(tabs,"side:"+key,game.Text("ui.rtab."+key)+(badge>0?" "+badge:""),()=> {game.Side=key;game.Draw();},true,game.Side==key);
-                game.Picture(button,"icon-"+icon,18,18);
+                string caption=game.Text("ui.rtab."+key)+(badge>0?" · "+badge:"");
+                game.IconButton(tabs,"side:"+key,icon,caption,()=> {game.Side=key;game.Draw();},game.Side==key);
             }
+            Label(parent,game.Text("ui.rtab."+game.Side),"side-heading");
             new Dashboard(game,Scroll(parent)).Side(game.Side);
         }
     }

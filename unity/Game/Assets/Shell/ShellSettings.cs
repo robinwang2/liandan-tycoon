@@ -145,9 +145,18 @@ namespace Liandan.Shell
             if(audible)Cue(next=="cold"?"freeze":FxKind(next));
         }
         private void OnDestroy(){ClearSlotImages();ceoTurn?.Dispose();ceoTurn=null;Transition?.Stop();audit?.Dispose();if(soundSource!=null)soundSource.Stop();if(soundClip!=null)Destroy(soundClip);foreach(var texture in textures.Values)Destroy(texture);}
+        private bool NavigateBack(){
+            if(Controls.TryGetValue("back",out var back)) back();
+            else if(Controls.TryGetValue("close",out var close)) close();
+            else if(ScreenId=="main" || ScreenId=="title") OpenMenu();
+            else if(ScreenId=="menu") Page(State==null?"title":"main");
+            else if(ScreenId=="result" || ScreenId=="endingMovie") Controls["advance"]();
+            else if(ScreenId=="end") Title();
+            else return false;
+            return true;
+        }
         private void HandleKeys(){
-            if(Input.GetKeyDown(KeyCode.Escape)){if(ScreenId=="slots")CloseSlots();else if(ScreenId=="ai-settings")Page("settings");else if(ScreenId=="settings")CloseSettings();else if(ScreenId=="main" || ScreenId=="ach" || ScreenId=="ends" || ScreenId=="meta")OpenMenu();else if(ScreenId=="menu")Page(State==null?"title":"main");else if(ScreenId=="local")CloseLocal();return;}
-            if(ScreenId!="main")return;bool up=Input.GetKeyDown(KeyCode.UpArrow)||Input.GetKeyDown(KeyCode.PageUp),down=Input.GetKeyDown(KeyCode.DownArrow)||Input.GetKeyDown(KeyCode.PageDown),all=Input.GetKeyDown(KeyCode.Home);
+            if(ScreenId!="main")return;bool up=Input.GetKeyDown(KeyCode.PageUp),down=Input.GetKeyDown(KeyCode.PageDown),all=Input.GetKeyDown(KeyCode.Home);
             if(!(up||down||all) || Tables.Definition("FLOOR_PLANS")[floorOffice.ToString()] is not JsonArray plan)return;
             int next=all?plan.Count:Mathf.Clamp((floor<0?plan.Count:floor)+(up?1:-1),0,plan.Count);MoveFloor(next==plan.Count?-1:next,plan.Count);Draw();}
     }

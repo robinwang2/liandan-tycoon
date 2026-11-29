@@ -38,6 +38,9 @@ namespace Liandan.Shell
         internal double RandomValue() => GameState.NextRandom(ref Seed);
         internal static double Number(JsonNode value) => double.Parse(value.ToString(), System.Globalization.CultureInfo.InvariantCulture);
         internal string Text(string key, params (string, object)[] vars) => DisplayTables.Text(key, ScreenId == "wizard" ? Wizard.Region == "bay" : State?.Company.Region == "bay", vars);
+        private JsonObject uiCopy = null!;
+        internal string UiCopy(string key, params object[] values) =>
+            string.Format(uiCopy[key]![Language.English ? "en" : "zh"]!.ToString(),values);
         internal static T Required<T>(string name) where T : UnityEngine.Object
         {
             var asset = Resources.Load<T>(name);
@@ -56,6 +59,7 @@ namespace Liandan.Shell
                 string? eggShots = EggTestDirectory(args);
                 bool gallery = eggShots != null || args.Contains("-eggs");
                 var driver = auto && !gallery ? new Autoplay(this, args) : null;
+                auditDriver=driver?.UiAudit==true?driver:null;
                 if (!auto) Seed = Environment.TickCount;
                 Language = new ShellLanguage(Path.Combine(Application.streamingAssetsPath, "tables"), Path.Combine(Application.streamingAssetsPath, "i18n/en.json"));
                 Tables = Language.Source;
@@ -81,6 +85,8 @@ namespace Liandan.Shell
                 doc.panelSettings = panel;
                 ui.SetActive(true);
                 Root = doc.rootVisualElement;
+                uiCopy = JsonNode.Parse(Required<TextAsset>("InterfaceText").text)!.AsObject();
+                InitNavigation();
                 Transition = new ThemeFx(doc);
                 SuppressThemeFx = auto;
                 captureDirectory=driver?.SlotShots==true || driver?.LanguageShots==true || args.Contains("-ceo-mock") || driver?.Live==true ? null : driver?.Shots;
@@ -121,9 +127,18 @@ namespace Liandan.Shell
             if (selected) button.AddToClassList("selected"); if (enabled) Controls.Add(id, Press);
             return button;
         }
+        internal void IconButton(VisualElement parent,string id,string icon,string caption,Action click,bool selected=false)
+        {
+            var button=Button(parent,id,caption,click,true,selected);
+            Picture(button,"icon-"+icon,20,20);
+            button.AddToClassList("tool-button");
+            button.tooltip=caption;
+            Hover(button,()=>caption);
+        }
         internal string LocalId = "", ActionId = "";
         private Action<VisualElement>? localBody;
-        internal void Local(string id, Action<VisualElement> body) { LocalId=id; localBody=body; ScreenId="local"; Draw(); }
+        private bool scrollLocal;
+        internal void Local(string id, Action<VisualElement> body,bool scroll=true) { LocalId=id; localBody=body; scrollLocal=scroll; ScreenId="local"; Draw(); }
         internal void CloseLocal() { ScreenId="main"; Draw(); }
         private VisualElement? bubble;
         internal void Hover(VisualElement anchor, Func<string> message, string? id=null, Action<VisualElement>? header=null)
@@ -135,13 +150,24 @@ namespace Liandan.Shell
                 bubble=Box(Root,"bubble"); bubble.pickingMode=PickingMode.Ignore; header?.Invoke(bubble);
                 Label(bubble,content).pickingMode=PickingMode.Ignore;
                 var bounds=anchor.worldBound; var origin=Root.worldBound;
+                if(anchor.ClassListContains("tool-button"))
+                {
+                    bubble.AddToClassList("icon-tip");
+                    var tip=bubble;
+                    tip.RegisterCallback<GeometryChangedEvent>(_=>{
+                        if(tip!=bubble) return;
+                        tip.style.left=Mathf.Clamp(bounds.center.x-origin.x-tip.layout.width/2,4,origin.width-tip.layout.width-4);
+                        tip.style.top=bounds.yMax-origin.y+5;
+                    });
+                    return;
+                }
                 bubble.style.left=Math.Max(0,bounds.xMax-origin.x+320<origin.width ? bounds.xMax-origin.x+4 : bounds.xMin-origin.x-324);
                 bubble.style.top=Math.Max(0,Math.Min(bounds.yMin-origin.y,origin.height-240));
                 var visible=bubble;visible.RegisterCallback<GeometryChangedEvent>(change=>{
                     if(visible==bubble && change.newRect.height>0)visible.style.top=Math.Max(0,Math.Min(bounds.yMin-origin.y,origin.height-change.newRect.height-4));
                 });
             }
-            anchor.RegisterCallback<PointerEnterEvent>(_=>Show()); anchor.RegisterCallback<PointerLeaveEvent>(_=>Hide());
+            anchor.RegisterCallback<PointerEnterEvent>(_=>{if(auditDriver==null) Show();}); anchor.RegisterCallback<PointerLeaveEvent>(_=>Hide());
             if(anchor is Button){anchor.RegisterCallback<FocusInEvent>(_=>Show());anchor.RegisterCallback<FocusOutEvent>(_=>Hide());}
             if(id!=null) Controls.Add(id,Show);
         }
@@ -246,7 +272,63 @@ namespace Liandan.Shell
                 bounds.width/root.width,bounds.height/root.height));
         }
 
+        private string lastPage = "";
+        private bool navigating;
+
+        private void InitNavigation()
+        {
+            var panelRoot=Root.panel.visualTree;
+            panelRoot.RegisterCallback<PointerDownEvent>(_=>navigating=false,TrickleDown.TrickleDown);
+            panelRoot.RegisterCallback<KeyDownEvent>(e=>{
+                if(e.keyCode==KeyCode.Tab) navigating=true;
+            },TrickleDown.TrickleDown);
+            panelRoot.RegisterCallback<NavigationSubmitEvent>(_=>navigating=true,TrickleDown.TrickleDown);
+            panelRoot.RegisterCallback<NavigationCancelEvent>(e=>{if(NavigateBack()) e.StopPropagation();});
+            panelRoot.RegisterCallback<NavigationMoveEvent>(e=>{
+                navigating=true;
+                if(Root.focusController.focusedElement==null)
+                {
+                    FirstButton()?.Focus();
+                    e.StopPropagation();
+                }
+            },TrickleDown.TrickleDown);
+            // RuntimePanel's NavigateFocusRing handles the four directions and Tab order.
+            // Keep the selected control visible when navigation enters a scrollable pane.
+            Root.RegisterCallback<FocusInEvent>(e=>{
+                if(navigating && e.target is VisualElement item && item.GetFirstAncestorOfType<ScrollView>() is ScrollView scroll && scroll.contentContainer.Contains(item))
+                    scroll.ScrollTo(item);
+            });
+        }
+        private Button? FirstButton()
+        {
+            string id=ScreenId switch {"title"=>"new","wizard"=>"forward","main"=>"tab:"+Tab,"slots"=>"back",_=>"option:0"};
+            var preferred=Root.Q<Button>(id);
+            if(preferred!=null && preferred.enabledInHierarchy) return preferred;
+            return Root.Query<Button>().ToList().FirstOrDefault(b=>b.enabledInHierarchy);
+        }
+
         internal void Draw()
+        {
+            string? focus=(Root.focusController.focusedElement as Button)?.name;
+            DrawPage();
+            string page=ScreenId switch {
+                "main"=>"main/"+Tab+"/"+Side, "local"=>"local/"+LocalId,
+                "wizard"=>"wizard/"+Wizard.Step, _=>ScreenId };
+            if(navigating)
+            {
+                var target=string.IsNullOrEmpty(focus)?null:Root.Q<Button>(focus);
+                if(target==null || !target.enabledInHierarchy) target=FirstButton();
+                target?.Focus();
+            }
+            if(page!=lastPage && !SuppressThemeFx && Pref("themefx",1)!=0 && pendingTheme==null && !Transition.Playing)
+            {
+                var surface=Root.Q(className:"panel") ?? Root.Q(className:"body");
+                surface?.experimental.animation.Start(0.55f,1f,150,(element,alpha)=>element.style.opacity=alpha);
+            }
+            lastPage=page;
+        }
+
+        private void DrawPage()
         {
             ClearSlotImages(); Root.Clear(); Root.EnableInClassList("english", Language.English); bubble=null; Controls.Clear(); ApplyTheme(); SyncSound();
             SyncOffice();
@@ -256,7 +338,16 @@ namespace Liandan.Shell
             if (ScreenId == "main" && (bool?)State?.Snapshot["tut"]?["focusPrompt"] == true) ScreenId = "focus-prompt";
             if (ScreenId == "main")
             {
-                Advice=VisibleAdvice();TrackSoundHints();TopBar.Draw(this); var body = Box(Root, "body"); ActionList.Draw(this, Box(body, "left")); var stage=Box(body,"stage"); DrawFocus(stage); DrawTutorial(stage); if(Open("team")) SidePanel.Draw(this, Box(body, "right")); DrawFooter();
+                Advice=VisibleAdvice();
+                TrackSoundHints();
+                TopBar.Draw(this);
+                var body = Box(Root,"body");
+                ActionList.Draw(this,Box(body,"left"));
+                var middle=Box(body,"middle");
+                DrawBriefing(middle);
+                var stage=Box(middle,"stage");
+                if(Open("team")) SidePanel.Draw(this,Box(body,"right"));
+                DrawFooter();
                 if(office)stage.RegisterCallback<GeometryChangedEvent>(_=>FrameStage(stage));
                 return;
             }
@@ -278,8 +369,15 @@ namespace Liandan.Shell
                 stage.RegisterCallback<GeometryChangedEvent>(_=>FrameStage(stage));
             }
             if (ScreenId != "title" && ScreenId != "end") panel.AddToClassList("scroll-panel");
-            if (ScreenId is "event" or "result" or "end" or "wizard") Button(panel,"settings",Text("ui.set.h"),OpenSettings);
-            if (ScreenId is "title" or "menu" or "event" or "result" or "local" or "prelude" or "end" or "focus-prompt" or "ceo-wait") Button(panel,"slots",Text("slots.title"),OpenSlots);
+            bool settings=ScreenId is "event" or "result" or "end" or "wizard";
+            bool saves=ScreenId is "title" or "event" or "result" or "local" or "prelude" or "end" or "focus-prompt" or "ceo-wait";
+            if(settings || saves)
+            {
+                var tools=Box(overlay,"corner-tools");
+                if(settings) IconButton(tools,"settings","settings",Text("ui.set.h"),OpenSettings);
+                if(saves) IconButton(tools,"slots","safe",Text("slots.title"),OpenSlots);
+            }
+            if(ScreenId=="menu") Button(panel,"slots",Text("slots.title"),OpenSlots);
             switch (ScreenId)
             {
                 case "focus-prompt": DrawFocusPrompt(panel); break;
@@ -291,7 +389,10 @@ namespace Liandan.Shell
                 case "ach": AddEggCounter(panel); DrawCatalogue(panel); break;
                 case "ends": DrawCatalogue(panel); break;
                 case "wizard": Wizard.Draw(panel); break;
-                case "local": localBody!(Scroll(panel)); Button(panel,"back",Text("ui.back"),CloseLocal); break;
+                case "local":
+                    localBody!(scrollLocal?Scroll(panel):panel);
+                    Button(panel,"back",Text("ui.back"),CloseLocal);
+                    break;
                 case "event": case "result": EventPanel.Draw(this, panel); break;
                 case "prelude": DrawEndingPrelude(panel); break;
                 case "end": EndingPanel.Draw(this, panel); break;

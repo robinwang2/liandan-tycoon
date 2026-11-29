@@ -87,13 +87,18 @@ namespace Liandan.Shell
                 path.RegisterValueChangedCallback(change => exchangePath = change.newValue.Trim());
                 panel.Add(path);
                 var list = Scroll(panel);
-                for (int index = 0; index <= Store.ManualSlots; index++) DrawSlot(list,index);
+                var grid=Box(list,"slot-grid");
+                for (int index = 0; index <= Store.ManualSlots; index++) DrawSlot(grid,index);
             }
             Button(panel,"back",Text("ui.back"),CloseSlots);
         }
-        void DrawSlot(VisualElement list,int id)
+        void DrawSlot(VisualElement grid,int id)
         {
             var slot = Store.Inspect(id);
+            var card=Box(grid,"slot-card");
+            var header=Box(card,"slot-header");
+            var thumbnail=Box(header,"slot-photo");
+            var list=Box(header,"slot-info");
             Label(list,SlotLabel(id),"section");
             bool valid = slot.State != null;
             if (slot.State is GameState save)
@@ -113,20 +118,24 @@ namespace Liandan.Shell
                         if (bytes.Length > 3 && bytes[0]==255 && bytes[1]==216)
                         {
                             var texture = new Texture2D(2,2); slotImages.Add(texture);
-                            if (texture.LoadImage(bytes)) list.Add(new Image { image=texture, style={ width=160,height=90 } });
+                            if (texture.LoadImage(bytes)) thumbnail.Add(new Image { image=texture, scaleMode=ScaleMode.ScaleToFit, style={ width=112,height=63 } });
                         }
                     }
                     else
                     {
                         var co = save.Snapshot["co"]!;
                         string mark = co["logo"]?.ToString() ?? BrandData[save.Company.Region]![0]!["id"]!.ToString();
-                        Picture(list,"logo-"+mark+"-"+(co["brand"]?.ToString() ?? "#ff6b4a").TrimStart('#'),48,48);
+                        Picture(thumbnail,"logo-"+mark+"-"+(co["brand"]?.ToString() ?? "#ff6b4a").TrimStart('#'),48,48);
                     }
                 }
                 catch (Exception) { valid = false; Label(list,Text("slots.corrupt")); }
             }
-            else Label(list,Text("slots."+slot.Status));
-            var row = Box(list,"row");
+            else
+            {
+                Label(list,Text("slots."+slot.Status));
+                Picture(thumbnail,"icon-safe",24,24);
+            }
+            var row = Box(card,"row");
             if (valid) Button(row,"load:"+id,Text("slots.load"),()=>LoadSlot(slot));
             if (id > 0 && State != null && (valid || slot.Status == "empty"))
             {
