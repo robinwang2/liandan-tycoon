@@ -23,9 +23,65 @@ namespace Liandan.EditorTools
         }
 
 
-        // 新场景的第一个离屏请求也会初始化 URP。同机位、同姿势连续两帧稳定才写首图。
-        internal static void WriteFirstShot(Camera camera,string folder,string name)
+        internal readonly struct ExposureStats
         {
+            public readonly float MeanLum, White97, ClippedWhite;
+            public ExposureStats(float meanLum, float white97, float clippedWhite)
+            { MeanLum = meanLum; White97 = white97; ClippedWhite = clippedWhite; }
+        }
+
+        internal static ExposureStats MeasureExposure(Texture2D frame)
+        {
+            var raw = frame.GetRawTextureData();
+            int total = raw.Length / 3;
+            double lumSum = 0;
+            int white97 = 0, clipped = 0;
+            for (int i = 0; i < raw.Length; i += 3)
+            {
+                float r = raw[i] / 255f, g = raw[i + 1] / 255f, b = raw[i + 2] / 255f;
+                lumSum += 0.2126 * r + 0.7152 * g + 0.0722 * b;
+                if (r > 0.97f && g > 0.97f && b > 0.97f) white97++;
+                if (raw[i] >= 221 && raw[i + 1] >= 221 && raw[i + 2] >= 221) clipped++;
+            }
+            return new ExposureStats(total > 0 ? (float)(lumSum / total) : 0f,
+                total > 0 ? (float)white97 / total : 0f,
+                total > 0 ? (float)clipped / total : 0f);
+        }
+
+        internal static ExposureStats MeasureFirstShot(Camera camera)
+        {
+            ExposureStats stats = default;
+            byte[] previous = Array.Empty<byte>();
+            bool Stable(Texture2D frame)
+            {
+                var current = frame.GetRawTextureData();
+                var last = previous;
+                previous = current;
+                if (last.Length == 0) return false;
+                int changed = 0, limit = frame.width * frame.height / 1000;
+                for (int i = 0; i < current.Length; i += 3)
+                {
+                    if (Math.Abs(current[i] - last[i]) <= 2 && Math.Abs(current[i + 1] - last[i + 1]) <= 2 &&
+                        Math.Abs(current[i + 2] - last[i + 2]) <= 2) continue;
+                    if (++changed > limit) return false;
+                }
+                stats = MeasureExposure(frame);
+                return true;
+            }
+            bool allowAsync = ShaderUtil.allowAsyncCompilation;
+            try
+            {
+                ShaderUtil.allowAsyncCompilation = false;
+                WriteShot(camera, null, "baseline", Stable, "连续两帧静止画面稳定");
+            }
+            finally { ShaderUtil.allowAsyncCompilation = allowAsync; }
+            return stats;
+        }
+
+        // 新场景的第一个离屏请求也会初始化 URP。同机位、同姿势连续两帧稳定才写首图。
+        internal static ExposureStats WriteFirstShot(Camera camera,string folder,string name)
+        {
+            ExposureStats stats = default;
             byte[] previous=Array.Empty<byte>();
             bool Stable(Texture2D frame)
             {
@@ -41,6 +97,7 @@ namespace Liandan.EditorTools
                         Math.Abs(current[i+2]-last[i+2])<=2) continue;
                     if(++changed>limit) return false;
                 }
+                stats=MeasureExposure(frame);
                 return true;
             }
 
@@ -51,9 +108,10 @@ namespace Liandan.EditorTools
                 WriteShot(camera,folder,name,Stable,"连续两帧静止画面稳定");
             }
             finally { ShaderUtil.allowAsyncCompilation=allowAsync; }
+            return stats;
         }
 
-        internal static void WriteShot(Camera camera,string folder,string name,Func<Texture2D,bool>? ready=null,string condition="截图验收")
+        internal static void WriteShot(Camera camera,string? folder,string name,Func<Texture2D,bool>? ready=null,string condition="截图验收")
             {
                 var target = RenderTexture.GetTemporary(1280,720,24,RenderTextureFormat.ARGB32);
                 var previous = RenderTexture.active;
@@ -71,7 +129,7 @@ namespace Liandan.EditorTools
                         pixels.ReadPixels(new Rect(0,0,target.width,target.height),0,0); pixels.Apply();
                         if(ready==null || ready(pixels))
                         {
-                            File.WriteAllBytes(Path.Combine(folder,name+".png"),pixels.EncodeToPNG());
+                            if(folder!=null)File.WriteAllBytes(Path.Combine(folder,name+".png"),pixels.EncodeToPNG());
                             return;
                         }
                         Debug.Log(name+"：本帧未满足「"+condition+"」，丢弃本帧");

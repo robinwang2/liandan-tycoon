@@ -251,10 +251,15 @@ async function run() {
       (mode.startsWith('build-game') && (!contents.includes('Liandan build OK:') || !existsSync(gamePath(mode === 'build-game' ? 'Game' : mode==='build-game-art'?'ArtProbe':'GameIl2cpp')))) ||
       (mode === 'build-probe' && (!existsSync(player) || !contents.includes('IL2CPP 探针构建完成'))))
     throw new Error('执行失败（进程退出码 ' + proc.status + '），请查看 ' + log);
+  if(endingShots){
+    const audits=contents.split(/\r?\n/).filter(line=>line.startsWith('Office ending audit '));
+    for(const line of audits)console.log(line);
+    if(audits.length!==9*4)throw Error('结局验收日志缺少完整 36 帧审计记录（实际 '+audits.length+' 条）');
+  }
   if(motionShots || endingShots){
     const {default:sharp}=await import('sharp');
     const folder=join(project,'Build/office-shots',input);
-    const series=endingShots?['bankrupt','ipo','ousted','jail','giant']:['typing','arrival','furnace','delivery','street','signal','lift','fan'];
+    const series=endingShots?['bankrupt','ipo','ousted','jail','giant','agi_good','agi_bad','acquired','sellout']:['typing','arrival','furnace','delivery','street','signal','lift','fan'];
     for(const scene of series){
       let previous,changedPairs=0;
       for(let frame=0;frame<4;frame++){

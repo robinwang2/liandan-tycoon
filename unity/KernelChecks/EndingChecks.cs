@@ -27,7 +27,8 @@ namespace Liandan.Verification
                 }
                 var spec=expected["setup"]!;
                 var bot=new Bot(language.Source,language.Source.GetActionRows().Select(r=>r!["id"]!.ToString()).ToHashSet(),
-                    new MatchSpec(spec["region"]!.ToString(),spec["route"]!.ToString(),spec["track"]!.ToString(),spec["style"]!.ToString(),(int)spec["seed"]!),(_,__)=>{});
+                    new MatchSpec(spec["region"]!.ToString(),spec["route"]!.ToString(),spec["track"]!.ToString(),spec["style"]!.ToString(),(int)spec["seed"]!),
+                    (_,__)=>{},spec["mode"]?.ToString());
                 bot.State.BeginEndingJournal(); bot.Drain();
                 for(int month=0;bot.State.Snapshot["over"]==null && month<80;month++)bot.PlayMonth();
                 Check(bot.State.Snapshot["endingJournal"]!,state.Snapshot["endingJournal"]!,"live C# journal");
@@ -66,8 +67,8 @@ namespace Liandan.Verification
                 }
                 count++;
             }
-            if(count!=5)throw new InvalidDataException("Expected five endings");
-            output.WriteLine("5 real ending saves: bilingual cards, interrupted credit, resume, completion and replay agree.");
+            if(count!=10)throw new InvalidDataException("Expected ten ending fixtures, got "+count);
+            output.WriteLine("10 real ending saves (batch 1 + batch 2): bilingual cards, interrupted credit, resume, completion and replay agree.");
             return 0;
         }
     }

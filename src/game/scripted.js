@@ -22,6 +22,7 @@ import { tr, units } from '../i18n/index.js';
 //
 // 带 run / ok / fail / dc / odds 的选项，以及「不预览」列填了「是」的选项，不显示效果预览（脚本会做什么，预览算不出来）。
 const fill = (s, v) => (s == null ? s : units(String(tr(s)).replace(/\{([^{}\s]+)\}/g, (m, k) => (v && k in v ? tr(v[k]) : m))));
+export const OPT_INDEX = Symbol('optIndex');
 
 export function bindEvents(events, HOOKS, TEXT) {
   const T = (key, v) => { if (!(key in TEXT)) throw new Error(`「系统文本」表里没有「${key}」`); return fill(TEXT[key], v); };
@@ -40,7 +41,8 @@ export function bindEvents(events, HOOKS, TEXT) {
     if (!opts.some(o => o.fn || o.noTip || o.when || /\{[^{}\s]+\}/.test(`${o.label}${o.hint}`))) return ev;
     ev.options = (S, c, G) => {
       const v = varsOf(S, c, G), out = [];
-      for (const o of opts) {
+      for (let idx = 0; idx < opts.length; idx++) {
+        const o = opts[idx];
         const k = (o.fn && O[o.fn]) || {}, p = o.p || {};
         const x = {
           S, c, G, ep, p, v, o, T,
@@ -51,18 +53,18 @@ export function bindEvents(events, HOOKS, TEXT) {
         const label = fill(o.label, v), hint = fill(o.hint, v);
         const say = (r, text) => (typeof r === 'string' ? r : fill(text, r?.vars ? { ...v, ...r.vars } : v));
         if (!scripted(o)) {                                             // 普通选项：交给引擎按数据处理（带效果预览）
-          const d = { ...o, label, hint };
+          const d = { ...o, label, hint, [OPT_INDEX]: idx };
           delete d.fn; delete d.p; delete d.when; delete d.noTip;
           if (o.ok) { d.ok = { ...o.ok, text: fill(o.ok.text, v) }; d.fail = { ...o.fail, text: fill(o.fail.text, v) }; } else d.text = fill(o.text, v);
           if (k.after) d.fn = () => k.after(x);
           out.push(d);
         } else if (o.check) {
-          out.push(G.optCheck(S, label, hint, o.check.attr, k.dc ? k.dc(x, o.check.dc) : o.check.dc,
-            () => say(k.ok ? k.ok(x) : x.fx(), o.ok.text), () => say(k.fail ? k.fail(x) : x.failFx(), o.fail.text)));
+          out.push({ ...G.optCheck(S, label, hint, o.check.attr, k.dc ? k.dc(x, o.check.dc) : o.check.dc,
+            () => say(k.ok ? k.ok(x) : x.fx(), o.ok.text), () => say(k.fail ? k.fail(x) : x.failFx(), o.fail.text)), [OPT_INDEX]: idx });
         } else if (o.odds != null) {
-          out.push(G.optOdds(S, label, hint, k.odds ? k.odds(x, o.odds) : o.odds,
-            () => say(k.ok ? k.ok(x) : x.fx(), o.ok.text), () => say(k.fail ? k.fail(x) : x.failFx(), o.fail.text)));
-        } else out.push({ label, hint, go: () => ({ text: say(k.run ? k.run(x) : x.fx(), o.text) }) });
+          out.push({ ...G.optOdds(S, label, hint, k.odds ? k.odds(x, o.odds) : o.odds,
+            () => say(k.ok ? k.ok(x) : x.fx(), o.ok.text), () => say(k.fail ? k.fail(x) : x.failFx(), o.fail.text)), [OPT_INDEX]: idx });
+        } else out.push({ label, hint, [OPT_INDEX]: idx, go: () => ({ text: say(k.run ? k.run(x) : x.fx(), o.text) }) });
       }
       return out;
     };
