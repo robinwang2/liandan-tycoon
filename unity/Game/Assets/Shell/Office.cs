@@ -73,7 +73,7 @@ namespace Liandan.Shell
         Layout active=null!;
         public int Floors => active.floors;
         object? currentSession;
-        bool ownModel,title,dragging;
+        bool ownModel,title,wizard,dragging;
         Rect viewport=new Rect(0,0,1,1);
         Material? skyMaterial;
 
@@ -270,7 +270,7 @@ namespace Liandan.Shell
         }
 
         public void Show(string region,int level,string district,string track,int floor,int rackCount,string[] roles,bool own=true,bool titleView=false,
-            string[]? ids=null,float[]? moods=null,float heat=.7f,string outfit="turtleneck",object? session=null,bool animateRacks=true)
+            string[]? ids=null,float[]? moods=null,float heat=.7f,string outfit="turtleneck",object? session=null,bool animateRacks=true,bool wizardView=false)
         {
             if(level>2)district="";
             else if(!catalog.layouts.Any(entry=>entry.region==region && entry.district==district && entry.level==1))
@@ -280,13 +280,14 @@ namespace Liandan.Shell
             var layout=catalog.layouts.FirstOrDefault(entry=>entry.region==region && entry.level==level &&
                 entry.district==district && entry.track==track && entry.floor==floor)
                 ?? throw new InvalidDataException($"未知办公室 {region}/{level}/{district}/{track}/{floor}");
-            bool sameSession=ReferenceEquals(session,currentSession) && title==titleView;
+            bool sameSession=ReferenceEquals(session,currentSession) && title==titleView && wizard==wizardView;
             bool changed=active!=layout || !sameSession;
             bool ride=changed && sameSession && active!=null && active.region==region && active.level==level && active.floor!=floor;
             float previousLift=liftFloor,previousTarget=cameraTarget,previousHeight=cameraHeight;
             if(!sameSession){ClearPortraits();motionTime=0;orbitTime=0;orbit=0;zoom=1;pan=Vector3.zero;dragging=false;}
             currentSession=session;
             title=titleView;
+            wizard=wizardView;
             targetHeat=own?Mathf.Clamp01(heat):0;
             if(changed)
             {
@@ -341,18 +342,29 @@ namespace Liandan.Shell
         void Frame()
         {
             if(active==null)return;
-            float el=title?.34f:.6f;
+            float el=title?.34f:wizard?.50f:.6f;
             float diag=Mathf.Sqrt(Mathf.Pow(active.w+6,2)+Mathf.Pow(active.d+6,2));
             float h=lift!=null?cameraHeight:active.h;
+            float modeZoom=title?.76f:wizard?.92f:1f;
             float halfHeight=.5f*Mathf.Max(diag/(viewport.width*view.aspect),
-                (diag*Mathf.Sin(el)+(h+3.4f)*Mathf.Cos(el))/viewport.height)/.9f/(title?.76f:1f)/zoom;
+                (diag*Mathf.Sin(el)+(h+3.4f)*Mathf.Cos(el))/viewport.height)/.9f/modeZoom/zoom;
             float targetY=(lift!=null?cameraTarget:active.target)+(title?5:0);
             var target=pan+Vector3.up*targetY;
-            float fov=title?28:22, distance=halfHeight/Mathf.Tan(fov*Mathf.Deg2Rad*.5f);
-            float idleOrbit=title?Mathf.Sin(orbitTime*.07f)*.4f:0f;
+            float fov=title?28:wizard?24:22, distance=halfHeight/Mathf.Tan(fov*Mathf.Deg2Rad*.5f);
+            float idleOrbit=title?Mathf.Sin(orbitTime*.07f)*.4f:wizard?Mathf.Sin(orbitTime*.07f)*.3f:0f;
             float az=Mathf.PI/4+orbit+idleOrbit;
             var eye=new Vector3(Mathf.Sin(az)*Mathf.Cos(el),Mathf.Sin(el),-Mathf.Cos(az)*Mathf.Cos(el));
             SetCamera(target+eye*distance,target,fov,Mathf.Max(8,distance*.2f),2400,viewport.center);
+        }
+
+        internal void SetBackdropDof(bool enabled)
+        {
+#if UNITY_6000_0_OR_NEWER || LIANDAN_URP
+            if(view==null)return;
+            var volume=view.GetComponent<Volume>();
+            if(volume!=null && volume.profile!=null && volume.profile.TryGet<UnityEngine.Rendering.Universal.DepthOfField>(out var dof))
+                dof.active=enabled;
+#endif
         }
 
         float orbit,orbitTime,zoom=1;
@@ -409,6 +421,7 @@ namespace Liandan.Shell
 
         void OnDestroy()
         {
+            HideFounderPreview();
             ClearPortraits();
             ClearRoom();
             foreach(var mat in materials.Values)Release(mat);

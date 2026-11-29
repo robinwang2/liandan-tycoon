@@ -25,20 +25,32 @@ const fingerprint = fixtureId();
 // Names match Autoplay.Visual.cs. Conditional elements must agree on both sides.
 const parts = {top:'.top',left:'.left',right:'.right',focus:'.focus-card',furnace:'.widgets .furnace',
   product:'.widgets .furnace + .w',ticker:'.bottom .ticker',save:'.slot-entry',modal:'.veil .pdx',
-  titleHeading:'.title h1',titleButtons:'.title .tbtns',titlePrimary:'.title .btn.go',titleFine:'.title .fine'};
+  titleHeading:'.title h1',titleButtons:'.title .tbtns',titlePrimary:'.title .btn.go',titleFine:'.title .fine',
+  wizardPanel:'.wizard',wizardSteps:'.wizard .wsteps',wizardFoot:'.wizard .wfoot',wizardNext:'.wizard .wfoot .btn.big'};
 const titleParts = new Set(['titleHeading','titleButtons','titlePrimary','titleFine']);
+const wizardParts = new Set(['wizardPanel','wizardSteps','wizardFoot','wizardNext']);
 const bodyText = {action:'.act .bd small',rank:'.lb .nm small',focus:'.focus-card p',ticker:'.ticker span',dialog:'.pdx-text',choice:'.pcard small',
-  titleFine:'.title .fine',titleButton:'.title .tbtns > .btn[data-a="slots"]'};
+  titleFine:'.title .fine',titleButton:'.title .tbtns > .btn[data-a="slots"]',
+  wizardStep:'.wizard .wsteps span',wizardCard:'.wizard .wbody small'};
 const titleFonts = new Set(['titleFine','titleButton']);
+const wizardFonts = new Set(['wizardStep','wizardCard']);
 const hudText = {action:'.act .bd b',cash:'.top .chip b',company:'.lb .nm b',month:'.turn .next'};
 const modalText = {choice:'.pcard b'};
 const titleText = {title:'.title h1',start:'.title .btn.go'};
+const wizardText = scene => scene.step===5
+  ? {heading:'.wizard .wbody h2',start:'.wizard .wfoot .btn.big'}
+  : {heading:'.wizard .wbody h2',next:'.wizard .wfoot .btn.big'};
+const headingsFor = scene => scene.screen==='title' ? titleText : scene.screen==='wizard' ? wizardText(scene) : scene.action ? modalText : hudText;
 const expectedPart = (key,scene) => scene.screen==='title'
   ? titleParts.has(key)
-  : titleParts.has(key) ? false : key==='modal' ? !!scene.action : key==='focus' ? !scene.action : true;
+  : scene.screen==='wizard'
+    ? wizardParts.has(key)
+    : (titleParts.has(key) || wizardParts.has(key)) ? false : key==='modal' ? !!scene.action : key==='focus' ? !scene.action : true;
 const expectedFont = (key,scene) => scene.screen==='title'
   ? titleFonts.has(key)
-  : titleFonts.has(key) ? false : expectedPart(key==='choice' || key==='dialog' ? 'modal' : key, scene);
+  : scene.screen==='wizard'
+    ? wizardFonts.has(key)
+    : (titleFonts.has(key) || wizardFonts.has(key)) ? false : expectedPart(key==='choice' || key==='dialog' ? 'modal' : key, scene);
 
 async function captureWeb() {
   const require = createRequire(import.meta.url);
@@ -99,15 +111,18 @@ async function captureWeb() {
               headings[key]={box:[r.x,r.y,r.width,r.height],weight:Number(getComputedStyle(el).fontWeight)};
             }
             return {boxes,anchors,fonts,headings};
-          },[parts,bodyText,scene.screen==='title'?titleText:scene.action?modalText:hudText]);
+          },[parts,bodyText,headingsFor(scene)]);
+          const nonHud = scene.screen==='title' || scene.screen==='wizard';
           if(scene.screen==='title'
             ? (!boxes.titleHeading || !boxes.titleButtons || !boxes.titlePrimary || !boxes.titleFine)
-            : (!boxes.top || !boxes.left || !boxes.right || !!boxes.modal!==!!scene.action))
+            : scene.screen==='wizard'
+              ? (!boxes.wizardPanel || !boxes.wizardSteps || !boxes.wizardFoot || !boxes.wizardNext)
+              : (!boxes.top || !boxes.left || !boxes.right || !!boxes.modal!==!!scene.action))
             throw Error('Missing web layout '+scene.id);
           const visibleText = await page.locator('#ui').innerText();
           const hit = visibleText.match(retiredTerm);
           if (hit) throw Error('Retired term in web HUD: ' + hit[0]);
-          if (lang === 'en' && scene.screen !== 'title' && !scene.action && scene.save === 'garage-january.json') {
+          if (lang === 'en' && !nonHud && !scene.action && scene.save === 'garage-january.json') {
             const headline = await page.locator('.ticker span').first().innerText();
             if (headline !== '🏠 Juniper AI opens for business in Bay Area. First office: Garage.')
               throw Error('Unexpected English headline: ' + headline);
@@ -121,7 +136,7 @@ async function captureWeb() {
           const alpha=await sharp(mask).ensureAlpha().extractChannel(3).raw().toBuffer();
           let visible=0;
           for(const a of alpha) if(a<=limits.maxUiAlpha) visible++;
-          await write(file+'.json',{fixture:fingerprint,month:scene.screen==='title'?0:save.t,rng,boxes,anchors,fonts,headings,
+          await write(file+'.json',{fixture:fingerprint,month:nonHud?0:save.t,rng,boxes,anchors,fonts,headings,
             sceneVisible:visible/alpha.length,baseline,errors:[]});
           console.log('Web',size,lang,scene.id,'brightness',baseline.brightness.toFixed(3),'saturation',baseline.saturation.toFixed(3));
         }
@@ -209,7 +224,7 @@ async function compare(size,lang,scene) {
     check('font.'+key+' (relative difference)',Math.abs(b/a-1),limits.fontRatioError);
   }
   const typography={};
-  for(const key of Object.keys(scene.screen==='title'?titleText:scene.action?modalText:hudText)){
+  for(const key of Object.keys(headingsFor(scene))){
     const a=web.headings?.[key], b=unity.headings?.[key];
     if(!a || !b){errors.push('Missing '+key+' heading sample');continue;}
     const ends=await Promise.all([a,b].map((s,i)=>lumaRange(files[i]+'.png',s.box,w,h)));
@@ -218,7 +233,7 @@ async function compare(size,lang,scene) {
     check('text.'+key+'.foreground luma',Math.abs(webLuma-unityLuma),limits.foregroundLuma);
     check('text.'+key+'.weight shortfall',Math.max(0,Math.min(700,a.weight)-b.weight),0);
   }
-  if(!scene.action && scene.screen!=='title'){
+  if(!scene.action && scene.screen!=='title' && scene.screen!=='wizard'){
     const portraits=Object.entries(unity.portraits??{});
     if(!portraits.length)errors.push('Missing visible CEO portrait samples');
     for(const [id,box] of portraits){

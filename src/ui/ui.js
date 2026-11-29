@@ -1009,6 +1009,23 @@ export function boot(root, scene) {
         office.debug.stage.refreshSky();
         return 0;
       }
+      if (scene.screen === 'wizard') {
+        S = null;
+        V.W = newWizard();
+        V.W.step = G.clamp((scene.step ?? 1) - 1, 0, 4);
+        V.W.tutorial = true;
+        V.W.autoNames = 7;
+        for (const field of Object.keys(nameBits)) V.W[field] = namePool(field, V.W.region)[0];
+        V.screen = 'wizard';
+        V.dlg = V.res = V.dialogView = null;
+        office.debug.stage.st.capture = scene.camera;
+        office.debug.stage.st.lapse = 0;
+        render();
+        office.debug.stage.setTime(10.2, 0, false);
+        office.debug.stage.setWeather('clear');
+        office.debug.stage.refreshSky();
+        return 0;
+      }
       S = unmark(snapshot);
       V.screen = 'play'; V.ltab = 'rd'; V.rtab = 'board';
       V.dlg = V.res = V.dialogView = null;

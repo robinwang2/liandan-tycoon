@@ -61,7 +61,10 @@ namespace Liandan.Shell
             {
                 var scene=entry!;
                 string id=scene["id"]!.ToString();
-                bool isTitle=scene["screen"]?.ToString()=="title";
+                string screenType=scene["screen"]?.ToString()??"";
+                bool isTitle=screenType=="title";
+                bool isWizard=screenType=="wizard";
+                int wizardStep=scene["step"]!=null?(int)scene["step"]!:1;
                 var saveName=scene["save"]?.ToString()??"";
                 var action=scene["action"]!.ToString();
                 game.Seed=(int)manifest["seed"]!;
@@ -75,6 +78,15 @@ namespace Liandan.Shell
                     }
                     game.Title();
                     if(game.ScreenId!="title") throw new InvalidDataException("Unexpected capture state: "+id);
+                }
+                else if(isWizard)
+                {
+                    game.NewWizard();
+                    game.Wizard.ResetForVisual(wizardStep-1);
+                    office.ResetFounderPreviewAngle(22f);
+                    game.Draw();
+                    if(game.ScreenId!="wizard" || game.Wizard.Step!=wizardStep-1)
+                        throw new InvalidDataException("Unexpected capture state: "+id);
                 }
                 else
                 {
@@ -108,14 +120,17 @@ namespace Liandan.Shell
                 if(auditCamera.rect!=new Rect(0,0,1,1)) errors.Add("Office camera does not cover the screen");
                 foreach(var (key,cls) in new[]{("top","bar"),("left","left"),("right","right"),("focus","tutorial"),
                     ("ticker","ticker"),("furnace","furnace-widget"),("product","product-widget"),("save","save-corner"),("modal","panel"),
-                    ("titleHeading","title-heading"),("titleButtons","title-buttons"),("titlePrimary","title-primary"),("titleFine","title-fine")})
+                    ("titleHeading","title-heading"),("titleButtons","title-buttons"),("titlePrimary","title-primary"),("titleFine","title-fine"),
+                    ("wizardPanel","wizard-panel"),("wizardSteps","wizard-steps"),("wizardFoot","wizard-foot")})
                 {
-                    var element=game.Root.Q(className:cls);
+                    var element=key=="modal" && isWizard ? null : game.Root.Q(className:cls);
                     if(element==null){boxes[key]=null;continue;}
                     boxes[key]=ScreenBox(element.worldBound);
                 }
+                var wizardNext=isWizard?game.Root.Q<Button>("forward"):null;
+                boxes["wizardNext"]=wizardNext==null?null:ScreenBox(wizardNext.worldBound);
                 var fonts=new JsonObject();
-                foreach(var (key,cls) in new[]{("action","action-desc"),("rank","rank-model"),("focus","focus-body"),("ticker","ticker"),("dialog","sprint-copy"),("choice","choice-note"),("titleFine","title-fine-text")})
+                foreach(var (key,cls) in new[]{("action","action-desc"),("rank","rank-model"),("focus","focus-body"),("ticker","ticker"),("dialog","sprint-copy"),("choice","choice-note"),("titleFine","title-fine-text"),("wizardStep","wizard-step-label"),("wizardCard","wizard-card-desc")})
                 {
                     var label=game.Root.Q<TextElement>(className:cls);
                     fonts[key]=label==null?null:JsonValue.Create(label.resolvedStyle.fontSize*AuditSize.y/game.Root.worldBound.height);
@@ -129,6 +144,11 @@ namespace Liandan.Shell
                 {
                     headings["title"]=HeadingSample(game.Root.Q<Label>(className:"title-heading"));
                     headings["start"]=HeadingSample(game.Root.Q<Button>("new"));
+                }
+                else if(isWizard)
+                {
+                    headings["heading"]=HeadingSample(game.Root.Q<Label>(className:"wizard-h2"));
+                    headings[wizardStep==5?"start":"next"]=HeadingSample(game.Root.Q<Button>("forward"));
                 }
                 else if(action=="")
                 {
@@ -159,7 +179,7 @@ namespace Liandan.Shell
                 SaveAuditPng(id);
                 File.WriteAllText(Path.Combine(shots,id+".json"),new JsonObject{
                     ["anchors"]=anchors,["boxes"]=boxes,["fonts"]=fonts,["headings"]=headings,["portraits"]=portraits,["sceneVisible"]=VisibleScene((int)limits["maxUiAlpha"]!),
-                    ["month"]=isTitle?0:game.State.Snapshot["t"]!.DeepClone(),["rng"]=isTitle?0:game.State.Snapshot["rs"]!.DeepClone(),
+                    ["month"]=(isTitle || isWizard)?0:game.State.Snapshot["t"]!.DeepClone(),["rng"]=(isTitle || isWizard)?0:game.State.Snapshot["rs"]!.DeepClone(),
                     ["errors"]=new JsonArray(errors.Select(msg=>(JsonNode)JsonValue.Create(msg)!).ToArray())
                 }.ToJsonString());
                 if(errors.Count!=0)throw new InvalidOperationException(string.Join("\n",errors));

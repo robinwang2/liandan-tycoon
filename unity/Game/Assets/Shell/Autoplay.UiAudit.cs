@@ -184,9 +184,10 @@ namespace Liandan.Shell
             var hud=root.Q(className:"body");
             var sprint=root.Q(className:"sprint-panel");
             var title=root.Q(className:"title-screen");
+            var wizard=root.Q(className:"wizard-panel");
             foreach(var text in root.Query<TextElement>().ToList())
             {
-                bool compact=bar?.Contains(text)==true || hud?.Contains(text)==true || sprint?.Contains(text)==true || title?.Contains(text)==true || text.ClassListContains("save-corner");
+                bool compact=bar?.Contains(text)==true || hud?.Contains(text)==true || sprint?.Contains(text)==true || title?.Contains(text)==true || wizard?.Contains(text)==true || text.ClassListContains("save-corner");
                 if(text.worldBound.width>0 && text.worldBound.height>0 && !string.IsNullOrWhiteSpace(text.text) && text.resolvedStyle.fontSize<(compact?10:13))
                     throw new InvalidOperationException($"{name}: font below the layout minimum for {text.text}");
             }
@@ -221,6 +222,35 @@ namespace Liandan.Shell
                 if (Mathf.Abs(form.worldBound.yMin-preview.yMin)>1 || Mathf.Abs(form.worldBound.yMax-preview.yMax)>1 ||
                     Mathf.Abs(form.contentContainer[0].worldBound.yMin-form.contentViewport.worldBound.yMin)>8)
                     throw new InvalidOperationException($"{name}: wizard columns or first field misaligned");
+                var steps = root.Q(className:"wizard-steps");
+                var stepItems = steps?.Query(className:"wizard-step").ToList();
+                if (steps == null || stepItems == null || stepItems.Count != 5)
+                    throw new InvalidOperationException($"{name}: wizard steps header missing");
+                float stepY = stepItems[0].worldBound.yMin;
+                Rect previousStep = Rect.zero;
+                foreach (var item in stepItems)
+                {
+                    Inside(item.worldBound, steps.worldBound, "wizard-step");
+                    if (Mathf.Abs(item.worldBound.yMin - stepY) > 1 || (previousStep.width > 0 && previousStep.xMax > item.worldBound.xMin + 1))
+                        throw new InvalidOperationException($"{name}: wizard step wrapped or overlapped");
+                    previousStep = item.worldBound;
+                }
+                var previewImage = root.Q<Image>(className:"wizard-avatar-image");
+                if (previewImage == null || previewImage.image == null || previewImage.worldBound.width <= 0 || previewImage.worldBound.height <= 0)
+                    throw new InvalidOperationException($"{name}: wizard 3D founder preview missing");
+                foreach (var field in form.Query<VisualElement>(className:"unity-base-field").ToList())
+                    if (field.worldBound.width > 0) Inside(field.worldBound, form.contentViewport.worldBound, string.IsNullOrEmpty(field.name) ? field.GetType().Name : field.name, scrollsVertically: true);
+                var foot = root.Q(className:"wizard-foot");
+                if (foot == null) throw new InvalidOperationException($"{name}: wizard footer missing");
+                var footBtns = foot.Query<Button>().ToList();
+                Rect previousFoot = Rect.zero;
+                foreach (var btn in footBtns)
+                {
+                    Inside(btn.worldBound, foot.worldBound, btn.name);
+                    if (previousFoot.width > 0 && previousFoot.xMax > btn.worldBound.xMin + 1)
+                        throw new InvalidOperationException($"{name}: wizard footer button overlapped: {btn.name}");
+                    previousFoot = btn.worldBound;
+                }
             }
             if (screen=="settings")
             {

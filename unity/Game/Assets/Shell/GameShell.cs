@@ -311,7 +311,7 @@ namespace Liandan.Shell
             if(!office)return;
             if(ScreenId=="wizard")
                 office!.Show(Wizard.Region,1,Wizard.District,Wizard.Track,-1,Wizard.OwnModel?1:0,Array.Empty<string>(),Wizard.OwnModel,
-                    outfit:Wizard.Outfit,session:Wizard,animateRacks:false);
+                    outfit:Wizard.Outfit,session:Wizard,animateRacks:false,wizardView:true);
             else if(State==null)
                 office!.Show("bay",3,"","",-1,4,TitleRoles,titleView:true,ids:TitleStaffIds,moods:TitleStaffMoods);
             else
@@ -336,7 +336,9 @@ namespace Liandan.Shell
                 if(officeRelease && own)office.PlayRelease();
             }
             officeRelease=false;
-            if(ScreenId!="main" && ScreenId!="title")office!.Viewport(new Rect(0,0,1,1));
+            office!.SetBackdropDof(ScreenId=="wizard" && effectiveTier>=3);
+            if(ScreenId!="wizard") office!.HideFounderPreview();
+            if(ScreenId!="main" && ScreenId!="title" && ScreenId!="wizard")office!.Viewport(new Rect(0,0,1,1));
         }
 
         private void FrameTitle(VisualElement card)
@@ -523,6 +525,20 @@ namespace Liandan.Shell
             fineText.pickingMode=PickingMode.Ignore;
         }
 
+        private void DrawWizard()
+        {
+            var surface=Box(Root,"scene-input");
+            BindSceneInput(surface);
+            var layer=Box(Root,"wizard-layer");
+            layer.pickingMode=PickingMode.Ignore;
+            var panel=Box(layer,"panel");
+            panel.AddToClassList("wizard-panel");
+            if(office) panel.RegisterCallback<GeometryChangedEvent>(_=>FrameTitle(panel));
+            Wizard.Draw(panel);
+            var tools=Box(layer,"corner-tools");
+            IconButton(tools,"settings","settings",Text("ui.set.h"),OpenSettings);
+        }
+
         private void DrawHud()
         {
             Advice=VisibleAdvice();
@@ -570,6 +586,11 @@ namespace Liandan.Shell
                 DrawTitle();
                 return;
             }
+            if (ScreenId == "wizard")
+            {
+                DrawWizard();
+                return;
+            }
             if (ScreenId == "endingMovie")
             {
                 DrawMovieControl();
@@ -597,7 +618,7 @@ namespace Liandan.Shell
             if (ScreenId is "result" or "event" or "prelude" or "end" or "settings" || ScreenId=="local" && scrollLocal) panel.AddToClassList("content-panel");
             else panel.AddToClassList("scroll-panel");
             if(ScreenId=="event" && ActionId=="sprint") panel.AddToClassList("sprint-panel");
-            bool settings=ScreenId is "event" or "result" or "end" or "wizard";
+            bool settings=ScreenId is "event" or "result" or "end";
             bool saves=ScreenId is "event" or "result" or "local" or "prelude" or "end" or "focus-prompt" or "ceo-wait";
             if(settings || saves)
             {

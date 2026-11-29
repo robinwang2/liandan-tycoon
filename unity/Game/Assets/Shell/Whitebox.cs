@@ -28,6 +28,12 @@ namespace Liandan.Shell
                 var grade=volume.profile.Add<UnityEngine.Rendering.Universal.ColorAdjustments>();
                 grade.postExposure.Override(.48f);
                 grade.saturation.Override(-12f);
+                var dof=volume.profile.Add<UnityEngine.Rendering.Universal.DepthOfField>();
+                dof.mode.Override(UnityEngine.Rendering.Universal.DepthOfFieldMode.Gaussian);
+                dof.gaussianStart.Override(55f);
+                dof.gaussianEnd.Override(145f);
+                dof.gaussianMaxRadius.Override(.65f);
+                dof.active=false;
 #endif
                 RenderSettings.ambientMode=UnityEngine.Rendering.AmbientMode.Trilight;
                 RenderSettings.ambientSkyColor=new Color(.48f,.54f,.62f);
