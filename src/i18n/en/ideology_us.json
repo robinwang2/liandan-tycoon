@@ -491,7 +491,7 @@
  "你暂停连接，躺椅先当普通休息设施。布拉德问能否保留增长预测，研究员说可以，但请把纵轴改成大家终于能睡多久。": "You pause connections. Recliners become ordinary rest facilities. Brad asks to keep the growth projection. Research agrees if the vertical axis becomes how long people finally get to sleep.",
  "首次连接前暂停，准备停用与补偿。": "Paused before first connection. Shutdown and compensation are next.",
  "梦见集群调度": "Dreaming of Cluster Scheduling",
- "健康 App 多了一个「睡眠算力」指标，有人报告梦见了 Kubernetes：枕头被调度到另一个节点，被子因为资源不足一直等待。醒来后确实多了一点可用计算，布拉德希望加入周报，志愿者希望梦里的工单至少不要同步到白天。": "The health app adds “sleep compute.” Someone reports dreaming of a cluster run by Kubernaps: pillow moved to another node, blanket pending for insufficient resources. A little useful compute does turn up by morning. Brad wants it in the weekly report. Volunteers would rather dream tickets didn't sync to daytime.",
+ "健康 App 多了一个「睡眠算力」指标，有人报告梦见了 困伯调度器：枕头被调度到另一个节点，被子因为资源不足一直等待。醒来后确实多了一点可用计算，布拉德希望加入周报，志愿者希望梦里的工单至少不要同步到白天。": "The health app adds “sleep compute.” Someone reports dreaming of a cluster run by Kubernaps: pillow moved to another node, blanket pending for insufficient resources. A little useful compute does turn up by morning. Brad wants it in the weekly report. Volunteers would rather dream tickets didn't sync to daytime.",
  "重做负载与退出测试": "Retest load and withdrawal",
  "项目：区分睡眠和绩效": "Project: separate sleep from performance",
  "你暂停扩招，让工程师验证低负载和断开开关。健康 App 删除排行榜，布拉德感叹失去激励机制，大家终于不必比赛谁睡得更累。": "You pause recruitment while engineers verify low load and the disconnect switch. The app drops the leaderboard. Brad mourns an incentive mechanism. Nobody else misses competing over who wakes up more tired.",

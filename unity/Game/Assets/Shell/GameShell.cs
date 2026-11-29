@@ -19,6 +19,18 @@ namespace Liandan.Shell
         private TurnView? turn;
         internal JsonObject? DialogView => turn?.Read(Language).dialog?.View;
         internal JsonObject? ResultView => turn?.Read(Language).result ?? Result;
+        // The previous Windows player saved under DefaultCompany/Game.
+        internal static string PlayerDataDirectory
+        {
+            get
+            {
+                string current = Application.persistentDataPath;
+                if (Application.platform != RuntimePlatform.WindowsPlayer && Application.platform != RuntimePlatform.WindowsEditor) return current;
+                string previous = Path.GetFullPath(Path.Combine(current, "..", "Game"));
+                return Directory.Exists(previous) && Directory.EnumerateFiles(previous, "ldt_*.json").Any()
+                    ? previous : current;
+            }
+        }
         internal GameStore Store = null!;
         internal JsonObject Meta = null!;
         internal GameState State = null!;
@@ -74,7 +86,7 @@ namespace Liandan.Shell
                 Language = new ShellLanguage(Path.Combine(Application.streamingAssetsPath, "tables"), Path.Combine(Application.streamingAssetsPath, "i18n/en.json"));
                 Tables = Language.Source;
                 Rows = Tables.GetActionRows().ToDictionary(row => row!["id"]!.ToString(), row => row!);
-                var saveDirectory = eggShots == null ? driver?.SaveDirectory ?? Application.persistentDataPath : Path.Combine(eggShots, "save-" + Guid.NewGuid().ToString("N"));
+                var saveDirectory = eggShots == null ? driver?.SaveDirectory ?? PlayerDataDirectory : Path.Combine(eggShots, "save-" + Guid.NewGuid().ToString("N"));
                 Store = new GameStore(saveDirectory, Tables) { Thumbnail = CaptureSlotThumbnail };
 #if LIANDAN_TRIAL
                 Store.Edition = "trial";
@@ -292,9 +304,8 @@ namespace Liandan.Shell
                 var ids=members.Select(row=>row!["uid"]!.ToString()).ToArray();
                 float morale=(float)Number(snapshot["morale"]!);
                 var moods=ids.Select(id=>int.TryParse(id.AsSpan(1),out int n)?Mathf.Clamp(morale+n*7%21-10,0,100):morale).ToArray();
-                double free=Math.Max(0,Number(snapshot["gpu"]!)-State.ReadBotValue("inferNeed"));
-                float heat=own && (bool?)snapshot["furnace"]?["on"]==true && free>0?
-                    (float)(.25+.75*free/Math.Max(1,State.ReadBotValue("quota"))):0;
+                bool fullLoad=snapshot["over"]?["id"]?.ToString() is "agi_good" or "agi_bad";
+                float heat=fullLoad ? 1 : own ? Mathf.Clamp01((float)(State.MyCap / Tables.Parameter("AGI_CAP"))) : 0;
                 int shownFloor = level==floorOffice ? floor : -1;
                 if (ScreenId=="endingMovie") shownFloor = level>=5 && EndId!="giant" ? 0 : -1;
                 office!.Show(State.Company.Region,level,district,State.Company.Track,shownFloor,racks,roles,own,
@@ -363,8 +374,24 @@ namespace Liandan.Shell
             return Root.Query<Button>().ToList().FirstOrDefault(b=>b.enabledInHierarchy && b.focusable);
         }
 
+#if UNITY_STANDALONE_WIN && !UNITY_EDITOR
+        [System.Runtime.InteropServices.DllImport("user32.dll", CharSet=System.Runtime.InteropServices.CharSet.Unicode, EntryPoint="SetWindowTextW", ExactSpelling=true)]
+        static extern bool SetWindowText(IntPtr window,string caption);
+        string windowCaption="";
+        void SyncWindowTitle()
+        {
+            string caption=Text("ui.title.sub");
+            if(caption==windowCaption)return;
+            using var process=System.Diagnostics.Process.GetCurrentProcess();
+            var handle=process.MainWindowHandle;
+            if(handle!=IntPtr.Zero && SetWindowText(handle,caption))windowCaption=caption;
+        }
+#endif
         internal void Draw()
         {
+#if UNITY_STANDALONE_WIN && !UNITY_EDITOR
+            SyncWindowTitle();
+#endif
             string? focus=(Root.focusController.focusedElement as Button)?.name;
             DrawPage();
             string page=ScreenId switch {
@@ -519,7 +546,7 @@ namespace Liandan.Shell
                     }
                     Button(panel, "back", Text("ui.back"), OpenMenu); break;
                 default:
-                    Label(panel, Text("ui.title.name"), "heading"); Label(panel, Text("ui.title.fine"));
+                    Label(panel, Text("ui.title.name"), "heading"); Label(panel, Text("ui.title.sub")); Label(panel, Text("ui.title.fine"));
                     Button(panel, "new", Text("ui.title.new"), NewWizard);
                     var autoSlot = Store.Inspect(0); var save = autoSlot.State;
                     if (!autoSlot.Writable) Label(panel,Text("slots."+autoSlot.Status));

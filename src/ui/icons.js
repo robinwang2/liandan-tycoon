@@ -27,7 +27,7 @@ export const ICONS = {
   news: '<path d="M17 7H21V18Q21 20 19 20H5Q3 20 3 18V4H17V17M17 20V17"/><rect x="6" y="7" width="7" height="5" rx="1"/><path d="M6 16H13"/>',
 
   // Left tabs.
-  flask: '<path d="M8 3H16M10 3V9L4 18Q3 21 6 21H18Q21 21 20 18L14 9V3M7 14H17"/><circle cx="11" cy="17.5" r="1" fill="currentColor" stroke="none"/>',
+  flask: '<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M6 8H15M6 12H15M6 16H15M17 8H18M17 12H18M17 16H18"/>',
   people: '<circle cx="8" cy="7" r="3"/><circle cx="17" cy="9" r="2.5"/><path d="M3 20V17C3 13 13 13 13 17V20M16 15C19 14 21 16 21 18V20"/>',
   coins: '<path d="M3 7C3 3 16 3 16 7C16 11 3 11 3 7ZM3 7V12C3 15 10 16 13 14M3 12V17C3 20 10 21 13 19M16 7V10"/><path d="M14 14C14 11 21 11 21 14C21 17 14 17 14 14ZM14 14V19C14 21 21 21 21 19V14"/>',
   megaphone: '<path d="M4 9H9L18 5V19L9 15H4ZM9 9V15L11 21H7L5 15M21 10V14"/>',
@@ -36,7 +36,7 @@ export const ICONS = {
   // Actions.
   code: '<path d="M8 6L3 12L8 18M16 6L21 12L16 18M14 4L10 20"/>',
   rocket: '<path d="M8 15C8 9 13 4 21 3C20 11 15 16 9 16ZM9 9H5L3 14H8M15 15V19L10 21V16M6 18L3 21"/><circle cx="16" cy="8" r="2"/>',
-  furnace: '<path d="M12 3C9 4 15 4 12 5"/><path d="M7 9Q12 5 17 9Z"/><path d="M6 11H18L17 16Q16 18 12 18Q8 18 7 16ZM6 11H3V14L7 15M18 11H21V14L17 15"/><path d="M8 18L7 21M12 18V21M16 18L17 21"/><path d="M12 12.5L10.5 15.5H13.5Z"/>',
+  furnace: '<rect x="2" y="4" width="9" height="16" rx="1"/><rect x="13" y="4" width="9" height="16" rx="1"/><path d="M4 7H9M15 7H20M4 11H9M15 11H20M4 15H9M15 15H20"/>',
   swap: '<path d="M3 8H20M16 4L20 8L16 12M21 16H4M8 12L4 16L8 20"/>',
   puzzle: '<path d="M3 8H8V6C8 2 14 2 14 6V8H20V13H18C14 13 14 19 18 19H20V21H3V16H5C9 16 9 10 5 10H3Z"/>',
   paper: '<path d="M5 3H14L19 8V21H5ZM14 3V8H19M8 12H16M8 16H13"/>',

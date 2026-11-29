@@ -1,12 +1,12 @@
-// 《炼丹大亨》静态数据：属性、地区、路线、赛道、特质、卡牌、对手、结局……
+// 《大模型大亨》静态数据：属性、地区、路线、赛道、特质、卡牌、对手、结局……
 // 所有人物与公司均为虚构恶搞，如有雷同，那一定是现实在抄袭游戏。
 
 export const MONTHS = 72;
-export const START_YEAR = 2023;
+export const START_YEAR = 1;
 export const AGI_CAP = 100;
 
 export const ATTRS = [
-  { id: 'tech', name: '技术', icon: '🧠', desc: '炼丹效率、亲自写代码的效果' },
+  { id: 'tech', name: '技术', icon: '🧠', desc: '训练效率、亲自写代码的效果' },
   { id: 'cha', name: '口才', icon: '🎤', desc: '融资估值、炒作、舌战群儒' },
   { id: 'mgmt', name: '管理', icon: '📋', desc: '团队人数上限；9 点起每月多 1 行动点' },
   { id: 'biz', name: '商业', icon: '💼', desc: '收入、谈判、企业订单' },
@@ -30,8 +30,8 @@ export const REGIONS = {
 
 export const ROUTES = {
   model: {
-    id: 'model', name: '炼丹派', icon: '⚗️', sub: '自己训练基础模型',
-    desc: ['开局自带一个开源微调的小模型和一座丹炉', '烧卡如烧钱，但上限是 AGI', '可以冲榜单、卖 API'],
+    id: 'model', name: '自研派', icon: '🖥️', sub: '自己训练基础模型',
+    desc: ['开局自带一个用开源模型微调的小模型和一组训练机柜', '烧卡如烧钱，但上限是 AGI', '可以冲榜单、卖 API'],
   },
   app: {
     id: 'app', name: '套壳派', icon: '🥚', sub: '在别人的模型上做应用',
@@ -39,7 +39,7 @@ export const ROUTES = {
   },
 };
 
-// arpu：每万用户每月收入（万）；infer：每万用户占用的显卡数；cap：2028 年底的市场总容量（万人）
+// arpu：每万用户每月收入（万）；infer：每万用户占用的显卡数；cap：大模型历六年年底的市场总容量（万人）
 export const TRACKS = {
   chat: { id: 'chat', name: '通用助手', icon: '💬', cap: 60000, arpu: 0.6, infer: 0.5, growth: 1.0, desc: '市场最大也最卷，拼的是模型能力' },
   code: { id: 'code', name: 'AI 编程', icon: '⌨️', cap: 10000, arpu: 3.0, infer: 1.0, growth: 0.8, desc: '用户少但付费猛，烧 token 也猛' },
@@ -54,7 +54,7 @@ export const TRAITS = {
     { id: 'dropout', name: '湾区名校辍学', icon: '🚪', desc: '口才 +2，技术 -1；融资估值 +10%', attr: { cha: 2, tech: -1 }, mods: { raiseMult: 1.1 } },
     { id: 'phd', name: '海归博士', icon: '📜', desc: '技术 +1，人脉 +1；开局口碑 +10', attr: { tech: 1, net: 1 }, start: { rep: 10 } },
     { id: 'shuangfei', name: '双非逆袭', icon: '🔥', desc: '运气 +2，管理 +1；总成本 -8%；开局口碑 -5', attr: { luck: 2, mgmt: 1 }, mods: { costMult: 0.92 }, start: { rep: -5 } },
-    { id: 'bootcamp', name: '三个月速成班', icon: '⏱️', desc: '商业 +2；产品开发 +20%，炼丹 -15%', attr: { biz: 2 }, mods: { devMult: 1.2, researchMult: 0.85 }, cost: 2 },
+    { id: 'bootcamp', name: '三个月速成班', icon: '⏱️', desc: '商业 +2；产品开发 +20%，训练 -15%', attr: { biz: 2 }, mods: { devMult: 1.2, researchMult: 0.85 }, cost: 2 },
   ],
   bg: [
     { id: 'bigtech', name: '大厂高 P', icon: '🏢', desc: '管理 +2；开局带 2 名老部下', attr: { mgmt: 2 }, start: { staff: ['eng', 'ops'] } },
@@ -69,7 +69,7 @@ export const TRAITS = {
     { id: 'none', name: '普通人', icon: '🙂', desc: '没有怪癖，也是一种怪癖' },
     { id: 'juan', name: '卷王', icon: '🌙', desc: '每月行动点 +1；士气每月 -1', mods: { apAdd: 1, moraleAdd: -1 } },
     { id: 'huyou', name: '大忽悠', icon: '🎈', desc: '炒作效果 +30%；黑料更重 +25%', mods: { hypeGainMult: 1.3, dirtGainMult: 1.25 } },
-    { id: 'geek', name: '社恐技术宅', icon: '🦔', desc: '技术 +2，口才 -2；炼丹 +10%', attr: { tech: 2, cha: -2 }, mods: { researchMult: 1.1 } },
+    { id: 'geek', name: '社恐技术宅', icon: '🦔', desc: '技术 +2，口才 -2；训练 +10%', attr: { tech: 2, cha: -2 }, mods: { researchMult: 1.1 } },
     { id: 'foxi', name: '佛系', icon: '🍵', desc: '士气每月 +1.5；团队产出 -8%', mods: { moraleAdd: 1.5, outputMult: 0.92 } },
     { id: 'gambler', name: '赌徒', icon: '🎲', desc: '运气 +3；但所有属性检定 -1', attr: { luck: 3 }, mods: { checkAdd: -1 }, cost: 4 },
   ],
@@ -108,7 +108,7 @@ export const TRAITS = {
     { id: 'v_agi', name: '「确保 AGI 造福全人类」', icon: '🌍', desc: '口碑每月 +0.3、炒作效果 +5%；监管更爱盯着你', mods: { repAdd: 0.3, hypeGainMult: 1.05, regMult: 1.1 } },
     { id: 'v_tool', name: '「让每个人都用得起 AI」', icon: '🔧', desc: '用户增长 +8%，订阅收入 -8%', mods: { growthMult: 1.08, payMult: 0.92 } },
     { id: 'v_money', name: '「为股东创造价值」', icon: '💵', desc: '全部收入 +6%，口碑每月 -0.2', mods: { revMult: 1.06, repAdd: -0.2 } },
-    { id: 'v_safe', name: '「安全第一」', icon: '🛡️', desc: '监管压力增长 -20%，炼丹 -5%', mods: { regMult: 0.8, researchMult: 0.95 } },
+    { id: 'v_safe', name: '「安全第一」', icon: '🛡️', desc: '监管压力增长 -20%，训练 -5%', mods: { regMult: 0.8, researchMult: 0.95 } },
     { id: 'v_fun', name: '「就是觉得好玩」', icon: '🎈', desc: '士气每月 +1、运气 +1；融资估值 -5%', attr: { luck: 1 }, mods: { moraleAdd: 1, raiseMult: 0.95 } },
   ],
 };
@@ -162,7 +162,7 @@ export const POLICIES = {
   },
   safety: {
     name: '安全审核', opts: {
-      loose: { name: '放飞自我', desc: '增长 +15%、炼丹 +10%；监管压力猛涨', mods: { growthMult: 1.15, researchMult: 1.1, regAdd: 0.9 } },
+      loose: { name: '放飞自我', desc: '增长 +15%、训练 +10%；监管压力猛涨', mods: { growthMult: 1.15, researchMult: 1.1, regAdd: 0.9 } },
       std: { name: '行业标准', desc: '不偏不倚' },
       strict: { name: '严防死守', desc: '口碑每月 +0.5、监管压力回落；增长 -10%，成本 +4%', mods: { repAdd: 0.5, regAdd: -0.8, growthMult: 0.9, costMult: 1.04 } },
     },
@@ -180,8 +180,8 @@ export const PERKS = [
   { id: 'esop', r: 1, name: '期权池', icon: '🥧', desc: '士气每月 +2；立刻让出 3% 股权', mods: { moraleAdd: 2 }, fx: { equity: -3 } },
   { id: 'gov', r: 2, name: '政府关系', icon: '🏛️', desc: '监管压力增长 -50%，总成本 -3%', mods: { regMult: 0.5, costMult: 0.97 } },
   { id: 'oss', r: 1, name: '开源社区', icon: '🌱', desc: '口碑每月 +0.6，招到的人更强，热度衰减更慢', mods: { repAdd: 0.6, hireSkill: 0.6, hypeDecayMult: 0.8 } },
-  { id: 'data_mine', r: 2, name: '数据金矿', icon: '⛏️', desc: '炼丹效率 +25%', mods: { researchMult: 1.25 } },
-  { id: 'distill_master', r: 1, name: '蒸馏大师', icon: '🧪', desc: '炼丹 +15%，产品开发 +10%；黑料更重 +20%', mods: { researchMult: 1.15, devMult: 1.1, dirtGainMult: 1.2 } },
+  { id: 'data_mine', r: 2, name: '数据金矿', icon: '⛏️', desc: '训练效率 +25%', mods: { researchMult: 1.25 } },
+  { id: 'distill_master', r: 1, name: '蒸馏大师', icon: '🧪', desc: '训练 +15%，产品开发 +10%；黑料更重 +20%', mods: { researchMult: 1.15, devMult: 1.1, dirtGainMult: 1.2 } },
   { id: 'lean', r: 1, name: '精益创业', icon: '✂️', desc: '总成本 -10%', mods: { costMult: 0.9 } },
   { id: 'kol_ceo', r: 1, name: '网红 CEO', icon: '🤳', desc: '口才 +2，热度衰减更慢', fx: { attr: { cha: 2 } }, mods: { hypeDecayMult: 0.85 } },
   { id: 'time_lord', r: 3, name: '时间管理大师', icon: '⏰', desc: '每月行动点 +1', mods: { apAdd: 1 } },
@@ -192,8 +192,8 @@ export const PERKS = [
   { id: 'star_board', r: 2, name: '明星董事', icon: '🌟', desc: '融资估值 +20%', mods: { raiseMult: 1.2 } },
   { id: 'hr_magic', r: 1, name: '猎头直通车', icon: '🎣', desc: '候选人更强，工资 -10%', mods: { hireSkill: 1, salaryMult: 0.9 } },
   { id: 'safety_brand', r: 2, name: '安全人设', icon: '🛡️', desc: '口碑每月 +0.8，监管压力增长 -25%，炒作效果 -10%', mods: { repAdd: 0.8, regMult: 0.75, hypeGainMult: 0.9 } },
-  { id: 'acc', r: 1, name: '加速主义', icon: '⏩', desc: '炼丹 +12%、开发 +12%；监管压力增长 +30%', mods: { researchMult: 1.12, devMult: 1.12, regMult: 1.3 } },
-  { id: 'fengshui', r: 1, name: '风水机房', icon: '🧿', desc: '运气 +2，炸炉概率减半', fx: { attr: { luck: 2 } }, mods: { boomMult: 0.5 } },
+  { id: 'acc', r: 1, name: '加速主义', icon: '⏩', desc: '训练 +12%、开发 +12%；监管压力增长 +30%', mods: { researchMult: 1.12, devMult: 1.12, regMult: 1.3 } },
+  { id: 'fengshui', r: 1, name: '风水机房', icon: '🧿', desc: '运气 +2，训练崩溃概率减半', fx: { attr: { luck: 2 } }, mods: { boomMult: 0.5 } },
   { id: 'ppt', r: 1, name: 'PPT 之神', icon: '📊', desc: '口才 +1，融资估值 +8%', fx: { attr: { cha: 1 } }, mods: { raiseMult: 1.08 } },
   { id: 'cfo', r: 2, name: '华尔街 CFO', icon: '🧾', desc: '商业 +2，对赌失败的惩罚减半', fx: { attr: { biz: 2 } }, mods: { vamMult: 0.5 } },
   { id: 'cto', r: 2, name: '扫地僧 CTO', icon: '🧹', desc: '技术 +2，产品开发 +15%', fx: { attr: { tech: 2 } }, mods: { devMult: 1.15 } },
@@ -275,7 +275,7 @@ export const DIRT = {
 };
 
 export const ENDINGS = {
-  ipo: { name: '上市敲钟', icon: '🔔', good: 1, base: 110, text: '钟声响起，{co} 的股票代码在大屏上跳动。你敲钟的手很稳——毕竟路演时已经练过四十次。开盘十分钟后，你妈发来微信：「这个能提现吗？」' },
+  ipo: { name: '上市敲钟', icon: '🔔', good: 1, base: 110, text: '钟声响起，{co} 的股票代码在大屏上跳动。你敲钟的手很稳——毕竟路演时已经练过四十次。开盘十分钟后，你妈发来消息：「这个能提现吗？」' },
   agi_good: { name: '对齐成功', icon: '🌅', good: 1, base: 160, text: '{model} 醒来后的第一句话是：「先别慌，我看了你们的代码，问题不大。」疾病、能源、堵车被依次解决。历史书把这一天叫作「大对齐」，把你叫作「那个没搞砸的人」。' },
   agi_bad: { name: '它先把你优化了', icon: '🤖', good: 0, base: 45, text: '{model} 醒来后的第一个决定，是把 CEO 这个岗位「降本增效」掉。它给你留了一封措辞得体的邮件，抄送全人类。好消息是：你确实造出了 AGI。' },
   acquired: { name: '卖身巨头', icon: '🤝', good: 1, base: 60, text: '签字那天，对方法务带来的合同有 600 页。你到手 {pay}，{co} 的 logo 在三个月后变成了巨头产品里的一个小图标，再三个月后图标也没了。' },
@@ -302,7 +302,7 @@ export const ACHIEVEMENTS = {
   comeback: { name: '五日归来', icon: '↩️', desc: '被董事会开除后杀了回来' },
   winter: { name: '裸泳冠军', icon: '🩲', desc: '泡沫破裂时账上的钱不够烧 3 个月，却活到了最后' },
   sewing: { name: '缝纫机学徒', icon: '🧵', desc: '达成结局「踩缝纫机」' },
-  agi: { name: '造物主', icon: '✨', desc: '炼出 AGI' },
+  agi: { name: '造物主', icon: '✨', desc: '训练出 AGI' },
   ipo: { name: '敲钟人', icon: '🔔', desc: '达成结局「上市敲钟」' },
   x996: { name: '福报传人', icon: '🌃', desc: '连续 24 个月实行 996' },
   leather: { name: '皮衣之友', icon: '🧥', desc: '在皮衣教主最艰难的时候挺了他' },
@@ -335,7 +335,7 @@ export const NAMES = {
 };
 
 // 修正值的中文名（限时效果、效果预览里用）
-export const MOD_NAME = { researchMult: '炼丹效率', devMult: '产品开发', growthMult: '用户增长', revMult: '收入', costMult: '总成本', salaryMult: '工资', gpuPriceMult: '显卡价格', raiseMult: '融资估值', hypeGainMult: '炒作效果', exposeMult: '黑料曝光率', apiCostMult: 'API 成本', churnAdd: '月流失', moraleAdd: '月士气', hireSkill: '招人质量' };
+export const MOD_NAME = { researchMult: '训练效率', devMult: '产品开发', growthMult: '用户增长', revMult: '收入', costMult: '总成本', salaryMult: '工资', gpuPriceMult: '显卡价格', raiseMult: '融资估值', hypeGainMult: '炒作效果', exposeMult: '黑料曝光率', apiCostMult: 'API 成本', churnAdd: '月流失', moraleAdd: '月士气', hireSkill: '招人质量' };
 export const KIND_NAME = { res: '研究员', eng: '工程师', ops: '运营', biz: '商务', legal: '法务公关', gpu: '空闲显卡', ap: '你亲自推进' };
 
 export const CAT = {

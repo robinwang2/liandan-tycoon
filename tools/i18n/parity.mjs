@@ -56,7 +56,7 @@ if (!process.argv.includes('--worker')) {
   assert.equal(G.money({ co: { region: 'bay' } }, 123.4), getLang() === 'en' ? '$1.23M' : '$123万');
   assert.equal(G.money({ co: { region: 'sz' } }, -100000), getLang() === 'en' ? '-¥1B' : '-¥10.0亿');
   assert.equal(units('123.4万 / 2 亿'), getLang() === 'en' ? '1.23M / 200M' : '123.4万 / 2 亿');
-  assert.equal(G.dateStr(27), getLang() === 'en' ? 'Mar 2025' : '2025年3月');
+  assert.equal(G.dateStr(27), getLang() === 'en' ? 'Mar, MY 3' : '大模型历3年3月');
   assert.equal(tr('UNLISTED_TEST_VALUE'), 'UNLISTED_TEST_VALUE');
   const prose = new Set(['name', 'modelName', 'boss', 'model', 'desc', 'text', 'msg', 'note', 'staffName', 'title', 'label']);
   for (const [seed, setup] of setups.entries()) {

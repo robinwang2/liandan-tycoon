@@ -49,8 +49,12 @@ namespace Liandan.EditorTools
             office.Show("sz",3,"","chat",-1,2,new[]{"res","eng","ops","biz"});
             var hire=Find("Staff/e3");
             Series("arrival",hire.position+Vector3.right*2,3,eye,hire);
-            var lid=Find("furnace/lid");office.PlayRelease();
-            Series("furnace",lid.position,2.65f,eye,lid);
+            var cluster=Find("furnace/status-lights");
+            var clusterLight=Find("furnace/Cluster light").GetComponent<Light>();
+            float idle=clusterLight.intensity;
+            office.PlayRelease(); Advance(1);
+            if(clusterLight.intensity<=idle+1)throw new InvalidOperationException("集群满载灯光未亮");
+            Series("furnace",cluster.position+Vector3.up,2.65f,eye);
 
             office.Show("bay",1,"d_paloalto","chat",-1,1,staff);
             office.Show("bay",1,"d_paloalto","chat",-1,2,staff);

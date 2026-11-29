@@ -110,7 +110,7 @@ const HOOD_STREET = {
 };
 const pick = (mix, r) => { let t = 0; for (const m of mix) t += m[1]; r *= t; for (const m of mix) { if ((r -= m[1]) < 0) return m[0]; } return mix[0][0]; };
 const SIGNS = {
-  sz: ['隆江猪脚饭', '沙县小吃', '手机维修·贴膜', '肠粉王', '不加班奶茶', '24H 便利店', '湘菜馆', '通宵网吧', '快递驿站', '五金建材', '房产中介', '糖水铺', '深夜烧烤', '打印·复印', '麻辣烫', '码农面馆', '显卡回收', '路演咖啡', '天使轮烧腊', '估值十亿肠粉', '联合办公', '人才公寓', '炼丹炉专卖', '算力充值', '猎头事务所', '彩票', '药店', '螺蛳粉', '潮汕牛肉火锅', '共享充电宝', '洗衣店', '开锁·换锁', '盲盒', '剧本杀', '理发', '水果店'],
+  sz: ['隆江猪脚饭', '沙县小吃', '手机维修·贴膜', '肠粉王', '不加班奶茶', '24H 便利店', '湘菜馆', '通宵网吧', '快递驿站', '五金建材', '房产中介', '糖水铺', '深夜烧烤', '打印·复印', '麻辣烫', '码农面馆', '显卡回收', '路演咖啡', '天使轮烧腊', '估值十亿肠粉', '联合办公', '人才公寓', '二手机柜专卖', '算力充值', '猎头事务所', '彩票', '药店', '螺蛳粉', '潮汕牛肉火锅', '共享充电宝', '洗衣店', '开锁·换锁', '盲盒', '剧本杀', '理发', '水果店'],
   bay: ['CHEPOLE', 'BLUE KETTLE COFFEE', 'BOBA & BYTES', 'SEED ROUND CAFE', 'PIVOT PIZZA', 'UNICORN TACOS', 'SERIES A SUSHI', 'BURN RATE BBQ', 'TERM SHEET TEA', 'GPU PAWN SHOP', 'KOMBUCHA LAB', 'BIKE REPAIR', 'PHO 404', 'RAMEN & RUNWAY', 'DEMO DAY DONUTS', 'HACKER HOSTEL', 'CO-WORKING', 'PITCH DECK PRINT', 'BOOKS', 'LAUNDROMAT', 'THAI', 'VINYL', 'SURF SHOP', 'DELI', 'OPTICIAN', 'YOGA', 'BAGELS', 'PHARMACY', 'ICE CREAM', 'BARBER', 'FLOWERS', 'WINE', 'HARDWARE', 'CLIMBING GYM', 'DOG SPA', 'VC PARTNERS'],
 };
 const SIGN_COL = [['#c8402f', '#fff6e0'], ['#f2c14e', '#3a2a10'], ['#1f6f8b', '#eaf6ff'], ['#2e7d4f', '#f0ffe8'], ['#1e2233', '#ffd66b'], ['#f7f3ea', '#b0302a'], ['#7b4fd0', '#fff'], ['#e8762c', '#fff8ec'], ['#23395d', '#ffe9a8']];

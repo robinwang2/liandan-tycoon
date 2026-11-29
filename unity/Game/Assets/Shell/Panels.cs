@@ -30,7 +30,7 @@ namespace Liandan.Shell
             var logo=Box(brand,"brand-mark");
             if(data["co"]?["logo"] is JsonNode mark)
                 game.Picture(logo,"logo-"+mark+"-"+(data["co"]?["brand"]?.ToString()??"#ff6b4a").TrimStart('#'),36,36);
-            else Label(logo,"⚗","brand-symbol");
+            else Label(logo,"🖥","brand-symbol");
             var brandText=Box(brand,"brand-lines");
             var brandHead=Box(brandText,"metric-head");
             Label(brandHead,state.Company.Name,"brand-title");

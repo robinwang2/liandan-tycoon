@@ -1,7 +1,7 @@
-// 《炼丹大亨》界面层：DOM 浮层，负责渲染、接收点击、调度引擎和 3D 场景。
+// 《大模型大亨》界面层：DOM 浮层，负责渲染、接收点击、调度引擎和 3D 场景。
 import * as G from '../game/engine.js';
 import * as A from '../game/actions.js';
-import { ATTRS, REGIONS, ROUTES, TRACKS, TRAITS, TRAIT, OUTFITS, officeName, ROLES, STAFF_QUIRKS, POLICIES, PERK, FEAT, STAGES, DATA_SOURCES, DIRT, ENDINGS, ACHIEVEMENTS, META_SHOP, CAT, MONTHS, MOD_NAME, KIND_NAME } from '../data/defs.js';
+import { AGI_CAP, ATTRS, REGIONS, ROUTES, TRACKS, TRAITS, TRAIT, OUTFITS, officeName, ROLES, STAFF_QUIRKS, POLICIES, PERK, FEAT, STAGES, DATA_SOURCES, DIRT, ENDINGS, ACHIEVEMENTS, META_SHOP, CAT, MONTHS, MOD_NAME, KIND_NAME } from '../data/defs.js';
 import { CHAINS } from '../data/events_chains.js';
 import { LOGOS, BRAND_COLORS, logoSVG, logoDataURL } from './logos.js';
 import { artURL, ENDING_ART } from './art.js';
@@ -38,16 +38,19 @@ const FX_SOUND = { money: 'coin', confetti: 'good', levelup: 'good', alarm: 'bad
 const RAND = {
   bay: { name: ['Kevin Wang', 'Alice Chen', 'Jason Lin', 'Mia Zhou', 'Leo Xu', 'Grace Liu'], co: ['Chaos Labs', '无限进步', 'Gradient', '奇点临近', 'Hallucinate', '第一性原理'] },
   sz: { name: ['王多鱼', '李想想', '陈不卷', '赵天选', '林有钱', '周加班'], co: ['混沌智能', '深度幻觉', '玄学科技', '梯度消失', '大力神科技', '搞钱智能'] },
-  model: ['混沌', '悟空', '丹炉', '玄武', '夸父', 'Hallu', '太上', '盘古'],
+  model: ['混沌', '悟空', '星阵', '玄武', '夸父', 'Hallu', '太上', '盘古'],
 };
 const TITLE_STAFF = ['res', 'eng', 'eng', 'ops', 'biz', 'legal', 'res'].map((role, i) => ({ id: 't' + i, role, mood: 60 + i * 5 }));
 const LONGHAIR = `<svg class="art" width="118" height="118" viewBox="0 0 120 120"><path d="M26 60Q22 14 60 12Q98 14 94 60L98 104Q88 96 84 70L36 70Q32 96 22 104Z" fill="#2b2220" stroke="#1e2233" stroke-width="3"/><ellipse cx="60" cy="56" rx="26" ry="29" fill="#f3c9a3" stroke="#1e2233" stroke-width="3"/><path d="M34 46Q40 22 60 24Q80 22 86 46Q72 34 60 38Q48 34 34 46Z" fill="#2b2220"/><rect x="38" y="48" width="18" height="13" rx="3" fill="#fff" stroke="#111" stroke-width="3.5"/><rect x="64" y="48" width="18" height="13" rx="3" fill="#fff" stroke="#111" stroke-width="3.5"/><path d="M56 54h8" stroke="#111" stroke-width="3.5"/><circle cx="47" cy="55" r="2.5"/><circle cx="73" cy="55" r="2.5"/><ellipse cx="60" cy="74" rx="8" ry="6" fill="#7a1f1f" stroke="#1e2233" stroke-width="2.5"/><path d="M30 118Q32 92 60 92Q88 92 90 118Z" fill="#c8402f" stroke="#1e2233" stroke-width="3"/><path d="M44 94v24M60 92v26M76 94v24M32 106h56" stroke="#7a1f1f" stroke-width="2" opacity=".7"/></svg>`;
-const brandLogo = (co, size) => (co?.logo ? logoSVG(co.logo, co.brand, size) : '⚗️');
+import brandText from '../../../src/data/tables/text.json' with { type: 'json' };
+const brandSubtitle = brandText.TEXT['ui.title.sub'].text;
+document.title = brandSubtitle;
+const brandLogo = (co, size) => (co?.logo ? logoSVG(co.logo, co.brand, size) : '🖥️');
 
 // ───────── 标题 / 建角 / 局外 ─────────
 function title() {
   const save = G.loadGame();
-  return `<section class="title"><h1>炼丹大亨</h1><p class="sub">AI 创业肉鸽模拟器 · 湾区 / 深圳 · 2023—2028</p>
+  return `<section class="title"><h1>大模型大亨</h1><p class="sub">${brandSubtitle}</p>
   <div class="tbtns"><button class="btn big go" data-a="new">开始创业</button>
   ${save ? `<button class="btn big" data-a="continue">继续上一局<small>${esc(save.co.name)} · ${G.dateStr(save.t)}</small></button>` : ''}
   <button class="btn" data-a="meta">局外成长 · 图鉴<small>人脉点 ${meta.points}</small></button></div>
@@ -145,7 +148,7 @@ function opsPanel() {
     const q = G.quota(S), need = G.inferNeed(S), price = G.gpuPrice(S);
     h += `<h4 style="border:0;margin-top:0;padding-top:0">显卡<small>${G.money(S, price)}/张·月 · 配额 ${q} 张</small></h4><div class="gpu"><div class="gpubar"><i class="infer" style="width:${pct(Math.min(need, S.gpu), q)}%"></i><i class="train" style="width:${pct(Math.max(0, S.gpu - need), q)}%"></i></div>
     <div class="gpurow"><button class="btn sm" data-a="gpu:min">0</button><button class="btn sm" data-a="gpu:-">−</button><b>${S.gpu} 张</b><button class="btn sm" data-a="gpu:+">＋</button><button class="btn sm" data-a="gpu:max">拉满</button></div>
-    <small><b style="color:var(--sky)">■</b> 推理 ${Math.min(need, S.gpu)}/${need} 张${need > S.gpu ? ' <b class="bad">不够！用户在看「服务器繁忙」</b>' : ''} · <b style="color:var(--coral)">■</b> 炼丹 ${Math.max(0, S.gpu - need)} 张<br>月租 ${G.money(S, S.gpu * price)}。推理优先，剩下的显卡才进丹炉。</small></div>`;
+    <small><b style="color:var(--sky)">■</b> 推理 ${Math.min(need, S.gpu)}/${need} 张${need > S.gpu ? ' <b class="bad">不够！用户在看「服务器繁忙」</b>' : ''} · <b style="color:var(--coral)">■</b> 训练 ${Math.max(0, S.gpu - need)} 张<br>月租 ${G.money(S, S.gpu * price)}。推理优先，剩下的显卡才进训练集群。</small></div>`;
   } else {
     h += `<p class="note">产品跑在 <b>${esc(G.rivalOf(S, S.upstream).name)}</b> 的 API 上（模型能力 ${G.upCap(S).toFixed(0)}），本月 API 账单约 ${G.money(S, G.costs(S).api)}。想摆脱上游，去「研发」里立项自研。</p>`;
   }
@@ -176,7 +179,7 @@ function rightBody() {
   if (V.rtab === 'board') {
     const rows = G.board(S), max = Math.max(...rows.map(r => r.bench)), min = Math.min(...rows.map(r => r.bench)) - 6;
     return `<div class="lb">${rows.map((r, i) => `<div class="row ${r.me ? 'me' : ''}"><span class="rk">${i + 1}</span><span class="nm"><b>${esc(r.name)}</b><small>${esc(r.model)}</small></span><span class="bar"><i style="width:${Math.max(4, (r.bench - min) / (max - min) * 100)}%;background:${r.me ? S.co.brand || '#ff6b4a' : G.rivalOf(S, r.id)?.color || '#888'}"></i></span><span class="sc">${r.bench.toFixed(1)}</span></div>`).join('')}</div>
-    <p class="note">行业前沿 ${G.frontier(S.t).toFixed(1)}${S.ownModel ? ` · 你的丹炉火候 ${G.myCap(S).toFixed(1)}` : ''}。榜单排的是对外跑分——谁都可能注了水。</p>`;
+    <p class="note">行业前沿 ${G.frontier(S.t).toFixed(1)}${S.ownModel ? ` · 你的模型能力 ${G.myCap(S).toFixed(1)}` : ''}。榜单排的是对外跑分——谁都可能注了水。</p>`;
   }
   if (V.rtab === 'chain') return chainTab();
   if (V.rtab === 'team') return `<p class="note">团队 ${S.staff.length}/${G.teamCap(S)} 人 · 月薪合计 ${G.money(S, G.costs(S).salary)}</p>` + (S.staff.length ? S.staff.map(e => person(e, `<button class="btn sm ghost" data-a="fire:${e.uid}" title="裁掉（赔 2 个月工资）">✕</button>`)).join('') : '<p class="empty">公司目前只有你一个人。去左边「团队」招人。</p>');
@@ -210,7 +213,7 @@ function bottom() {
   const items = [];
   if (S.ownModel && isOpen(S, 'model')) {
     const free = Math.max(0, S.gpu - G.inferNeed(S)), gain = S.furnace?.on ? free * G.researchEff(S) * DATA_SOURCES[S.furnace.data].mult : 0, cur = G.myCap(S), nxt = G.capOf(G.baseE(S.t) + S.E + gain);
-    items.push(`<div class="w furnace ${gain > 0 ? 'on' : ''}"><span class="big">${gain > 0 ? '🔥' : '🪨'}</span><div><b>丹炉火候 ${cur.toFixed(1)}</b> <small>${gain > 0 ? `本月预计 +${(nxt - cur).toFixed(2)}` : '没有空闲显卡，炉子是凉的'}</small><br><small>现役 ${S.model ? S.model.cap.toFixed(1) : '—'} · 榜首 ${Math.max(...S.rivals.map(r => r.bench)).toFixed(1)} · 烧${DATA_SOURCES[S.furnace?.data || 'open'].name}</small></div></div>`);
+    items.push(`<div class="w furnace ${gain > 0 ? 'on' : ''}"><span class="big">${gain > 0 ? '🖥️' : '⏸'}</span><div><b>模型能力 ${cur.toFixed(1)}</b> <small>${gain > 0 ? `本月预计 +${(nxt - cur).toFixed(2)}` : '没有空闲显卡，集群空闲'}</small><br><small>现役 ${S.model ? S.model.cap.toFixed(1) : '—'} · 榜首 ${Math.max(...S.rivals.map(r => r.bench)).toFixed(1)} · 数据：${DATA_SOURCES[S.furnace?.data || 'open'].name}</small></div></div>`);
   }
   if (isOpen(S, 'product')) items.push(`<div class="w"><span class="big">${TRACKS[S.co.track].icon}</span><div><b>${TRACKS[S.co.track].name} · 体验 ${S.quality.toFixed(0)}</b><br><small>${S.sprint ? `开发中：${FEAT[S.sprint.id].name} ${Math.round(S.sprint.done / S.sprint.need * 100)}%` : '没有在开发的功能'}</small></div></div>`);
   if (S.projects.length) { const p = S.projects[0]; items.push(`<div class="w" data-a="rtab:chain" style="cursor:pointer"><span class="big">📌</span><div><b>特殊项目 ×${S.projects.length}</b><br><small>${esc(p.name)} ${Math.round(pct(p.done, p.need))}%</small></div></div>`); }
@@ -289,13 +292,12 @@ function syncScene() {
   if (!office) return;
   const rect = s => ui.querySelector(s)?.getBoundingClientRect();
   if (S && (V.screen === 'play' || V.screen === 'end')) {
-    const free = Math.max(0, S.gpu - G.inferNeed(S));
     office.sync({
       mode: 'play', region: S.co.region, level: S.co.office, sign: S.co.name,
       logo: S.co.logo ? logoDataURL(S.co.logo, S.co.brand) : undefined, brand: S.co.brand, founder: { outfit: S.founder.outfit || 'turtleneck' },
       staff: S.staff.map(e => ({ id: e.uid, role: e.role, mood: G.clamp(S.morale + (parseInt(e.uid.slice(1), 10) * 7) % 21 - 10, 0, 100) })),
       racks: S.ownModel ? G.clamp(Math.ceil(Math.log2(S.gpu / 8 + 1)), 0, 12) : 0,
-      furnace: S.ownModel && S.furnace?.on && free > 0 ? { heat: G.clamp(0.25 + free / Math.max(1, G.quota(S)) * 0.75, 0, 1) } : null,
+      furnace: S.ownModel ? { heat: S.over?.id?.startsWith('agi_') ? 1 : G.clamp(G.myCap(S) / AGI_CAP, 0, 1) } : null,
       night: String(S.policies.work) === '996', alert: !S.over && G.runway(S) < 3,
     });
     const L = rect('.left'), R = rect('.right'), T = rect('.top'), B = rect('.bottom');
@@ -303,7 +305,7 @@ function syncScene() {
   } else {
     const W = V.screen === 'wizard' ? V.W : null, box = rect('.wizard') || rect('.title');
     office.sync({
-      mode: 'title', region: W?.region || 'bay', level: W ? 1 : 3, sign: W?.coName || '炼丹大亨',
+      mode: 'title', region: W?.region || 'bay', level: W ? 1 : 3, sign: W?.coName || '大模型大亨',
       logo: W ? logoDataURL(W.logo, W.brand) : undefined, brand: W?.brand, founder: { outfit: W?.outfit || 'turtleneck' },
       staff: W ? [] : TITLE_STAFF, racks: W ? 1 : 4, furnace: { heat: 0.7 }, night: false, alert: false,
     });

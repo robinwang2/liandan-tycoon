@@ -1,4 +1,5 @@
-// 《炼丹大亨》办公室沙盘：整体场景（房间、灯光、镜头、小人、丹炉、机柜、远景、特效）。
+import { buildTrainingCluster, updateCluster } from '../../../src/scene/training-cluster.js';
+// 《大模型大亨》办公室沙盘：整体场景（房间、灯光、镜头、小人、训练集群、机柜、远景、特效）。
 // 小道具来自 props.js（可选：没有也能跑）。对外接口：createOffice(el) → { sync, play, setInsets, dispose }
 import * as THREE from 'three';
 import { makeKit } from './kit.js';
@@ -77,7 +78,7 @@ export function createOffice(container) {
   sun.castShadow = true; sun.shadow.mapSize.set(4096, 4096); sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.035;
   const fill = new THREE.DirectionalLight(0xbfd9ff, 0.55); fill.position.set(-10, 8, 12);
   const lampA = new THREE.PointLight(0xffd9a0, 0, 26, 1.4), lampB = new THREE.PointLight(0xffd9a0, 0, 26, 1.4);
-  const fireLight = new THREE.PointLight(0xff8a3c, 0, 9, 1.6), beacon = new THREE.PointLight(0xff3030, 0, 16, 1.5);
+  const fireLight = new THREE.PointLight(0x36d9dc, 0, 9, 1.6), beacon = new THREE.PointLight(0xff3030, 0, 16, 1.5);
   scene.add(hemi, sun, sun.target, fill, lampA, lampB, fireLight, beacon);
   // 夜里要亮起来的自发光材质：[材质, 白天强度, 夜晚强度]
   const glowMats = [];
@@ -336,7 +337,7 @@ export function createOffice(container) {
     if (!signTex || key === st.signKey) return; st.signKey = key;
     const x = signTex.image.getContext('2d'), paint = img => {
       x.fillStyle = '#fffdf7'; x.fillRect(0, 0, 1024, 246); x.fillStyle = v.brand || '#ff6b4a'; x.fillRect(0, 226, 1024, 20);
-      const name = v.sign || '炼丹大亨', lw = img ? 200 : 0; let fs = 132; x.font = `900 ${fs}px "PingFang SC","Microsoft YaHei",sans-serif`;
+      const name = v.sign || '大模型大亨', lw = img ? 200 : 0; let fs = 132; x.font = `900 ${fs}px "PingFang SC","Microsoft YaHei",sans-serif`;
       while (x.measureText(name).width > 1024 - lw - 90 && fs > 40) { fs -= 6; x.font = `900 ${fs}px "PingFang SC","Microsoft YaHei",sans-serif`; }
       const tw = x.measureText(name).width, x0 = (1024 - tw - lw) / 2;
       if (img) x.drawImage(img, x0, 28, 170, 170);
@@ -346,29 +347,16 @@ export function createOffice(container) {
     if (v.logo) { const img = new Image(); signImg = img; img.onload = () => { if (signImg === img && st.signKey === key) paint(img); }; img.src = v.logo; }
   }
 
-  // ── 丹炉：青铜鼎 + 炉火 + 火星 ──
+  // ── 训练集群：三个机柜、格栅和状态灯 ──
   let furnace = null;
   function buildFurnace() {
     furnaceG.clear();
     const L = st.L, g = k.group(furnaceG, L.W / 2 - L.rz / 2, 0, clamp(-L.D / 2 + 5.9, -L.D / 2 + 4.2, L.D / 2 - 2.2)), s = st.view.level >= 3 ? 1.3 : 1.12;
     g.scale.setScalar(s);
-    const bronze = k.mat('#9a7a45', { metal: 0.55, rough: 0.42 }), patina = k.mat('#5f9482', { metal: 0.3, rough: 0.6 }), fire = glow('#ffb347', 0.2, 0.2, { glow: '#ff7a1a' });
-    k.cyl(1.05, 1.15, 0.16, '#b8b0a2', g, 0, 0.08, 0, { seg: 8 });                                       // 石台
-    const body = k.group(g, 0, 0.16, 0);
-    for (let i = 0; i < 3; i++) { const a = i * Math.PI * 2 / 3 + 0.5, leg = k.put(k.geo('fleg', () => new THREE.CylinderGeometry(0.16, 0.1, 0.62, 8)), bronze, body, Math.sin(a) * 0.5, 0.3, Math.cos(a) * 0.5); leg.rotation.set(Math.cos(a) * 0.16, 0, -Math.sin(a) * 0.16); }
-    k.put(k.geo('fbelly', () => new THREE.LatheGeometry([[0.0, 0], [0.5, 0.02], [0.78, 0.2], [0.86, 0.48], [0.8, 0.74], [0.66, 0.9], [0.7, 0.98]].map(p => new THREE.Vector2(p[0], p[1])), 20)), bronze, body, 0, 0.5, 0);
-    k.torus(0.84, 0.045, patina, body, 0, 0.98, 0, { rx: Math.PI / 2 }); k.torus(0.72, 0.06, bronze, body, 0, 1.48, 0, { rx: Math.PI / 2 });
-    for (const sx of [-1, 1]) k.torus(0.2, 0.05, bronze, body, sx * 0.78, 1.52, 0, { ry: Math.PI / 2, arc: Math.PI });                               // 双耳
-    k.put(k.geo('fcore', () => new THREE.CylinderGeometry(0.62, 0.62, 0.1, 18)), fire, body, 0, 1.47, 0, { cast: false });                         // 炉口的火光
-    for (let i = 0; i < 6; i++) { const a = i * Math.PI / 3; k.put(k.geo('fhole', () => new THREE.SphereGeometry(0.1, 8, 6)), fire, body, Math.sin(a) * 0.84, 1.0, Math.cos(a) * 0.84, { cast: false }); }
-    const lid = k.group(body, 0, 1.52, 0);
-    k.put(k.geo('flid', () => new THREE.SphereGeometry(0.66, 18, 8, 0, Math.PI * 2, 0, Math.PI / 2)), bronze, lid, 0, 0, 0).scale.y = 0.55; k.ball(0.12, patina, lid, 0, 0.42, 0);
-    const sparks = []; for (let i = 0; i < 16; i++) { const m = k.box(0.07, 0.07, 0.07, fire, g, 0, 2, 0, { cast: false, receive: false }); m.userData.p = i / 16; sparks.push(m); }
-    const smoke = []; for (let i = 0; i < 4; i++) { const m = k.ball(0.16, k.mat('#9aa0a8', { alpha: 0.5 }), g, 0, 2, 0, { cast: false, receive: false, seg: 7 }); m.userData.p = i / 4; smoke.push(m); }
-    furnace = { g, body, lid, fire, sparks, smoke };
+    furnace = buildTrainingCluster(k, g);
     fireLight.position.set(g.position.x, 2.2, g.position.z + 0.6);
   }
-  // ── 机柜：一排排黑柜子，LED 乱闪；线缆通向丹炉 ──
+  // ── 机柜：一排排黑柜子，LED 乱闪；线缆通向训练集群 ──
   function buildRacks() {
     rackG.clear(); leds = [];
     const L = st.L, n = Math.min(st.view.racks || 0, L.rackRow * 3), x0 = L.W / 2 - L.rz + 0.75, sp = Math.min(1.05, (L.rz - 1.3) / Math.max(1, L.rackRow - 1));
@@ -556,14 +544,9 @@ export function createOffice(container) {
     st.alarm = Math.max(0, st.alarm - dt); st.shake = Math.max(0, st.shake - dt * 1.6);
     beacon.intensity = v.alert ? 26 * (Math.sin(st.t * 5) * 0.5 + 0.5) : 0;
     if (st.pop > 0) { st.pop = Math.max(0, st.pop - dt * 1.4); world.scale.setScalar(1 + Math.sin((1 - st.pop) * Math.PI) * 0.09 * st.pop); } else world.scale.setScalar(1);
-    // 丹炉：火越旺越亮，炉盖会被顶得一跳一跳
-    const heat = (st.heat = lerp(st.heat, v.furnace ? clamp(v.furnace.heat ?? 0.6, 0.15, 1) : 0, 1 - Math.exp(-dt * 3)));
-    if (furnace) {
-      furnace.fire.emissiveIntensity = 0.15 + heat * 2.6 + Math.sin(st.t * 9) * 0.25 * heat; fireLight.intensity = heat * 16 * (0.85 + Math.sin(st.t * 11) * 0.15);
-      furnace.body.scale.setScalar(1 + Math.sin(st.t * 4) * 0.012 * heat); furnace.lid.position.y = 1.52 + Math.max(0, Math.sin(st.t * 7)) * 0.03 * heat; furnace.lid.rotation.z = Math.sin(st.t * 13) * 0.02 * heat;
-      for (const s of furnace.sparks) { const p = (st.t * (0.35 + heat * 0.5) + s.userData.p) % 1, a = s.userData.p * 40; s.visible = heat > 0.08 && s.userData.p < 0.3 + heat * 0.7; s.position.set(Math.sin(a + p * 3) * 0.35 * (1 + p), 1.9 + p * 2.6, Math.cos(a * 1.3) * 0.35 * (1 + p)); s.scale.setScalar(1 - p); s.rotation.set(p * 9, p * 7, 0); }
-      for (const s of furnace.smoke) { const p = (st.t * 0.22 + s.userData.p) % 1; s.visible = heat < 0.08; s.position.set(Math.sin(p * 5 + s.userData.p * 9) * 0.15, 1.9 + p * 1.8, 0); s.scale.setScalar(0.5 + p * 1.2); }
-    }
+    // 训练集群：模型能力控制指示灯亮度
+    const heat = (st.heat = lerp(st.heat, v.furnace ? clamp(v.furnace.heat ?? 0.6, 0, 1) : 0, 1 - Math.exp(-dt * 3)));
+    if (furnace) updateCluster(furnace, fireLight, heat);
     if ((st.ledT -= dt) <= 0 && leds.length) { st.ledT = 0.18; for (let i = 0; i < 14; i++) leds[Math.random() * leds.length | 0].material = leds.mats[Math.random() < 0.25 ? 3 : Math.random() * 3 | 0]; }
     for (const a of actors.values()) animActor(a, dt);
     if (founder) animActor(founder, dt);

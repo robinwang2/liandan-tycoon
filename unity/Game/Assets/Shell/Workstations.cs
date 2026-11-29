@@ -34,7 +34,7 @@ namespace Liandan.Shell
             }
             if((bool)data["ownModel"]! && Open("model")){bool ready=View.ActionState("release")["why"]==null,cold=View.FurnaceGain<=0;var source=data["furnace"]?["data"]?.ToString()??"open";
                 string stats=Text("ui.w.stats",("现役",data["model"] is JsonNode model?Fixed(Number(model["cap"]!),1):"—"),("榜首",Fixed(View.Rivals.Max(r=>r.Bench),1)),("数据",DisplayTables.Definition("DATA_SOURCES")[source]!["name"]!));
-                Widget("furnace",cold?"🪨":"🔥",Text("ui.w.furnace",("火候",Fixed(View.MyCap,1))),
+                Widget("furnace",cold?"⏸":"🖥",Text("ui.w.furnace",("火候",Fixed(View.MyCap,1))),
                     ready?Text("ui.w.ready"):cold?Text("ui.w.cold"):Text("ui.w.gain",("涨",Fixed(View.FurnaceCapChange,2))),
                     stats,()=>{if(ready)Act("release");else{Tab="ops";Draw();}},ready||cold);}
             if(Open("product")){bool idle=View.SprintIdle,now=idle && Number(data["ap"]!)>=Number(Rows["sprint"]["ap"]!);var track=DisplayTables.Definition("TRACKS")[data["co"]!["track"]!.ToString()]!;

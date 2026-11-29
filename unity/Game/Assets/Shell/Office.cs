@@ -84,7 +84,7 @@ namespace Liandan.Shell
             string file=Path.Combine(Folder,"layouts.json");
             if(!File.Exists(file))throw new FileNotFoundException("缺少办公室场景包，请运行 node tools/unity/export-office.mjs",file);
             catalog=JsonUtility.FromJson<Catalog>(File.ReadAllText(file));
-            if(catalog.version!=4)throw new InvalidDataException("办公室场景包版本不匹配，请重新导出");
+            if(catalog.version!=5)throw new InvalidDataException("办公室场景包版本不匹配，请重新导出");
             models=catalog.models.ToDictionary(model=>model.key);
             actorModels=catalog.actorModels.ToDictionary(row=>row.key,row=>row.model);
             pivots=catalog.pivots.ToDictionary(row=>row.resource);

@@ -43,7 +43,7 @@ export function money(S, x, sign = false) {
   return s + REGIONS[S.co.region].cur + body;
 }
 export const fmtUsers = x => getLang() === 'en' ? compact(x * 1e4) : (x >= 10000 ? (x / 10000).toFixed(2) + text('unit.yi') : x >= 100 ? Math.round(x) + text('unit.wan') : +x.toFixed(1) + text('unit.wan'));
-export const dateStr = t => getLang() === 'en' ? `${months[(t - 1) % 12]} ${START_YEAR + Math.floor((t - 1) / 12)}` : text('date', { 年: START_YEAR + Math.floor((t - 1) / 12), 月: ((t - 1) % 12) + 1 });
+export const dateStr = t => getLang() === 'en' ? `${months[(t - 1) % 12]}, MY ${START_YEAR + Math.floor((t - 1) / 12)}` : text('date', { 年: START_YEAR + Math.floor((t - 1) / 12), 月: ((t - 1) % 12) + 1 });
 export const news = (S, msg) => { S.log.unshift({ t: S.t, msg }); if (S.log.length > 60) S.log.length = 60; };
 export const award = (S, id) => { if (ACHIEVEMENTS[id] && !S.ach.includes(id)) { S.ach.push(id); news(S, tx(S, 'news.award', { 成就: ACHIEVEMENTS[id].name })); } };
 

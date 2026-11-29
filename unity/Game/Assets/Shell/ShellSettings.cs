@@ -44,7 +44,7 @@ namespace Liandan.Shell
         private void InitSettings(bool autoplay, string? testDirectory) {
             BrandData=JsonNode.Parse(File.ReadAllText(ArtPath("brand.json")))!.AsObject();
             string path = testDirectory != null ? Path.Combine(testDirectory,"ldt_settings.json") :
-                autoplay ? "" : Path.Combine(Application.persistentDataPath,"ldt_settings.json");
+                autoplay ? "" : Path.Combine(PlayerDataDirectory,"ldt_settings.json");
             LoadAudioSettings(path);
             Language.English = Pref("language", !autoplay && Application.systemLanguage == SystemLanguage.English ? 1 : 0) == 1;
             InitSound();ApplyGraphics();ApplyVolume();

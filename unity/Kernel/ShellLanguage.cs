@@ -44,7 +44,7 @@ namespace Liandan.Kernel
         private string Translate(string value) => catalog.Str(value, value);
         public string Tr(string value) => English ? Translate(value) : value;
         internal static string Date(int year, int month) =>
-            (month >= 1 && month <= 12 ? Invariant.DateTimeFormat.GetAbbreviatedMonthName(month) : "undefined") + " " + year;
+            (month >= 1 && month <= 12 ? Invariant.DateTimeFormat.GetAbbreviatedMonthName(month) : "undefined") + ", MY " + year;
 
         internal static string Compact(double value)
         {
@@ -154,7 +154,7 @@ namespace Liandan.Kernel
                         };
                     });
                 }
-                var date = Regex.Match(raw, @"^(\d{4})年(\d{1,2})月$");
+                var date = Regex.Match(raw, @"^大模型历(\d+)年(\d{1,2})月$");
                 if (date.Success) return Date(int.Parse(date.Groups[1].Value), int.Parse(date.Groups[2].Value));
                 return Units(raw);
             }

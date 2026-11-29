@@ -37,7 +37,8 @@ async function main() {
   await mkdir(outputDir, { recursive: true });
   for (const key of keys) {
     // Sharp cover + centre crops to the exact 1024:432 (about 2.37:1) ratio.
-    const pipeline = sharp(join(sourceDir, `${key}.png`)).rotate()
+    const original = key === 'furnace' ? 'datacenter' : key;
+    const pipeline = sharp(join(sourceDir, `${original}.png`)).rotate()
       .resize(width, height, { fit: 'cover', position: 'centre' })
       .flatten({ background: '#101c29' }).toColourspace('srgb');
     let quality = 80;

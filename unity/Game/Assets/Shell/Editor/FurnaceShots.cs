@@ -11,6 +11,18 @@ namespace Liandan.EditorTools
 {
     public static class FurnaceShots
     {
+        // 对应网页标题页的第 3 档办公室：W=16、D=11.5、机房宽 4.2；以地面中心为坐标原点。
+        static readonly Vector3 FurnacePosition = new Vector3(16f/2-4.2f/2, .06f, -11.5f/2+5.9f);
+        static GameObject PlaceFurnace(bool original)
+        {
+            var asset = Resources.Load<GameObject>(original ? "Furnaces/Original/SM_FurnaceOriginal" : "Furnaces/Tripo/SM_Furnace");
+            if (!asset) return null!;
+            var instance = UnityEngine.Object.Instantiate(asset, FurnacePosition, Quaternion.identity);
+            instance.transform.localScale = Vector3.one * 1.3f;
+            return instance;
+        }
+
+
         // 新场景的第一个离屏请求也会初始化 URP。同机位、同姿势连续两帧稳定才写首图。
         internal static void WriteFirstShot(Camera camera,string folder,string name)
         {
@@ -81,7 +93,7 @@ namespace Liandan.EditorTools
             void Shot(string name)=>WriteShot(camera,folder,name);
             foreach (bool original in new[]{true,false})
             {
-                var instance = Whitebox.PlaceFurnace(original);
+                var instance = PlaceFurnace(original);
                 if (!instance) throw new FileNotFoundException("缺少本地丹炉模型，请先规范化："+(original?"Original":"Tripo"));
                 var group = instance.GetComponent<LODGroup>();
                 if (!group || group.lodCount!=3 || Array.Exists(group.GetLODs(),lod=>lod.renderers.Length==0))
@@ -100,7 +112,7 @@ namespace Liandan.EditorTools
                 Shot(original?"original":"tripo");
                 if (!original)
                 {
-                    var focus=Whitebox.FurnacePosition+Vector3.up*1.6f;
+                    var focus=FurnacePosition+Vector3.up*1.6f;
                     camera.transform.position=focus+new Vector3(3,2.2f,5); camera.transform.LookAt(focus);
                     camera.orthographicSize=2.2f; Shot("tripo-close");
                     camera.transform.position=focus+Vector3.forward*6; camera.transform.LookAt(focus); Shot("tripo-front");

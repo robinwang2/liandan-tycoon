@@ -10,44 +10,24 @@ namespace Liandan.Shell
         Fire? fire;
         sealed class Fire
         {
-            readonly Transform body,lid;
-            readonly Vector3 lidRest;
-            readonly Transform[] sparks;
-            readonly Renderer[] embers;
+            readonly Renderer[] indicators;
             readonly Light light;
+            readonly Color glow=ColorOf("36d9dc");
             public Fire(GameObject furnace)
             {
-                var root=furnace.transform;
-                body=root.Find("body"); lid=root.Find("lid"); lidRest=lid.localPosition;
-                sparks=root.Cast<Transform>().Where(t=>t.name=="spark").ToArray();
-                var fireMaterial=sparks[0].GetComponent<Renderer>().sharedMaterial;
-                embers=furnace.GetComponentsInChildren<Renderer>(true).Where(r=>r.sharedMaterial==fireMaterial).ToArray();
-                light=Child("Firelight",root).AddComponent<Light>();
-                light.transform.localPosition=new Vector3(0,2.5f,-.4f);
-                light.type=LightType.Point; light.color=new Color(1,.42f,.13f);
-                light.range=6; light.shadows=LightShadows.None;
+                indicators=furnace.transform.Find("status-lights").GetComponentsInChildren<Renderer>();
+                light=Child("Cluster light",furnace.transform).AddComponent<Light>();
+                light.transform.localPosition=new Vector3(0,2.6f,-.5f);
+                light.type=LightType.Point; light.color=glow;
+                light.range=9; light.shadows=LightShadows.None;
             }
-            public void Step(float t,float heat,float release,MaterialPropertyBlock props)
+            public void Step(float capability,float release,MaterialPropertyBlock props)
             {
-                heat+=release*1.5f;
-                light.intensity=heat*7*(.85f+.15f*Mathf.Sin(t*11));
-                body.localScale=Vector3.one*(1+Mathf.Sin(t*4)*.01f*heat);
-                lid.localPosition=lidRest+Vector3.up*(Mathf.Max(0,Mathf.Sin(t*7))*.03f*heat+Mathf.Sin(release*Mathf.PI)*1.1f);
-                lid.localRotation=Quaternion.AngleAxis((Mathf.Sin(t*13)*.02f*heat+release*.6f)*Mathf.Rad2Deg,Vector3.forward);
+                float load=capability+release*1.5f;
+                light.intensity=.4f+5*load;
                 props.Clear();
-                props.SetColor(Emission,new Color(1,.30f,.045f)*(.12f+heat*(3.4f+.3f*Mathf.Sin(t*9))));
-                foreach(var r in embers)r.SetPropertyBlock(props);
-                for(int i=0;i<sparks.Length;i++)
-                {
-                    float seed=(float)i/sparks.Length;
-                    bool shown=heat>.08f && seed<.3f+heat*.7f;
-                    var spark=sparks[i];
-                    if(spark.gameObject.activeSelf!=shown)spark.gameObject.SetActive(shown);
-                    if(!shown)continue;
-                    float p=Mathf.Repeat(t*(.35f+heat*.5f)+seed,1),angle=seed*40;
-                    spark.localPosition=new Vector3(Mathf.Sin(angle+p*3)*.3f*(1+p),2.2f+p*2.6f,-Mathf.Cos(angle*1.3f)*.3f*(1+p));
-                    spark.localScale=Vector3.one*(1-p);
-                }
+                props.SetColor(Emission,glow*(.35f+2.8f*load));
+                foreach(var renderer in indicators)renderer.SetPropertyBlock(props);
             }
         }
 
@@ -134,7 +114,7 @@ namespace Liandan.Shell
             if(pendingRelease && rideDuration<=0){releaseLeft=1.6f;pendingRelease=false;}
             heat=Mathf.Lerp(heat,targetHeat,1-Mathf.Exp(-dt*3));
             releaseLeft=Mathf.Max(0,releaseLeft-dt);
-            fire?.Step(motionTime,heat,releaseLeft/1.6f,block);
+            fire?.Step(heat,releaseLeft/1.6f,block);
             foreach(var worker in workers)worker.Step(motionTime,dt);
             streetElapsed+=dt;
             if(streetElapsed>=1f/30 || dt==0)
