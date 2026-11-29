@@ -255,6 +255,10 @@ namespace Liandan.Shell
                         prefab.turn=point.x*probe.x+point.z*probe.z<0;
                     }
                 }
+                else if(item.id=="office_chair")
+                {
+                    prefab.turn=NeedsChairFlip(prefab.asset!,fallbackWhenUnreadable:true);
+                }
                 stock[item.resource]=prefab;
             }
             // Keep the web placement separate from the imported FBX axis correction.
@@ -315,9 +319,11 @@ namespace Liandan.Shell
                     if(item.id=="furnace")continue;
                     var obj=AddItem(item,room.transform);
                     BindProp(item,obj);
+                    if(item.id=="office_chair")RegisterChair(obj.transform,item.seed);
                     if(item.id=="server_rack")racks.Add((obj,item.seed));
                     if(item.id=="elevator_car")BindLift(obj,ride,previousLift,previousTarget,previousHeight);
                 }
+                BindChairsToDesks();
                 if(layout.cable!="")cables=AddModel(layout.cable,"Rack cables",room.transform);
                 BuildStreet();
                 BuildStreetProps();

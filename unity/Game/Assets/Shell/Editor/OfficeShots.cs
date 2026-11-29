@@ -94,7 +94,36 @@ namespace Liandan.EditorTools
             var roof=Find("Office sz 5 F0/roof_hvac");
             var fan=roof.GetComponentsInChildren<Transform>().First(t=>t.name=="fan" || t.name.EndsWith("_fan_1_LOD0"));
             Series("fan",fan.position,1.7f,new Vector3(.4f,2,-.5f),fan);
-            Debug.Log($"Liandan office motion OK: 8 x 4 PNG, 0.5 s, {folder}");
+
+            var chairSession=new object();
+            office.Show("sz",3,"","chat",-1,2,new[]{"res","eng"},ids:new[]{"e0","e1"},session:chairSession);
+            var chair0=office.ChairAtSlot(0)??throw new InvalidOperationException("缺少工位 0 椅子");
+            var chair1=office.ChairAtSlot(1)??throw new InvalidOperationException("缺少工位 1 椅子");
+            var chair2=office.ChairAtSlot(2)??throw new InvalidOperationException("缺少工位 2 椅子");
+            if(office.ChairOpenAtSlot(0)>.05f || office.ChairOpenAtSlot(1)>.05f || office.ChairOpenAtSlot(2)<.95f)
+                throw new InvalidOperationException($"初始椅子状态错误 open=({office.ChairOpenAtSlot(0):F2},{office.ChairOpenAtSlot(1):F2},{office.ChairOpenAtSlot(2):F2})");
+            var chair1StartPos=chair1.localPosition;
+            var chair1StartRot=chair1.localRotation;
+            office.Show("sz",3,"","chat",-1,2,new[]{"res"},ids:new[]{"e0"},session:chairSession);
+            var chairFocus=(chair0.position+chair2.position)*.5f+new Vector3(0f,.55f,-.25f);
+            var chairEye=new Vector3(1.05f,.95f,-.85f).normalized;
+            for(int i=0;i<4;i++)
+            {
+                if(i>0)Advance(10);
+                camera.ResetProjectionMatrix(); camera.orthographic=true; camera.farClipPlane=2400; camera.nearClipPlane=.1f;
+                camera.orthographicSize=2.15f;
+                camera.nearClipPlane=Mathf.Max(.1f,35-2.15f*1.8f-1.5f);
+                camera.transform.position=chairFocus+chairEye*35;
+                camera.transform.LookAt(chairFocus);
+                FurnaceShots.WriteFirstShot(camera,folder,$"chair-{i}");
+            }
+            if(chair1.localPosition==chair1StartPos || chair1.localRotation==chair1StartRot)
+                throw new InvalidOperationException("离席工位椅子未平滑转开");
+            if(office.ChairOpenAtSlot(0)>.05f || office.ChairOpenAtSlot(1)<.85f)
+                throw new InvalidOperationException($"离席后椅子状态错误 open=({office.ChairOpenAtSlot(0):F2},{office.ChairOpenAtSlot(1):F2})");
+            var chairPairs=office.Intersections();
+            if(chairPairs.Count!=0)throw new InvalidOperationException(string.Join("\n",chairPairs));
+            Debug.Log($"Liandan office motion OK: 9 x 4 PNG, 0.5 s, {folder}");
         }
 
         public static void Capture()
@@ -129,6 +158,24 @@ namespace Liandan.EditorTools
                 }
                 if(level>=5)for(int floor=0;floor<office.Floors;floor++)Shot("",floor,"-F"+(floor+1));
             }
+            // Close-up of adjacent occupied (slot 1) and empty (slot 2) workstations for visual inspection.
+            office.Show("sz",2,"","chat",-1,2,new[]{"res","eng"},ids:new[]{"e0","e1"},session:new object());
+            var c1=office.ChairAtSlot(1)??throw new InvalidOperationException("缺少近景工位 1 椅子");
+            var c2=office.ChairAtSlot(2)??throw new InvalidOperationException("缺少近景工位 2 椅子");
+            var d1=office.DeskAtSlot(1)??throw new InvalidOperationException("缺少近景工位 1 桌子");
+            var d2=office.DeskAtSlot(2)??throw new InvalidOperationException("缺少近景工位 2 桌子");
+            var closeFocus=(c1.position+d1.position+c2.position+d2.position)*.25f+Vector3.up*.55f;
+            var closeEye=new Vector3(1.05f,.92f,-.85f).normalized;
+            camera.ResetProjectionMatrix(); camera.orthographic=true; camera.farClipPlane=2400;
+            camera.orthographicSize=1.65f;
+            camera.nearClipPlane=Mathf.Max(.1f,35-1.65f*1.8f-1.5f);
+            camera.transform.position=closeFocus+closeEye*35;
+            camera.transform.LookAt(closeFocus);
+            FurnaceShots.WriteFirstShot(camera,folder,"workstations-closeup");
+            var closePairs=office.Intersections();
+            Debug.Log($"Office intersections workstations-closeup: {closePairs.Count} "+string.Join(", ",closePairs));
+            if(closePairs.Count!=0)throw new InvalidOperationException(string.Join("\n",closePairs));
+            shots++;
             Debug.Log($"Liandan office shots OK: {shots} PNG, {folder}");
         }
     }

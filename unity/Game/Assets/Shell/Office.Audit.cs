@@ -65,12 +65,18 @@ namespace Liandan.Shell
         {
             public readonly Transform root;
             readonly Bounds local;
+            readonly float minY,maxY;
             public VehicleBounds(GameObject obj)
             {
                 root=obj.transform;
                 bool first=true;
+                float lo=float.PositiveInfinity,hi=float.NegativeInfinity;
                 foreach(var r in obj.GetComponentsInChildren<Renderer>())
                 {
+                    if(!r || !r.enabled || !r.gameObject.activeInHierarchy)continue;
+                    if(r.GetComponent<TextMesh>()!=null)continue;
+                    string n=r.gameObject.name;
+                    if(n.StartsWith("FxGlow",StringComparison.Ordinal) || n.StartsWith("MonitorGlow",StringComparison.Ordinal))continue;
                     var matrix=root.worldToLocalMatrix*r.localToWorldMatrix;
                     var b=r.localBounds;
                     for(int i=0;i<8;i++)
@@ -79,14 +85,18 @@ namespace Liandan.Shell
                         if(first){local=new Bounds(p,Vector3.zero);first=false;}
                         else local.Encapsulate(p);
                     }
+                    if(r.bounds.min.y<lo)lo=r.bounds.min.y;
+                    if(r.bounds.max.y>hi)hi=r.bounds.max.y;
                 }
+                minY=lo; maxY=hi;
             }
             float Extent(Vector3 axis)=>Mathf.Abs(Vector3.Dot(root.TransformVector(Vector3.right*local.extents.x),axis))
                 +Mathf.Abs(Vector3.Dot(root.TransformVector(Vector3.forward*local.extents.z),axis));
-            public bool Hits(VehicleBounds other)
+            public bool Hits(VehicleBounds other,float tolerance=0f)
             {
+                if(minY>=other.maxY || maxY<=other.minY)return false;
                 var delta=root.TransformPoint(local.center)-other.root.TransformPoint(other.local.center);
-                bool Apart(Vector3 axis)=>Mathf.Abs(Vector3.Dot(delta,axis))>=Extent(axis)+other.Extent(axis);
+                bool Apart(Vector3 axis)=>Mathf.Abs(Vector3.Dot(delta,axis))+tolerance>=Extent(axis)+other.Extent(axis);
                 return !Apart(root.right) && !Apart(root.forward) && !Apart(other.root.right) && !Apart(other.root.forward);
             }
         }
@@ -140,7 +150,76 @@ namespace Liandan.Shell
             foreach(var tree in street.grove??Array.Empty<Footprint>())
                 foreach(var b in blocks)if(tree.Rect.Overlaps(b.rect))pairs.Add($"{tree.id}@{tree.x},{tree.z} / {b.id}");
 
+            AuditWorkstations(pairs);
             return pairs;
+        }
+
+        void AuditWorkstations(List<string> pairs)
+        {
+            var ignored=endingFilm?.IgnoredSceneProps;
+            var moved=endingFilm?.MovedSceneProps;
+            bool Skip(Transform tr)=>(ignored!=null && ignored.Contains(tr)) || (moved!=null && moved.Contains(tr));
+            var chairBoxes=new List<VehicleBounds>();
+            var deskBoxes=new List<VehicleBounds>();
+            foreach(var obj in props)
+            {
+                if(!obj || !obj.activeInHierarchy || Skip(obj.transform))continue;
+                if(obj.name=="office_chair")chairBoxes.Add(new VehicleBounds(obj));
+                else if(obj.name=="desk_set")deskBoxes.Add(new VehicleBounds(obj));
+            }
+            for(int i=0;i<chairBoxes.Count;i++)
+            {
+                for(int j=0;j<deskBoxes.Count;j++)
+                    if(chairBoxes[i].Hits(deskBoxes[j],.015f))
+                        pairs.Add(Id(chairBoxes[i].root.gameObject)+" / "+Id(deskBoxes[j].root.gameObject));
+                for(int j=i+1;j<chairBoxes.Count;j++)
+                    if(chairBoxes[i].Hits(chairBoxes[j],.015f))
+                        pairs.Add(Id(chairBoxes[i].root.gameObject)+" / "+Id(chairBoxes[j].root.gameObject));
+            }
+            if(endingFilm!=null || !team || !team.activeInHierarchy)return;
+            foreach(var w in workers)
+            {
+                if(!w.IsSeatedNow || w.AssignedChair==null || w.AssignedDesk==null)continue;
+                var chair=w.AssignedChair;
+                var desk=w.AssignedDesk;
+                if(!chair.Root || !chair.Root.gameObject.activeInHierarchy || !desk.gameObject.activeInHierarchy)continue;
+                if(NeedsChairFlip(chair.Root.gameObject,fallbackWhenUnreadable:false))
+                    pairs.Add($"chair-backwards:{w.Id}");
+                var toDesk=desk.position-w.Root.position; toDesk.y=0f;
+                var workerFace=-w.Root.forward; workerFace.y=0f;
+                if(toDesk.sqrMagnitude>1e-4f && workerFace.sqrMagnitude>1e-4f &&
+                   Vector3.Dot(workerFace.normalized,toDesk.normalized)<.95f)
+                    pairs.Add($"workstation-facing:{w.Id}");
+                if(chair.Open<.05f)
+                {
+                    var chairToDesk=desk.position-chair.Root.position; chairToDesk.y=0f;
+                    var chairFace=-chair.Root.forward; chairFace.y=0f;
+                    if(chairToDesk.sqrMagnitude>1e-4f && chairFace.sqrMagnitude>1e-4f &&
+                       Vector3.Dot(chairFace.normalized,chairToDesk.normalized)<.95f)
+                        pairs.Add($"chair-facing:{w.Id}");
+                }
+                if(TrySolidBounds(w.Root.gameObject,out var wb) && TrySolidBounds(chair.Root.gameObject,out var cb))
+                {
+                    // Seated staff are allowed to rest on their assigned chair's seat surface.
+                    float seatY=cb.min.y+cb.size.y*.43f;
+                    bool overChair=wb.center.x>=cb.min.x-.18f && wb.center.x<=cb.max.x+.18f &&
+                                   wb.center.z>=cb.min.z-.18f && wb.center.z<=cb.max.z+.18f;
+                    if(!overChair || Mathf.Abs(wb.min.y-seatY)>.14f)
+                        pairs.Add($"seated-support:{w.Id}@y={wb.min.y:F2}");
+                }
+                var torso=w.Root.Find("rig/torso");
+                if(torso && TrySolidBounds(torso.gameObject,out var tb))
+                {
+                    if(TrySolidBounds(desk.gameObject,out var db) && Overlaps3D(tb,db,.02f))
+                        pairs.Add($"seated-desk:{w.Id} / desk_set");
+                    if(chair.Open<.05f)
+                    {
+                        float centerZ=chair.Root.InverseTransformPoint(tb.center).z;
+                        if(centerZ>.08f || centerZ<-.16f)
+                            pairs.Add($"seated-chair:{w.Id}@z={centerZ:F2}");
+                    }
+                }
+            }
         }
 
         static bool Overlaps3D(Bounds a,Bounds b,float margin=.03f) =>

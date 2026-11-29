@@ -16,6 +16,27 @@ const ease = t => t * t * (3 - 2 * t);
 const easeIO = t => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2);       // 电梯：起步加速、到站减速
 const Y0 = 0.2;                                                                 // 办公室地坪比马路高一个台阶
 
+// 工位椅子占用 / 空置参数（与 Unity OfficeStaff.cs 保持完全一致）：
+// 有人坐：正对桌子并微退 4cm 避让靠背；没人：按工位种子确定性转开 ±16°..±34° 并往外推出 15..21cm。
+const CHAIR_OCCUPIED_PUSH = 0.04;
+const CHAIR_EMPTY_PUSH_MIN = 0.15;
+const CHAIR_EMPTY_PUSH_SPAN = 0.06;
+const CHAIR_EMPTY_YAW_MIN = 16;
+const CHAIR_EMPTY_YAW_SPAN = 18;
+const CHAIR_SMOOTH_K = 8;
+function chairHash(seed, salt) {
+  let n = (seed | 0) ^ Math.imul((salt + 1) | 0, 0x9e3779b1);
+  n = Math.imul(n ^ (n >>> 16), 0x21f0aaad);
+  n = Math.imul(n ^ (n >>> 15), 0x735a2d97);
+  return ((n ^ (n >>> 15)) >>> 0) / 4294967296;
+}
+function chairEmptyPose(seed) {
+  const dir = chairHash(seed, 0) < 0.5 ? -1 : 1;
+  const yaw = dir * (CHAIR_EMPTY_YAW_MIN + chairHash(seed, 1) * CHAIR_EMPTY_YAW_SPAN) * Math.PI / 180;
+  const push = CHAIR_EMPTY_PUSH_MIN + chairHash(seed, 2) * CHAIR_EMPTY_PUSH_SPAN;
+  return { yaw, push };
+}
+
 // 各档的房间：W×D 地板，H 墙高；cols×rows 工位；rz 机房区宽度；rackRow 每排机柜数。
 // 1–4 档是单层的剖面房间；5 档以上是多层楼，这里是「每一层」的尺寸，层数和部门见 FLOOR_PLANS
 export const LEVELS = [null,
@@ -125,7 +146,7 @@ export function createRoom(stage, k, PROPS, art, traffic) {
   // 多层楼的状态：N 层，层高 FH；open = 正在看的楼层（-1 = 全楼总览），cut = 电梯此刻停在第几层（小数，总览 = N）
   const tw = { on: false, plan: null, N: 0, FH: 4.5, EZ: 0, F: [], open: -1, target: -1, cut: 0, ride: null, camY: 0, frame: null, bounce: 0, doorT: 0, roof: null, car: null, doors: null, beacon: null, labels: [], labelKey: '', res: 0, boss: 0, queue: [], qT: 0, pending: [] };
   const st = { view: { mode: 'title', region: 'bay', level: 1, staff: [] }, L: LEVELS[1], key: '', signKey: '', heat: 0, alarm: 0, pop: 0, ledT: 0, t: 0 };
-  let owned = [], bakes = [], ticks = [], seats = [], stands = [], pace = [new THREE.Vector3(), new THREE.Vector3()], rackOwned = [];
+  let owned = [], bakes = [], ticks = [], seats = [], stands = [], chairs = [], pace = [new THREE.Vector3(), new THREE.Vector3()], rackOwned = [];
   const door = new THREE.Vector3(); let beaconMat = null;
   const own = x => { owned.push(x); return x; };
   // 灯：夜里才亮。两盏室内暖光、集群负载、警报灯、两盏街灯
@@ -216,13 +237,65 @@ export function createRoom(stage, k, PROPS, art, traffic) {
   }
   const P = (name, o) => { const p = PROPS[name]; if (!p) return null; const g = p.build(k, o || {}); if (g.userData.tick) ticks.push(g.userData.tick); if (g.userData.own) owned.push(...g.userData.own); return g; };
   const put = (parent, name, x, z, ry = 0, o, y = 0) => { const g = P(name, o); if (g) { g.position.set(x, y, z); g.rotation.y = ry; parent.add(g); } return g; };
+  function placeChair(parent, x, z, seed, br, floorIdx = 0) {
+    let node = put(parent, 'office_chair', x, z, 0, { brand: br, seed }, 0.06);
+    if (!node) {
+      node = k.group(parent, x, 0, z);
+      k.box(0.5, 0.5, 0.5, '#4a5160', node, 0, 0.3, -0.03, { r: 0.05 });
+    }
+    if (node.userData.placement) return null; // 导出静态布局时保持原位，不参与运行时位移
+    const baked = k.bake(node);
+    node.removeFromParent();
+    baked.userData.dynamic = true;
+    parent.add(baked);
+    bakes.push(baked);
+    const rec = { node: baked, baseZ: z, ...chairEmptyPose(seed), floor: floorIdx, open: 1, occupied: false };
+    chairs.push(rec);
+    return rec;
+  }
+  function applyChair(c) {
+    const push = lerp(CHAIR_OCCUPIED_PUSH, c.push, c.open);
+    c.node.position.z = c.baseZ - push;
+    c.node.rotation.y = c.yaw * c.open;
+  }
+  function actorChair(a) {
+    if (!a.sit) return null;
+    if (tw.on) { const sl = tw.F[a.floor]?.seats?.[a.dept]; return sl && a.seatI >= 0 && a.seatI < sl.length ? sl[a.seatI].chair || null : null; }
+    return a.seatI >= 0 && a.seatI < seats.length ? seats[a.seatI].chair || null : null;
+  }
+  function updateChairOccupancy() {
+    for (const c of chairs) c.occupied = false;
+    for (const a of actors.values()) {
+      if (a.mode !== 'sit') continue;
+      const c = actorChair(a);
+      if (c) c.occupied = true;
+    }
+  }
+  function snapChairs(onlyFloor = -1) {
+    updateChairOccupancy();
+    for (const c of chairs) {
+      if (onlyFloor >= 0 && c.floor !== onlyFloor) continue;
+      c.open = c.occupied ? 0 : 1;
+      applyChair(c);
+    }
+  }
+  function stepChairs(dt) {
+    if (!chairs.length) return;
+    updateChairOccupancy();
+    const kf = dt > 0 ? 1 - Math.exp(-dt * CHAIR_SMOOTH_K) : 0;
+    for (const c of chairs) {
+      const target = c.occupied ? 0 : 1;
+      if (kf > 0) c.open = lerp(c.open, target, kf);
+      applyChair(c);
+    }
+  }
 
   // ── 房间 ──
   function buildRoom() {
     for (const b of bakes) b.userData.dispose?.(); for (const x of owned) x.dispose?.();
     const dead = new Set(owned); for (let i = k.nightMats.length - 1; i >= 0; i--) if (dead.has(k.nightMats[i][0])) k.nightMats.splice(i, 1);
     for (const s of tw.labels) s.material.map?.dispose();
-    owned = []; bakes = []; ticks = []; seats = []; stands = []; drops = []; dropsNew = []; roomG.clear(); floorsG.clear(); tw.on = false; tw.F = []; tw.ride = null; tw.labels = []; tw.queue = []; tw.pending = [];
+    owned = []; bakes = []; ticks = []; seats = []; stands = []; chairs = []; drops = []; dropsNew = []; roomG.clear(); floorsG.clear(); tw.on = false; tw.F = []; tw.ride = null; tw.labels = []; tw.queue = []; tw.pending = [];
     furnaceG.position.y = rackG.position.y = 0; furnaceG.visible = rackG.visible = true;
     const v = st.view, T = themeOf(v.region, v.level, v.district), L0 = LEVELS[v.level] || LEVELS[1], L = (st.L = T.H ? { ...L0, H: T.H } : L0), brand = v.brand || '#ff6b4a', { W, D, H } = L, bay = v.region === 'bay', lv = v.level, g = k.group();
     st.kind = T.kind || ''; st.shutter = !!T.shutter;
@@ -262,10 +335,10 @@ export function createRoom(stage, k, PROPS, art, traffic) {
     for (let r = 0; r < L.rows; r++) for (let c = 0; c < L.cols; c++) {
       const x = dx0 + c * L.px, z = dz0 + r * L.pz, n = r * L.cols + c;
       if (!put(g, 'desk_set', x, z + 0.18, 0, { seed: n * 7 + lv, brand, screen: screens[n % 4 === 1 ? 2 : n % 4 === 3 ? 3 : 0].m }, 0.06)) { k.box(1.5, 0.07, 0.72, '#e6c9a0', g, x, 0.8, z + 0.18, { r: 0.03, tex: 'wood' }); k.box(0.07, 0.72, 0.62, '#aeb6c2', g, x - 0.68, 0.42, z + 0.18); k.box(0.07, 0.72, 0.62, '#aeb6c2', g, x + 0.68, 0.42, z + 0.18); }
-      if (!put(g, 'office_chair', x, z - 0.52, 0, { brand, seed: n }, 0.06)) k.box(0.5, 0.5, 0.5, '#4a5160', g, x, 0.3, z - 0.55, { r: 0.05 });
+      const chair = placeChair(g, x, z - 0.52, n, brand, 0);
       if (lv >= 2 && n % 3 === 1) put(g, 'desk_lamp', x - 0.55, z + 0.35, 0.6, { brand }, 0.8);
       if (n === 0) put(g, 'trash_bin', x - .48, z + .79, 0, {}, .06);  // Front corner, clear of the next row's chairs.
-      seats.push({ x, z: z - 0.5 });
+      seats.push({ x, z: z - 0.5, chair });
     }
     for (let i = 0; i < 14; i++) stands.push({ x: -W / 2 + 2.4 + (i % 7) * 1.05, z: D / 2 - 0.8 - (i / 7 | 0) * 0.9 });
     // 机房地台、玻璃隔断
@@ -707,7 +780,7 @@ export function createRoom(stage, k, PROPS, art, traffic) {
     if (F.depts.includes('eng')) pp('neon_slogan', lx + 0.02, 2.6, Math.PI / 2, {}, H - 1.15);
     pp('ac_split', lx + 0.02, -D / 2 + 3.2, Math.PI / 2, {}, H - 0.55);
     if (F.depts.includes('lobby') && !F.zones.length) lobbyFloor(g, pp, bay);
-    else if (F.depts.includes('ceo')) ceoFloor(g, pp, bay);
+    else if (F.depts.includes('ceo')) ceoFloor(g, pp, bay, F.i);
     else {
       for (const z of F.zones) deptZone(g, F, z, pp, T, bay);
       const rx = W / 2 - L.rz / 2;
@@ -715,6 +788,7 @@ export function createRoom(stage, k, PROPS, art, traffic) {
       else if (!res) { pp('pantry', rx - 0.6, -D / 2 + 0.5); pp('vending', W / 2 - 0.75, -D / 2 + 0.5); if (F.depts.includes('biz')) pp('glass_room', rx, -D / 2 + 3.6, 0, { screen: screens[2].m }); else { pp('sofa', rx, -D / 2 + 3.6, 0); pp('coffee_table', rx, -D / 2 + 2.6); pp('plant_tall', W / 2 - 0.6, -D / 2 + 4.6); } }
     }
     const b = k.bake(g); b.position.y = F.y; b.visible = false; bakes.push(b); floorsG.add(b); F.inner = b;
+    snapChairs(F.i);
     return b;
   }
   // 一个部门的地盘：工位、部门色的地毯、后墙上的部门牌、前排的摆设
@@ -723,7 +797,7 @@ export function createRoom(stage, k, PROPS, art, traffic) {
     for (const s of F.seats[d]) {
       const n = Math.abs(Math.round(s.x * 3 + s.dz * 7 + F.i * 5));
       if (!put(g, 'desk_set', s.x, s.dz + 0.18, 0, { seed: n, brand: br, screen: screens[n % 4 === 1 ? 2 : n % 4 === 3 ? 3 : 0].m }, 0.06)) k.box(1.5, 0.07, 0.72, '#e6c9a0', g, s.x, 0.8, s.dz + 0.18, { r: 0.03, tex: 'wood' });
-      put(g, 'office_chair', s.x, s.dz - 0.52, 0, { brand: br, seed: n }, 0.06);
+      s.chair = placeChair(g, s.x, s.dz - 0.52, n, br, F.i);
       if (n % 3 === 1) put(g, 'desk_lamp', s.x - 0.55, s.dz + 0.35, 0.6, { brand: br }, 0.8);
     }
     const cx = (z.xa + z.xb) / 2;
@@ -764,10 +838,10 @@ export function createRoom(stage, k, PROPS, art, traffic) {
     for (const x of [-1.5, 0, 1.5]) { k.box(0.14, 1.0, 0.9, '#2f353d', g, x, 0.55, 0.6, { metal: 0.6, rough: 0.4 }); k.box(0.6, 0.5, 0.03, k.mat('#c4e3ef', { alpha: 0.3, rough: 0.05, env: 1.5 }), g, x + 0.38, 0.8, 0.6, { cast: false }); }   // 闸机
   }
   // 总部顶楼：总裁办 + 董事会会议室 + 会客区
-  function ceoFloor(g, pp, bay) {
+  function ceoFloor(g, pp, bay, floorIdx) {
     const { W, D } = st.L, lx = -W / 2;
     pp('glass_room', W / 2 - 2.8, -D / 2 + 2.2, 0, { screen: screens[2].m });                         // 董事会会议室
-    pp('rug', -3.6, -D / 2 + 3.1, 0); pp('desk_set', -3.6, -D / 2 + 3.2, 0, { seed: 7, screen: screens[0].m }); pp('office_chair', -3.6, -D / 2 + 2.6, 0, { seed: 7 });
+    pp('rug', -3.6, -D / 2 + 3.1, 0); pp('desk_set', -3.6, -D / 2 + 3.2, 0, { seed: 7, screen: screens[0].m }); placeChair(g, -3.6, -D / 2 + 2.5, 7, brand(), floorIdx);
     pp('bookshelf', -5.6, -D / 2 + 0.45, 0); pp('bookshelf', -1.6, -D / 2 + 0.45, 0); pp('standing_lamp', -6.9, -D / 2 + 1.2);
     pp('pendant_lamp', 2.2, .6, 0, {}, st.L.H);
     pp('meeting_table', 2.2, 0.6, 0); pp('trophy_case', lx + 0.42, 0.4, Math.PI / 2); pp('statue_founder', lx + 2.8, D / 2 - 3.4);
@@ -985,6 +1059,7 @@ export function createRoom(stage, k, PROPS, art, traffic) {
   function reseatAll() {
     for (const a of actors.values()) { a.seatI = -1; if (tw.on) { a.dept = a.role; a.floor = floorOfRole(a.role); } else a.floor = 0; }
     for (const a of actors.values()) { a.seatI = freeSeat(a); seatActor(a, false); }
+    snapChairs();
   }
   function seatActor(a, walk) {
     if (tw.on) {                                                               // 多层楼：新人从电梯口出来，走到自己部门的工位
@@ -1006,6 +1081,7 @@ export function createRoom(stage, k, PROPS, art, traffic) {
       if (!a) { a = buildActor(s.id, s.role, 'staff'); a.dept = s.role; a.floor = tw.on ? floorOfRole(s.role) : 0; a.seatI = freeSeat(a); actors.set(s.id, a); actorsG.add(a.root); seatActor(a, !instant); }
       a.mood = s.mood ?? 60;
     }
+    if (instant) snapChairs();
   }
   function buildFounder() {
     if (founder) { actorsG.remove(founder.root); freeActor(founder); }
@@ -1034,7 +1110,7 @@ export function createRoom(stage, k, PROPS, art, traffic) {
     } else if (a.mode === 'sit') {
       pose(a, true, 0); y = 0.14 + Math.sin(t * 2.2) * 0.006;
       const tired = a.mood < 30, k2 = tired ? 0.25 : 1, lean = Math.sin(t * 0.21) > 0.93;                    // 偶尔往后一靠伸个懒腰
-      a.arms[0].rotation.x = lean ? -2.9 : -1.2 + Math.sin(t * 10) * 0.12 * k2; a.arms[1].rotation.x = lean ? -2.9 : -1.2 + Math.cos(t * 10.5) * 0.12 * k2;
+      a.arms[0].rotation.x = lean ? -2.9 : -1.28 + Math.sin(t * 10) * 0.1 * k2; a.arms[1].rotation.x = lean ? -2.9 : -1.28 + Math.cos(t * 10.5) * 0.1 * k2;
       a.head.rotation.y = Math.sin(t * 0.55) * 0.28; a.head.rotation.x = lean ? -0.35 : (tired ? 0.32 : 0.06) + Math.sin(t * 0.8) * 0.05;
     } else if (a.mode === 'idle') { pose(a, false, 0); a.head.rotation.y = Math.sin(t * 0.7) * 0.5; y = Math.abs(Math.sin(t * 1.6)) * 0.02; }
     else if (a.mode === 'leave') { a.leaveT += dt; R.scale.setScalar(Math.max(0.001, 1 - a.leaveT * 2.2)); R.position.y += dt * 1.5; R.rotation.y += dt * 9; }
@@ -1132,6 +1208,7 @@ export function createRoom(stage, k, PROPS, art, traffic) {
     if (founder) animActor(founder, dt);
     if (cameo) animCameo(dt);
     for (let i = leaving.length - 1; i >= 0; i--) { animActor(leaving[i], dt); if (leaving[i].leaveT > 0.5) { actorsG.remove(leaving[i].root); freeActor(leaving[i]); leaving.splice(i, 1); } }
+    stepChairs(dt);
     syncPool();
     for (let i = parts.length - 1; i >= 0; i--) {
       const p = parts[i]; p.life -= dt; p.v.y -= p.g * dt; p.m.position.addScaledVector(p.v, dt); p.m.rotation.x += p.spin * dt; p.m.rotation.z += p.spin * 0.7 * dt;

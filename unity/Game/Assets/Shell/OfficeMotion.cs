@@ -132,6 +132,7 @@ namespace Liandan.Shell
             releaseLeft=Mathf.Max(0,releaseLeft-dt);
             fire?.Step(heat,releaseLeft/1.6f,block);
             foreach(var worker in workers)worker.Step(motionTime,dt);
+            UpdateChairs(dt,snap:false);
             streetElapsed+=dt;
             if(streetElapsed>=1f/30 || dt==0)
             {
@@ -150,7 +151,7 @@ namespace Liandan.Shell
 
         void ClearMotion()
         {
-            workers.Clear();staff.Clear();joints.Clear();lamps.Clear();
+            workers.Clear();staff.Clear();chairs.Clear();joints.Clear();lamps.Clear();
             cars=Array.Empty<Car>();pedestrians=Array.Empty<Transform>();doors=Array.Empty<(Transform,Vector3,Vector3)>();
             vanWheels=Array.Empty<Rotation>();van=parcel=null;rearDoor=null!;lift=null;fire=null;
             pendingRelease=false;rideDuration=doorTime=releaseLeft=liftBounce=0;desiredRacks=0;tripTime=-1;

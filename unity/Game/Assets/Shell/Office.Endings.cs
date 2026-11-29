@@ -42,6 +42,7 @@ namespace Liandan.Shell
             readonly HashSet<Transform> ignoredProps=new();
             readonly List<Transform> movedProps=new();
             readonly Dictionary<Transform,Transform> seatedOn=new();
+            readonly HashSet<Chair> preEndingOccupied=new();
             readonly List<(string id,Bounds bounds)> obstacles;
             readonly Color ink=new Color(.08f,.11f,.15f),gold=new Color(.90f,.62f,.16f),aqua=new Color(.12f,.70f,.66f);
             readonly Color warmGold=new Color(.95f,.70f,.24f),richGold=new Color(1f,.66f,.12f),crimson=new Color(.88f,.14f,.12f),paper=new Color(.85f,.83f,.77f);
@@ -76,6 +77,22 @@ namespace Liandan.Shell
                 sunLight=GameObject.Find("Sun")?.GetComponent<Light>();
                 if(sunLight!=null){hadSun=true;origSunColor=sunLight.color;origSunIntensity=sunLight.intensity;}
                 office.team.SetActive(false);
+                var savedChairs=office.chairs.Select(c=>(chair:c,open:c.Open,occ:c.Occupied,ovr:c.EndingOverride)).ToList();
+                foreach(var sc in savedChairs)
+                {
+                    if(sc.occ)preEndingOccupied.Add(sc.chair);
+                    sc.chair.Occupied=false;
+                    sc.chair.EndingOverride=false;
+                }
+                cleanup.Add(()=>{
+                    foreach(var sc in savedChairs)
+                    {
+                        if(!sc.chair.Root)continue;
+                        sc.chair.EndingOverride=sc.ovr;
+                        sc.chair.Occupied=sc.occ;
+                        sc.chair.SetOpen(sc.open);
+                    }
+                });
                 obstacles=office.EndingSceneObstacles(ignoredProps);
                 pose=id switch {
                     "bankrupt"=>Liquidation(), "ipo"=>OpeningBell(), "ousted"=>BoardVote(),
@@ -918,6 +935,8 @@ namespace Liandan.Shell
                 }
                 if(founderChair!=null)
                 {
+                    var fc=office.FindChairFor(founderChair.transform);
+                    if(fc!=null)fc.EndingOverride=true;
                     chairHome=founderChair.transform.localPosition; chairRot=founderChair.transform.localRotation;
                     ignoredProps.Add(founderChair.transform);
                     movedProps.Add(founderChair.transform);
@@ -1809,6 +1828,20 @@ namespace Liandan.Shell
                     .Select(g=>g.ToList())
                     .ToList();
                 var rowLights=new List<Light>();
+                var rowChairs=new List<(Chair chair,int row,bool clocking)>();
+                foreach(var chair in office.chairs)
+                {
+                    chair.EndingOverride=true;
+                    int rIdx=0;
+                    if(chair.Desk!=null)
+                    {
+                        for(int r=0;r<rows.Count;r++)
+                            if(rows[r].Any(item=>item.desk.transform==chair.Desk)){rIdx=r;break;}
+                    }
+                    bool clocking=preEndingOccupied.Contains(chair);
+                    if(!clocking)chair.SetOpen(1f);
+                    rowChairs.Add((chair,rIdx,clocking));
+                }
                 for(int r=0;r<rows.Count;r++)
                 {
                     var avg=Vector3.zero;
@@ -1873,6 +1906,14 @@ namespace Liandan.Shell
                         foreach(var item in rows[r])item.setOn(on);
                         rowLights[r].intensity=on?.42f:0f;
                     }
+                    // Smoothly push back and swivel occupied chairs open as each row clocks out.
+                    for(int i=0;i<rowChairs.Count;i++)
+                    {
+                        var (chair,rIdx,clocking)=rowChairs[i];
+                        if(!clocking)continue;
+                        float cut=rIdx<rowCut.Length?rowCut[rIdx]:Mathf.Lerp(.10f,.74f,(rIdx+.5f)/Mathf.Max(1,rows.Count));
+                        chair.SetOpen(Beat(p,Mathf.Max(0f,cut-.10f),Mathf.Min(1f,cut+.16f)));
+                    }
                     // Turn off server racks / wall screens in step with the rows.
                     Blackout(Beat(p,.08f,.78f));
                     TintFurnace(Color.Lerp(aqua,new Color(.12f,.18f,.22f),Beat(p,.12f,.80f)),Mathf.Lerp(.42f,.06f,Beat(p,.12f,.80f)),Mathf.Lerp(.9f,.15f,Beat(p,.12f,.80f)));
@@ -1936,17 +1977,24 @@ namespace Liandan.Shell
                         .FirstOrDefault();
                 }
                 Vector3 chairHome=Vector3.zero;
+                Quaternion chairRot=Quaternion.identity;
+                foreach(var c in office.chairs)
+                {
+                    c.EndingOverride=true;
+                    c.SetOpen(founderChair!=null && c.Root==founderChair.transform?0f:1f);
+                }
                 if(founderChair!=null)
                 {
                     chairHome=founderChair.transform.localPosition;
+                    chairRot=founderChair.transform.localRotation;
                     var chairRef=founderChair;
-                    cleanup.Add(()=>{ if(chairRef)chairRef.transform.localPosition=chairHome; });
+                    cleanup.Add(()=>{ if(chairRef){chairRef.transform.localPosition=chairHome;chairRef.transform.localRotation=chairRot;} });
                     ignoredProps.Add(founderChair.transform);
                     obstacles.Clear();
                     obstacles.AddRange(office.EndingSceneObstacles(ignoredProps));
                 }
                 Vector3 seatPos=founderChair!=null
-                    ? new Vector3(founderChair.transform.position.x,floorY,founderChair.transform.position.z+.03f)
+                    ? new Vector3(founderChair.transform.position.x,floorY,founderChair.transform.position.z-.04f)
                     : ClearSpotStrict(new Vector3(-1.7f,floorY,-1.25f),.42f,.42f,1.84f);
                 var boss=Actor(-1,seatPos);
                 boss.localRotation=Quaternion.identity;
