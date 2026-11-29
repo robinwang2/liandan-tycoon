@@ -50,6 +50,7 @@ namespace Liandan.Shell
         }
         void Board()
         {
+            game.Button(list,"diplomacy",State.DiplomacyText("diplomacy"),()=>game.Local("diplomacy",Diplomacy));
             var rows=State.Leaderboard(includeCeo:true); var min=rows.Min(row=>Num(row,"bench"))-6; var max=rows.Max(row=>Num(row,"bench")); int rank=0;
             foreach(var row in rows){
                 var card=Box(list,"card"); Label(card,++rank+"   "+row!["name"]+"   "+Fixed(Num(row,"bench"),1),Flag(row,"me")?"good":"copy");
@@ -57,6 +58,32 @@ namespace Liandan.Shell
                 if(row["ceo"] is JsonObject ceo){Label(card,ceo["style"]+" · "+ceo["opinion"]); Label(card,ceo["recent"]!.ToString()); game.CeoDetail(card,(string)ceo["id"]!);}
             }
             Label(list,Text(Flag(Data,"ownModel")?"ui.board.note.own":"ui.board.note",("前沿",Fixed(State.Frontier(Num(Data,"t")),1)),("火候",Fixed(State.MyCap,1))));
+        }
+        void Diplomacy(VisualElement parent)
+        {
+            var duration=State.TreatyDurations;
+            var menu=State.DiplomaticMenu("player",duration.standard);
+            if(menu.Count>0) {
+                string LabelFor(JsonNode? move) => Num(move,"cost")>0 ? State.DiplomacyText("price")
+                    .Replace("{行动}",move!["name"]!.ToString()).Replace("{金额}",State.Currency(Num(move,"cost"))) : move!["name"]!.ToString();
+                var select=new DropdownField(menu.Select(LabelFor).ToList(),0);
+                if(menu.Any(m=>m!["id"]!.ToString().StartsWith("dip/ally/",StringComparison.Ordinal))) {
+                    var months=Enumerable.Range(duration.min,duration.max-duration.min+1).Select(n=>n.ToString()).ToList();
+                    var field=new DropdownField(State.DiplomacyText("duration"),months,duration.standard-duration.min);
+                    field.RegisterValueChangedCallback(evt=>{
+                        menu=State.DiplomaticMenu("player",int.Parse(evt.newValue));
+                        select.choices=menu.Select(LabelFor).ToList();
+                        select.index=0;
+                    });
+                    parent.Add(field);
+                }
+                parent.Add(select);
+                int month=(int)Num(Data,"t");
+                game.Button(parent,"diplomacy:apply",State.DiplomacyText("submit"),()=>{
+                    if(game.State.ExecuteDiplomacy("player",menu[select.index]!["id"]!.ToString(),month))game.Pump();
+                });
+            }
+            foreach(var line in State.DiplomacyLines())Label(parent,line);
         }
         internal void Recruit() => game.Button(list,"recruit",Text("ui.cand.h"),()=>game.Local("recruit",parent=>new Dashboard(game,parent).Candidates()));
         void Candidates()

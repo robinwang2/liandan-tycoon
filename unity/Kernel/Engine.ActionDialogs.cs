@@ -26,7 +26,7 @@ namespace Liandan.Kernel
         }
         private static JsonObject Said(string text) => Obj(("text", text));
         // 保留第 2 段公开的入口，支持依赖窗口重建接口的调用者。
-        public static bool IsDialogAction(string id) => id is "release" or "sprint" or "raise" or "wash" or "digdirt" or "furnace" or "plan" or "yank";
+        public static bool IsDialogAction(string id) => id is "release" or "sprint" or "raise" or "wash" or "digdirt" or "furnace" or "plan" or "yank" or "headhunt";
         public JsonObject? PerformDialogAction(string id, out Dialog? dialog) => Perform(id, out dialog);
         // 直接行动在执行完毕时结算，窗口行动在首次选择非免费选项时结算。
         public JsonObject? Perform(string id, out Dialog? dialog)
@@ -38,15 +38,27 @@ namespace Liandan.Kernel
             if (ActionWhy(id, cost) != null) return null;
             var before = ChipValues();
             bool paid = false;
-            void Commit()
+            void Commit(bool recordAction = true)
             {
                 if (paid) return;
-                if (CurrentCeoMonth?["playerActions"] is JsonArray actions) actions.Add(id);
+                if (recordAction && CurrentCeoMonth?["playerActions"] is JsonArray actions) actions.Add(id);
                 paid = true; ap -= a.N("ap"); cash -= cost;
                 if (a.On("cd")) Map("cd")[id] = t + a.N("cd");
             }
             switch (id)
             {
+                case "headhunt":
+                    var offers=DiplomaticChoices("player",false).Where(m=>m.id.StartsWith("dip/poach/",StringComparison.Ordinal) && cash>=cost+m.cost).ToArray();
+                    if(offers.Length==0)goto default;
+                    dialog=new Dialog(Obj(("kind","event"),("cat","team"),("icon",a["icon"]),("title",a["name"]),("text",DiplomacyText("huntPrompt"))));
+                    dialog.Add(Obj(("label",DiplomacyText("refresh"))),()=>{RefreshCandidates(p.N("候选人加成"));return Said(ActionText("headhunt.done"));});
+                    int month=(int)t;
+                    foreach(var m in offers) {
+                        string name=Describe(m.id);
+                        dialog.Add(Obj(("label",name),("hint",DiplomacyText("price").Replace("{行动}",name).Replace("{金额}",Money(m.cost)))),
+                            ()=>{ExecuteDiplomacy("player",m.id,month);return Said(DiplomacyText("bidSent"));});
+                    }
+                    break;
                 case "raise":
                     dialog = RaiseDialog(a, out var failure);
                     if (dialog == null) { Commit(); failure!["chips"] = Chips(before); return failure; }
@@ -77,7 +89,9 @@ namespace Liandan.Kernel
             for (int i = 0; i < dialog.Options.Count; i++)
             {
                 var go = dialog.Options[i];
-                if (!dialog.View["options"]![i].On("free")) dialog.Options[i] = () => { Commit(); return go(); };
+                // A targeted bid writes its own receipt, including the company and employee.
+                bool targetedBid = id == "headhunt" && i > 0;
+                if (!dialog.View["options"]![i].On("free")) dialog.Options[i] = () => { Commit(!targetedBid); return go(); };
             }
             return Obj(("dialog", dialog.View));
         }
@@ -119,7 +133,7 @@ namespace Liandan.Kernel
                     cash -= fee;
                     bool win = Random() < Check(attr, dc);
                     if (wash) { if (win) List("dirt").Remove(r); else r["sev"] = r.N("sev") + p.N("失败加重"); }
-                    else { if (win) r["bench"] = r.N("bench") - p.N("对手跑分"); ApplyEffects(a[win ? "fx" : "failFx"], Obj(("rival", r["id"]))); }
+                    else { if (win) { if (Snapshot["diplomacy"]!=null) Betray("player",r.Str("id")); r["bench"] = r.N("bench") - p.N("对手跑分"); } ApplyEffects(a[win ? "fx" : "failFx"], Obj(("rival", r["id"]))); }
                     string text = ActionText(id + (win ? ".ok" : ".fail"), ("黑料", r.Str("name")), ("对手", r.Str("name")), ("模型", r.Str("model")), ("老板", r.Str("boss")));
                     return Obj(("ok", win), ("text", text));
                 });

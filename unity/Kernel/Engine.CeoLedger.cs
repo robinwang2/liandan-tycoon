@@ -35,7 +35,9 @@ namespace Liandan.Kernel
             var row = CurrentCeoMonth?["ceos"]?[id];
             if (row.On("connected") && !row.On("action"))
             {
-                string? choice=action!=null && action.Length<=64 ? FictionText(action) : null;
+                string? choice=null;
+                if (action!=null && action.Length<=64)
+                    choice=RivalActionMenu(id).Any(m=>m.Str("id")==action) ? action : FictionText(action);
                 row!["proposal"]=choice;
                 ((JsonArray)(row["proposals"] ??= new JsonArray())).Add(choice);
             }
@@ -97,6 +99,7 @@ namespace Liandan.Kernel
         public JsonObject? BeginTalk(string id, string message)
         {
             var record = CurrentCeoMonth?["ceos"]?[id];
+            if (Snapshot["diplomacy"]!=null && RivalById(id)!=null && Hostile("player",id)) return null;
             if (!record.On("connected") || !(record!["talks"] is JsonArray talks) || talks.Count >= CeoLimit("rounds")
                 || string.IsNullOrWhiteSpace(message) || message.Length > CeoLimit("message")) return null;
             var row=Obj(("id", RulingId + "/" + id + "/" + (talks.Count+1)), ("player", FictionText(message)),
@@ -126,6 +129,7 @@ namespace Liandan.Kernel
         public bool AcceptOffer(string id, int index)
         {
             var talks = CurrentCeoMonth?["ceos"]?[id]?["talks"] as JsonArray;
+            if (Snapshot["diplomacy"]!=null && RivalById(id)!=null && Hostile("player",id)) return false;
             if (talks == null || index < 0 || index >= talks.Count) return false;
             var talk = talks[index]!;
             if (talk.On("accepted") || talk.Str("status")=="rejected" || !ValidTerms(talk["offer"])) return false;
@@ -179,6 +183,12 @@ namespace Liandan.Kernel
         private void ExecuteAgreement(string reference, string id, JsonNode terms)
         {
             string kind = terms.Str("kind");
+            if (Snapshot["diplomacy"]!=null && (kind is "api" or "lease" or "secret")) {
+                foreach(string member in new[]{"player",id}) {
+                    var pact=PactOf(member);string partner=member=="player"?id:"player";
+                    if(pact.Str("target")==partner) Betray(member,Members(pact!).First(m=>m!=member));
+                }
+            }
             double value = terms.N("value");
             if (tables.RivalCeo["AGREEMENTS"]![kind].Str("fulfillment")=="event")
             {
@@ -240,7 +250,7 @@ namespace Liandan.Kernel
                     Fact("ceos/"+ceo, agreement, Obj(("action","poach"),("actor",ceo)));
                 var actions = record["playerActions"]!.AsArray();
                 for (int i=0; i<actions.Count; i++)
-                    if (actions[i] is JsonValue v && v.TryGetValue<string>(out var id) && id=="headhunt")
+                    if (actions[i] is JsonValue v && v.TryGetValue<string>(out var id) && (id=="headhunt" || id.StartsWith("dip/poach/"+ceo+"/",StringComparison.Ordinal)))
                         Fact("playerActions/"+i, agreement, Obj(("action",id),("actor","player")));
             }
             return facts;

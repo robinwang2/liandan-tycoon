@@ -53,6 +53,29 @@ static int Run(string[] args)
                 File.WriteAllText(Path.Combine(args[2], "proposals.json"), results.ToJsonString());
                 state.EndMonth();
             }
+            else if(args[3]=="diplomacy") {
+                var replies=new JsonArray();
+                foreach(var row in JsonNode.Parse(File.ReadAllText(Path.Combine(args[1],"diplomacy.json")))!.AsArray()) {
+                    string actor=(string)row![0]!;
+                    if(actor=="month") {
+                        int now=(int)state.Snapshot.N("t");
+                        foreach(var r in state.Rivals)state.ExecuteRivalAction(r.Id,"contract",now);
+                        state.EndMonth();continue;
+                    }
+                    string id=(string)row[1]!;int month=(int)row[2]!;
+                    if(actor=="headhunt") {
+                        string label=state.DiplomaticMenu("player").Single(m=>(string?)m!["id"]==id)!["name"]!.ToString();
+                        state.Perform("headhunt",out var dialog);
+                        var options=dialog!.View["options"]!.AsArray();
+                        int index=Enumerable.Range(0,options.Count).Single(i=>(string?)options[i]!["label"]==label);
+                        replies.Add(state.Choose(dialog,index));continue;
+                    }
+                    var menu=actor=="player"?state.DiplomaticMenu(actor):state.RivalActionMenu(actor);
+                    bool ok=actor=="player"?state.ExecuteDiplomacy(actor,id,month):state.ExecuteRivalAction(actor,id,month);
+                    replies.Add(new JsonObject{["listed"]=menu.Any(m=>(string?)m!["id"]==id),["ok"]=ok});
+                }
+                File.WriteAllText(Path.Combine(args[2],"diplomacy.json"),JsonSerializer.Serialize(new{replies,lines=state.DiplomacyLines()}));
+            }
             else if(args[3]=="tutorial") {
                 state.AdvanceTutorial();var sequence=new JsonArray(state.Snapshot["tut"]!.DeepClone());
                 while(state.TutorialTip!=null){state.DismissTutorial();sequence.Add(state.Snapshot["tut"]!.DeepClone());}

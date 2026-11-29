@@ -98,6 +98,7 @@ namespace Liandan.Kernel
         {
             if (data == null || data.N("v") != 1 || (data.On("over") && !data.On("settled")) || !(data["co"] is JsonObject company)) return null;
             var state = new GameState(data, tables);
+            state.InitDiplomacy();
             data["projects"] ??= new JsonArray(); data["chains"] ??= new JsonObject(); data["quotaAdd"] ??= 0;
             company["office"] = Clamp((int)company.N("office"), 1, state.MaxOffice);
             if (data["ideoAt"] == null && !data.On("ideo")) data["ideoAt"] = Math.Max(state.t + 2, 30);

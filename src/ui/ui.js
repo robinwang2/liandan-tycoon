@@ -6,6 +6,7 @@ import './save-slots.css';
 import { dialogView, restoreDialog } from './dialog-view.js';
 // 《炼丹大亨》界面层：DOM 浮层，负责渲染、接收点击、调度引擎和 3D 场景。
 import * as G from '../game/engine.js';
+import { diplomaticMenu, diplomacyLines, executeDiplomacy, dipText, treatyDurations } from '../game/diplomacy.js';
 import { rivalCeoView, rivalLogText } from '../game/rival-ceo.js';
 import * as A from '../game/actions.js';
 import './monthly-focus.css';
@@ -249,7 +250,7 @@ function emblemHTML() {
 }
 // 湾区的哈桑·拍客彩蛋：插画上叠一个卡通主播（原创形象，不是任何真人的肖像）
 const STREAMER = '<svg class="art" width="118" height="118" viewBox="0 0 120 120"><circle cx="60" cy="56" r="47" fill="none" stroke="#fff3d6" stroke-width="7" opacity=".55"/><path d="M14 120Q16 92 42 88L78 88Q104 92 106 120Z" fill="#c98a62" stroke="#1e2233" stroke-width="3"/><path d="M38 120L41 92Q60 101 79 92L82 120Z" fill="#2e3442" stroke="#1e2233" stroke-width="3"/><rect x="50" y="74" width="20" height="16" fill="#c98a62" stroke="#1e2233" stroke-width="3"/><ellipse cx="60" cy="54" rx="24" ry="27" fill="#d49a72" stroke="#1e2233" stroke-width="3"/><path d="M36 50Q36 26 60 26Q84 26 84 50Q80 38 70 36Q60 40 50 36Q40 40 36 50Z" fill="#2b2220" stroke="#1e2233" stroke-width="3"/><path d="M37 58Q38 82 60 84Q82 82 83 58Q78 70 72 68Q60 74 48 68Q42 70 37 58Z" fill="#2b2220" stroke="#1e2233" stroke-width="2.5"/><path d="M46 47h9M65 47h9" stroke="#1e2233" stroke-width="3.5" stroke-linecap="round"/><circle cx="51" cy="54" r="2.6" fill="#1e2233"/><circle cx="69" cy="54" r="2.6" fill="#1e2233"/><path d="M53 71Q60 75 67 71" fill="none" stroke="#f3e6d8" stroke-width="2.5" stroke-linecap="round"/><path d="M33 52Q33 20 60 20Q87 20 87 52" fill="none" stroke="#22252d" stroke-width="5"/><rect x="27" y="46" width="11" height="18" rx="5" fill="#3a3f4c" stroke="#1e2233" stroke-width="2.5"/><rect x="82" y="46" width="11" height="18" rx="5" fill="#3a3f4c" stroke="#1e2233" stroke-width="2.5"/><path d="M33 62Q36 76 49 76" fill="none" stroke="#22252d" stroke-width="3"/><rect x="47" y="72" width="9" height="7" rx="3.5" fill="#e5484d" stroke="#1e2233" stroke-width="2"/><circle cx="46" cy="104" r="4.5" fill="#e0435e" stroke="#1e2233" stroke-width="2"/></svg>';
-const rightTabs = () => [['board', 'board'], ['chain', 'pin'], ['team', 'team'], ['safe', 'safe'], ['perks', 'cards'], ['fin', 'ledger'], ['log', 'news']].map(([id, ic]) => [id, icon(ic, 18), text('ui.rtab.' + id)]);
+const rightTabs = () => [['board', 'board'], ['diplomacy','board'], ['chain', 'pin'], ['team', 'team'], ['safe', 'safe'], ['perks', 'cards'], ['fin', 'ledger'], ['log', 'news']].map(([id, ic]) => [id, icon(ic, 18), id==='diplomacy' ? dipText('diplomacy') : text('ui.rtab.' + id)]);
 // 情境日志：进行中的特殊项目 + 各条事件链的进展
 function chainTab() {
   const proj = S.projects.map(p => {
@@ -264,10 +265,18 @@ function chainTab() {
   return (proj || `<p class="empty">${uh('ui.proj.none')}</p>`) + (logs ? `<h4>${uh('ui.chain.log')}</h4>${logs}` : '');
 }
 function rightBody() {
+  if (V.rtab === 'diplomacy') {
+    const terms=treatyDurations(), duration=V.pactDuration ?? terms.default;
+    const menu=diplomaticMenu(S,'player',duration);
+    const months=Array.from({length:terms.max-terms.min+1},(_,i)=>terms.min+i);
+    const termControl=menu.some(m=>m.id.startsWith('dip/ally/')) ? `<label>${esc(dipText('duration'))} <select id="dip-duration">${months.map(n=>`<option ${n===duration?'selected':''}>${n}</option>`).join('')}</select></label>` : '';
+    const controls=menu.length ? `<select id="dip-choice" aria-label="${esc(dipText('diplomacy'))}">${menu.map(m=>`<option value="${esc(m.id)}">${esc(m.cost?dipText('price',{行动:m.name,金额:G.money(S,m.cost)}):m.name)}</option>`).join('')}</select><button class="btn sm" data-a="diplomacy">${esc(dipText('submit'))}</button>` : '';
+    return termControl+controls+diplomacyLines(S).map(line=>`<p class="note">${esc(line)}</p>`).join('');
+  }
   if (V.rtab === 'board') {
     const rows = G.board(S), max = Math.max(...rows.map(r => r.bench)), min = Math.min(...rows.map(r => r.bench)) - 6;
     return `<div class="lb">${rows.map((r, i) => {
-      const rival = G.rivalOf(S, r.id), ceo = rival && rivalCeoView(rival);
+      const rival = G.rivalOf(S, r.id), ceo = rival && rivalCeoView(rival,S);
       return `<div class="row ${r.me ? 'me' : ''}"><span class="rk">${i + 1}</span><span class="nm"><b>${esc(r.name)}</b><small>${esc(r.model)}</small></span><span class="bar"><i style="width:${Math.max(4, (r.bench - min) / (max - min) * 100)}%;background:${r.me ? S.co.brand || '#ff6b4a' : rival?.color || '#888'}"></i></span><span class="sc">${r.bench.toFixed(1)}</span></div>
         ${ceo ? `<div class="rival-detail"><b>${esc(ceo.style)}</b> · ${esc(ceo.opinion)}<br>${esc(ceo.recent)}</div>` : ''}`;
     }).join('')}</div>
@@ -714,6 +723,7 @@ function resumeSlot(row) {
 }
 
 const CMD = {
+  diplomacy() { const id=document.getElementById('dip-choice')?.value; if (id && executeDiplomacy(S,'player',id,S.t)) {saveAuto(); render();} },
   slots() {
     const current = V.screen === 'title' ? null : S;
     V.slots = slotMenu(ui, current,
@@ -912,6 +922,7 @@ export function boot(root, scene) {
   });
   const fit = () => { document.documentElement.style.setProperty('--z', G.clamp(Math.min(innerWidth / 1280, innerHeight / 720), 0.5, 1.3).toFixed(3)); syncScene(); };
   addEventListener('resize', fit);
+  document.addEventListener('change',e=>{if(e.target.id==='dip-duration'){V.pactDuration=Number(e.target.value);render();}});
   reducedMotion?.addEventListener('change', syncScene);
   if (import.meta.env.DEV && office?.debug?.room && new URLSearchParams(location.search).get('truck') === '1') {
     const room = office.debug.room, delay = 6000;

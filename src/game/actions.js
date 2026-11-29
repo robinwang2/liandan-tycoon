@@ -13,6 +13,7 @@
 //                    没有检定就直接生效「效果」，文字是 <id>.done
 //   ok(x) / fail(x)  有检定、成功或失败时要多做点事。写了它，对应的效果列就不会自动生效（要的话在里面调 x.fx() / x.failFx()）
 // 脚本拿到的 x：{ S 状态, p 参数, a 表里这一行, T(键, 变量) 取「行动文本」里的一段话, fx(额外效果?) / failFx(额外效果?) 让效果列生效 }
+import { betray, dipText, diplomaticMenu, executeDiplomacy } from './diplomacy.js';
 import * as G from './engine.js';
 import { playerName, playerModel } from '../data/player-names.js';
 import { tr } from '../i18n/index.js';
@@ -192,7 +193,17 @@ const HOOKS = {
   // ── 团队 ──
   headhunt: {
     cost: ({ S, p }) => Math.max(p.最少, p.月数 * unit(S)),
-    run: ({ S, p, T }) => { G.refreshCands(S, p.候选人加成); return T('headhunt.done'); },
+    run: ({ S, p, T, a }) => {
+      const refresh=()=>{G.refreshCands(S,p.候选人加成);return T('headhunt.done');};
+      const fee=Math.max(p.最少,p.月数*unit(S)), month=S.t;
+      const offers=diplomaticMenu(S,'player').filter(m=>m.id.startsWith('dip/poach/') && S.cash>=fee+m.cost);
+      if (!offers.length) return refresh();
+      return {dialog:{kind:'event',cat:'team',icon:a.icon,title:a.name,text:dipText('huntPrompt'),options:[
+        {label:dipText('refresh'),go:()=>({text:refresh()})},
+        ...offers.map(m=>({label:m.name,hint:dipText('price',{行动:m.name,金额:money(S,m.cost)}),
+          go:()=>{executeDiplomacy(S,'player',m.id,month);return {text:dipText('bidSent')};}})),
+      ]}};
+    },
   },
   teambuild: {
     cost: ({ S, p }) => Math.max(p.最少, p.月数 * unit(S)),
@@ -295,7 +306,7 @@ const HOOKS = {
       dialog: {
         kind: 'event', cat: 'rival', icon: T('digdirt.icon'), art: T('digdirt.art'), title: T('digdirt.title'), text: T('digdirt.text'),
         options: S.rivals.slice().sort((x, y) => y.bench - x.bench).slice(0, p.最多几家).map(r => optCheck(S, G.rivalName(r), T('digdirt.hint', { 老板: G.rivalName(r, 'boss'), 跑分: r.bench.toFixed(1) }), a.check.attr, r.cheat >= p.注水线 ? p.注水难度 : a.check.dc,
-          () => { r.bench -= p.对手跑分; applyFx(S, a.fx, { rival: r.id }); return T('digdirt.ok', { 对手: G.rivalName(r), 模型: G.rivalName(r, 'model'), 老板: G.rivalName(r, 'boss') }); },
+          () => { if (S.diplomacy) betray(S,'player',r.id); r.bench -= p.对手跑分; applyFx(S, a.fx, { rival: r.id }); return T('digdirt.ok', { 对手: G.rivalName(r), 模型: G.rivalName(r, 'model'), 老板: G.rivalName(r, 'boss') }); },
           () => { applyFx(S, a.failFx, { rival: r.id }); return T('digdirt.fail', { 对手: G.rivalName(r), 老板: G.rivalName(r, 'boss') }); })),
       },
     }),

@@ -369,6 +369,27 @@ namespace Liandan.Verification
                 Check(result.Str("status")== (breached ? "breach" : offender=="expired" ? "duplicate" : "applied") &&
                     (month["evidence"]![citation]!=null)==breached,"truce actor and term: "+offender);
             }
+            state=New();state.Snapshot["t"]=4;
+            month=state.OpenCeoMonth(new[]{"openbi"});
+            const string pactProposal="dip/ally/xai/bloc/8";
+            Check(state.CeoContext("openbi","","")["menu"]!.AsArray().Any(x=>x.Str("id")==pactProposal),"diplomatic menu");
+            state.SetCeoProposal("openbi",pactProposal);
+            var beforeDiplomacy=state.Snapshot.DeepClone().AsObject();
+            state.EndMonth();
+            Check(month["ceos"]!["openbi"].Str("action")==pactProposal && month["ceos"]!["openbi"].Str("decision")=="external","validated diplomatic proposal");
+            var diplomacyReplay=new GameState(beforeDiplomacy,tables);diplomacyReplay.ReplayCeoMonth(month);
+            Check(JsonNode.DeepEquals(state.Snapshot,diplomacyReplay.Snapshot),"diplomatic replay receipt");
+            Check(state.RecallCeo("openbi","xai",4,"").Count>0,"retrieve signed pact");
+            state=New();
+            state.Snapshot["t"]=4;
+            state.Snapshot["cash"]=10000;
+            month=state.OpenCeoMonth(new[]{"openbi"});
+            state.Perform("headhunt",out var hunt);
+            Check(hunt!=null,"named headhunt available");
+            state.Choose(hunt!,1);
+            var huntReceipt=month["playerActions"]!.AsArray().Single();
+            Check(huntReceipt!.GetValue<string>().StartsWith("dip/poach/",StringComparison.Ordinal),"named bid records only the targeted company");
+            output.WriteLine("Diplomacy menu, external ID, memory and recorded replay passed.");
             output.WriteLine("Unsupported PR, lease payment, legacy active contracts, truce evidence and receipt checks passed.");
             output.WriteLine("Six whitelisted effects, bounds, duplicate receipts, memory budgets, filtering and compression passed.");
             return 0;
