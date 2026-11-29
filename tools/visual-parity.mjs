@@ -88,8 +88,8 @@ async function captureWeb() {
             await Promise.all([...document.images].map(image=>image.decode().catch(()=>{})));
             await new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done)));
           });
-          const {boxes,anchors,fonts,headings}=await page.evaluate(([selectors,textSelectors,headingSelectors])=>{
-            const stage=window.__game.office.debug.stage;
+          const {boxes,anchors,fonts,headings,focusOcclusion}=await page.evaluate(([selectors,textSelectors,headingSelectors,measureFocus])=>{
+            const {stage,city}=window.__game.office.debug;
             const anchors=[[0,0,0],[4,2,0],[0,2,4]].map(x=>{const p=new stage.THREE.Vector3(...x).project(stage.cam);return [(1+p.x)/2,(1-p.y)/2];});
             const boxes=Object.fromEntries(Object.entries(selectors).map(([name,selector])=>{
               const r=document.querySelector(selector)?.getBoundingClientRect();
@@ -110,8 +110,66 @@ async function captureWeb() {
               const r=range.getBoundingClientRect();
               headings[key]={box:[r.x,r.y,r.width,r.height],weight:Number(getComputedStyle(el).fontWeight)};
             }
-            return {boxes,anchors,fonts,headings};
-          },[parts,bodyText,headingsFor(scene)]);
+            let focusOcclusion=null;
+            if(measureFocus){
+              const THREE=stage.THREE,renderer=stage.renderer,scene3=stage.scene,cam=stage.cam,cityRoot=city.root;
+              const W=256,H=144,rt=new THREE.WebGLRenderTarget(W,H,{depthBuffer:true,stencilBuffer:false});
+              const greenMat=new THREE.MeshBasicMaterial({color:0x00ff00,vertexColors:false,toneMapped:false});
+              const redMat=new THREE.MeshBasicMaterial({color:0xff0000,vertexColors:false,toneMapped:false});
+              const saved=[],focus=[],occluders=[],hidden=[];
+              const isUnder=(obj,anc)=>{for(let c=obj;c;c=c.parent)if(c===anc)return true;return false;};
+              const hasDrop=obj=>{for(let c=obj;c;c=c.parent)if(c.userData?.drop)return true;return false;};
+              scene3.traverse(obj=>{
+                if(!obj.visible)return;
+                if(obj.isSprite || obj.isLineSegments || obj.renderOrder===-10 || obj.layers.mask===(1<<1)){
+                  hidden.push(obj); obj.visible=false; return;
+                }
+                if(!obj.isMesh)return;
+                const mat=obj.material;
+                if(!mat || mat.transparent || (mat.opacity!=null && mat.opacity<0.99) || mat.depthWrite===false){
+                  hidden.push(obj); obj.visible=false; return;
+                }
+                const rec={obj,mat,vis:obj.visible,instCol:obj.isInstancedMesh?obj.instanceColor:undefined};
+                saved.push(rec);
+                if(obj.isInstancedMesh)obj.instanceColor=null;
+                if(isUnder(obj,cityRoot) || hasDrop(obj))occluders.push(rec);
+                else focus.push(rec);
+              });
+              const prevRT=renderer.getRenderTarget(),prevTM=renderer.toneMapping,prevFog=scene3.fog,prevBg=scene3.background;
+              const prevClear=renderer.getClearColor(new THREE.Color()),prevAlpha=renderer.getClearAlpha();
+              try{
+                renderer.toneMapping=THREE.NoToneMapping;
+                scene3.fog=null; scene3.background=null;
+                renderer.setClearColor(0x000000,1);
+                renderer.setRenderTarget(rt);
+                const p1=new Uint8Array(W*H*4),p2=new Uint8Array(W*H*4);
+                for(const r of focus){r.obj.material=greenMat;r.obj.visible=true;}
+                for(const r of occluders){r.obj.visible=false;}
+                renderer.clear(); renderer.render(scene3,cam);
+                renderer.readRenderTargetPixels(rt,0,0,W,H,p1);
+                for(const r of occluders){r.obj.material=redMat;r.obj.visible=true;}
+                renderer.clear(); renderer.render(scene3,cam);
+                renderer.readRenderTargetPixels(rt,0,0,W,H,p2);
+                let focusPx=0,occPx=0;
+                for(let i=0;i<p1.length;i+=4){
+                  if(p1[i+1]>128 && p1[i]<64){
+                    focusPx++;
+                    if(p2[i]>128 && p2[i+1]<64)occPx++;
+                  }
+                }
+                focusOcclusion=focusPx>0?occPx/focusPx:0;
+              }finally{
+                for(const r of saved){r.obj.material=r.mat;r.obj.visible=r.vis;if(r.obj.isInstancedMesh)r.obj.instanceColor=r.instCol;}
+                for(const o of hidden)o.visible=true;
+                renderer.setRenderTarget(prevRT);
+                renderer.toneMapping=prevTM;
+                renderer.setClearColor(prevClear,prevAlpha);
+                scene3.fog=prevFog; scene3.background=prevBg;
+                greenMat.dispose(); redMat.dispose(); rt.dispose();
+              }
+            }
+            return {boxes,anchors,fonts,headings,focusOcclusion};
+          },[parts,bodyText,headingsFor(scene),!scene.action && scene.screen!=='title' && scene.screen!=='wizard']);
           const nonHud = scene.screen==='title' || scene.screen==='wizard';
           if(scene.screen==='title'
             ? (!boxes.titleHeading || !boxes.titleButtons || !boxes.titlePrimary || !boxes.titleFine)
@@ -137,8 +195,8 @@ async function captureWeb() {
           let visible=0;
           for(const a of alpha) if(a<=limits.maxUiAlpha) visible++;
           await write(file+'.json',{fixture:fingerprint,month:nonHud?0:save.t,rng,boxes,anchors,fonts,headings,
-            sceneVisible:visible/alpha.length,baseline,errors:[]});
-          console.log('Web',size,lang,scene.id,'brightness',baseline.brightness.toFixed(3),'saturation',baseline.saturation.toFixed(3));
+            sceneVisible:visible/alpha.length,focusOcclusion,baseline,errors:[]});
+          console.log('Web',size,lang,scene.id,'brightness',baseline.brightness.toFixed(3),'saturation',baseline.saturation.toFixed(3),...(focusOcclusion==null?[]:['focusOcclusion',(focusOcclusion*100).toFixed(1)+'%']));
         }
         const scene=manifest.scenes[0],save=await json(path.join(fixtures,scene.save));
         await page.evaluate(([s,c,l])=>{
@@ -245,13 +303,20 @@ async function compare(size,lang,scene) {
     if(!(typeof capture.sceneVisible==='number' && capture.sceneVisible>=0 && capture.sceneVisible<=1))
       errors.push('Missing or invalid '+source+' UI alpha measurement');
   check('visible scene (fraction)',Math.abs(web.sceneVisible-unity.sceneVisible),limits.sceneVisible);
+  if(!scene.action && scene.screen!=='title' && scene.screen!=='wizard'){
+    for(const [source,capture] of [['web',web],['unity',unity]]){
+      if(!(typeof capture.focusOcclusion==='number' && capture.focusOcclusion>=0 && capture.focusOcclusion<=1))
+        errors.push('Missing or invalid '+source+' focus occlusion measurement');
+      else check('focusOcclusion.'+source,capture.focusOcclusion,limits.focusOcclusion);
+    }
+  }
   const pass=errors.length===0&&checks.every(row=>row.pass);
   const label=html(scene.id+' · '+size+' · '+lang);
   const title=Buffer.from(`<svg width="${2*w}" height="40" xmlns="http://www.w3.org/2000/svg"><rect width="100%" height="100%" fill="#171c26"/><g fill="${pass?'white':'#ff7878'}" font-family="sans-serif" font-size="22"><text x="14" y="28">Web · ${label}</text><text x="${w+14}" y="28">Unity · ${label}</text></g></svg>`);
   const pair=path.join('pairs',size+'-'+lang+'-'+scene.id+'.png');
   await sharp({create:{width:2*w,height:h+40,channels:3,background:'#171c26'}}).composite([
     {input:title,left:0,top:0},...files.map((file,i)=>({input:file+'.png',left:i*w,top:40}))]).png().toFile(path.join(output,pair));
-  return {size,lang,scene:scene.id,pass,pair,typography,sceneVisible:{web:web.sceneVisible,unity:unity.sceneVisible},fonts:{web:web.fonts,unity:unity.fonts},observations:audit.observations||[],web:scores[0],unity:scores[1],boxes:{web:web.boxes,unity:unity.boxes},checks,errors};
+  return {size,lang,scene:scene.id,pass,pair,typography,sceneVisible:{web:web.sceneVisible,unity:unity.sceneVisible},focusOcclusion:{web:web.focusOcclusion,unity:unity.focusOcclusion},fonts:{web:web.fonts,unity:unity.fonts},observations:audit.observations||[],web:scores[0],unity:scores[1],boxes:{web:web.boxes,unity:unity.boxes},checks,errors};
 }
 
 await fs.mkdir(output,{recursive:true});console.log(output);

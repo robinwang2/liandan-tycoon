@@ -84,6 +84,8 @@ function build(region,level,district,track,floor){
     if(item){add(node,item.id,variant(item.id,item.options),item.options.seed||0);}
     else if(node.name==='elevator_car')add(node,node.name,store.model(node));
   }
+  const dropNodes=roomG.children.filter(node=>node.userData.drop);
+  for(const node of dropNodes)node.visible=false;
   world.traverseVisible(collect);
   if(furnaceG.visible){
     const furnace=furnaceG.children[0];
@@ -108,18 +110,37 @@ function build(region,level,district,track,floor){
     label.name=`floor-label-${index+1}`;label.quaternion.setFromEuler(new THREE.Euler(-.6,Math.PI/4,0,'YXZ'));label.scale.copy(sprite.scale);label.position.copy(sprite.position);floorsG.add(label);
   }
   const shell=store.model(world,omit,true),cable=rackG.visible?store.model(rackG,node=>Boolean(node.userData.placement),true):'';
+  const drops=[];
+  for(const node of dropNodes){
+    node.visible=true;node.updateMatrixWorld(true);
+    const dropStart=instances.length;
+    node.traverseVisible(collect);
+    const items=instances.splice(dropStart);
+    const model=store.model(node,n=>Boolean(n.userData.placement),true);
+    const meta=node.userData.drop;
+    drops.push({axis:meta.axis,min:meta.min,y0:meta.y0,model,items});
+  }
   if(!roomG||!floorsG||!instances.length||!store.models.get(shell).parts.some(p=>p.bins.length))throw Error('Empty office');
   const streetKey=[region,level,district].join(':');
   if(!streets.has(streetKey)){
     const street=streetSnapshot(kit,props,art.wide,region,level,district,info.L,store),start=instances.length;
     street.root.traverseVisible(collect);
-    const items=instances.splice(start);
+    const streetProps=instances.splice(start);
+    const cutaways=[...street.treeCutaways];
+    for(const entry of street.cutawayGroups){
+      const cStart=instances.length;
+      entry.group.traverseVisible(collect);
+      const items=instances.splice(cStart);
+      const model=store.model(entry.group,node=>Boolean(node.userData.placement),true);
+      if(!items.length && !store.models.get(model).parts.some(p=>p.bins.length))continue;
+      cutaways.push({kind:'building',...entry.meta,model,items});
+    }
     street.cars.forEach(collect);
     for(const car of instances.slice(start))car.halfLength=PROPS[car.id].size[1]/2;
-    streets.set(streetKey,{model:store.model(street.root,node=>!!node.userData.placement),items,
-      motion:{key:streetKey,cars:instances.splice(start),walkers:street.walkers,lanes:street.lanes,obstacles:street.obstacles,grove:street.grove}});street.dispose();
+    streets.set(streetKey,{model:store.model(street.root,node=>!!node.userData.placement),
+      motion:{key:streetKey,lotR:street.lotR,props:streetProps,cutaways,cars:instances.splice(start),walkers:street.walkers,lanes:street.lanes,obstacles:street.obstacles,grove:street.grove}});street.dispose();
   }
-  const street=streets.get(streetKey);instances.push(...street.items);
+  const street=streets.get(streetKey);
   let egg=null,eggCable='';if(furnaceG.visible){room.sync({own:false,racks:0,staff:[]});frame(0,0,{night:0});scene.updateMatrixWorld(true);
     const node=furnaceG.children[0];if(!templates.has('egg'))templates.set('egg',store.model(node));add(node,'office_egg',templates.get('egg'));egg=instances.pop();eggCable=store.model(furnaceG.children[1],()=>false,true);}
   const shutter=level===1 && ['garage','stall'].includes(startKind(region,district));
@@ -127,7 +148,7 @@ function build(region,level,district,track,floor){
   if(delivery && !deliveries.has(delivery))deliveries.set(delivery,{key:delivery,...deliveryClip(kit,PROPS,store,info.L,shutter,world.position.y)});
   layouts.push({region,level,district,track,floor,floors:info.floors,w:frameSize.W,d:frameSize.D,h:frameSize.H,target:frameSize.H*.3+info.lift,
     floorHeight:info.L.H+.5,groundY:world.position.y,traffic:streetKey,delivery,
-    shell,street:street.model,cable,egg,eggCable,instances,actors:seats.get(seatKey)});
+    shell,street:street.model,cable,egg,eggCable,drops,instances,actors:seats.get(seatKey)});
   actorModels ??= actorLibrary(room,actorsG,store,roles);
   room.dispose();kit.nightMats.length=0;
 }
@@ -138,7 +159,7 @@ for(const region of ['sz','bay'])for(let level=1;level<=8;level++){
   console.log(region,level,layouts.length+' layouts');
 }
 await Promise.all(store.pending);
-const catalog={version:5,layouts,pivots,bindings,actorModels,traffic:[...streets.values()].map(s=>s.motion),
+const catalog={version:6,layouts,pivots,bindings,actorModels,traffic:[...streets.values()].map(s=>s.motion),
   deliveries:[...deliveries.values()],models:[...store.models.values()],materials:[...store.materials.values()]};
 fs.writeFileSync(path.join(folder,'layouts.tmp'),JSON.stringify(catalog));fs.renameSync(path.join(folder,'layouts.tmp'),path.join(folder,'layouts.json'));
 for(const file of fs.readdirSync(folder)){const match=/^([a-f0-9]{32})\.(mesh\.gz|png)$/.exec(file);if(match&&!(match[2]==='png'?store.images:store.meshes).has(match[1]))fs.unlinkSync(path.join(folder,file));}

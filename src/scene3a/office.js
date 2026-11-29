@@ -278,7 +278,7 @@ export function createRoom(stage, k, PROPS, art, traffic) {
     if (lv === 1) { startShell(g, L, T, brand); startDecor(g, L, T, brand); } else decorate(g, L, bay, brand, T);
     buildSign(g);
     const b = k.bake(g); bakes.push(b); roomG.add(b);
-    for (const d of dropsNew) { const db = k.bake(d.g); bakes.push(db); roomG.add(db); drops.push({ o: db, axis: d.axis, min: d.min, s: 1 }); }
+    for (const d of dropsNew) { const db = k.bake(d.g); db.userData.drop = { axis: d.axis, min: d.min, y0: d.g.position.y }; bakes.push(db); roomG.add(db); drops.push({ o: db, axis: d.axis, min: d.min, s: 1 }); }
     dropsNew = [];
     buildCore(); buildRacks();
   }

@@ -12,19 +12,6 @@ namespace Liandan.Shell
         {
             var bar = Box(game.Root,"bar"); var state = game.View; var data = state.Snapshot;
             string Fixed(double value,int digits)=>Liandan.Kernel.GameState.DisplayFixed(value,digits);
-            void Chip(string key,string value,Func<string> detail)
-            {
-                if(key=="rank" ? !game.Open("model") : !game.Allows("chip",key)) return;
-                var chip=Box(bar,"metric-chip");
-                string icon=key switch {"val"=>"valuation","rank"=>"trophy","equity"=>"pie",_=>key};
-                game.Picture(chip,"icon-"+icon,19,19);
-                var lines=Box(chip,"metric-lines");
-                var head=Box(lines,"metric-head");
-                Label(head,game.Text("ui.top."+key),"metric-key");
-                Label(head,value,"metric-value");
-                Label(lines,detail(),"metric-note");
-                game.Hover(chip,()=>value+"\n"+detail());
-            }
             var brand=game.Button(bar,"menu","",game.OpenMenu);
             brand.AddToClassList("brand-group");
             var logo=Box(brand,"brand-mark");
@@ -36,6 +23,20 @@ namespace Liandan.Shell
             Label(brandHead,state.Company.Name,"brand-title");
             Label(brandHead,game.DisplayTables.Definition("STAGES")[(int)Number(data["stage"]!)]!["name"]!.ToString(),"brand-stage");
             Label(brandText,state.MonthHeading(),"brand-date");
+            var chips = Box(bar,"metric-chips");
+            void Chip(string key,string value,Func<string> detail)
+            {
+                if(key=="rank" ? !game.Open("model") : !game.Allows("chip",key)) return;
+                var chip=Box(chips,"metric-chip");
+                string icon=key switch {"val"=>"valuation","rank"=>"trophy","equity"=>"pie",_=>key};
+                game.Picture(chip,"icon-"+icon,19,19);
+                var lines=Box(chip,"metric-lines");
+                var head=Box(lines,"metric-head");
+                Label(head,game.Text("ui.top."+key),"metric-key");
+                Label(head,value,"metric-value");
+                Label(lines,detail(),"metric-note");
+                game.Hover(chip,()=>value+"\n"+detail());
+            }
             Chip("cash",state.Currency(Number(data["cash"]!)),()=>{
                 double runway=state.ReadBotValue("runway"),net=Number(state.Revenue()["total"]!)-Number(state.Costs()["total"]!);
                 string months=runway<1?game.Text("ui.top.runway.lt1"):Fixed(Math.Floor(runway),0);

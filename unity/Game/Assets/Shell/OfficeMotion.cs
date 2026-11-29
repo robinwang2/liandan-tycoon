@@ -34,7 +34,7 @@ namespace Liandan.Shell
         Transform? lift;
         (Transform node,Vector3 rest,Vector3 slide)[] doors=Array.Empty<(Transform,Vector3,Vector3)>();
         float liftFloor,liftStart,liftEnd,rideAge,rideDuration,doorTime,idleTime,cameraStart,cameraTarget;
-        float cameraHeight,startHeight;
+        float cameraHeight,startHeight,liftBounce;
         int direction;
         bool followRide,pendingRelease;
 
@@ -82,12 +82,17 @@ namespace Liandan.Shell
                 {
                     cameraTarget=Mathf.Lerp(cameraStart,active.target,e);
                     cameraHeight=Mathf.Lerp(startHeight,active.h,e);
-                    Frame();
+                    Frame(0f,immediate:false);
                 }
-                if(u>=1){rideDuration=0;doorTime=1.7f;idleTime=2.4f;}
+                if(u>=1){rideDuration=0;doorTime=1.7f;idleTime=2.4f;liftBounce=0.0001f;PositionIndoorLamps();}
             }
             else
             {
+                if(liftBounce>0f)
+                {
+                    liftBounce+=dt;
+                    if(liftBounce>.9f)liftBounce=0f;
+                }
                 doorTime=Mathf.Max(0,doorTime-dt);
                 if(active.floor<0 && (idleTime-=dt)<=0)
                 {
@@ -110,10 +115,15 @@ namespace Liandan.Shell
         {
             if(active==null)return;
             motionTime+=dt;
-            if((title || wizard) && !dragging && dt>0)
+            if(dt>0)
             {
-                orbitTime+=dt;
-                Frame();
+                if(endingFilm==null)
+                {
+                    if(!dragging)orbitTime+=dt;
+                    Frame(dt,immediate:false);
+                    StepEnvironment(dt);
+                }
+                UpdateCutaways(dt,false);
             }
             UpdateFounderPreview(dt);
             StepLift(dt);
@@ -143,7 +153,7 @@ namespace Liandan.Shell
             workers.Clear();staff.Clear();joints.Clear();lamps.Clear();
             cars=Array.Empty<Car>();pedestrians=Array.Empty<Transform>();doors=Array.Empty<(Transform,Vector3,Vector3)>();
             vanWheels=Array.Empty<Rotation>();van=parcel=null;rearDoor=null!;lift=null;fire=null;
-            pendingRelease=false;rideDuration=doorTime=releaseLeft=0;desiredRacks=0;tripTime=-1;
+            pendingRelease=false;rideDuration=doorTime=releaseLeft=liftBounce=0;desiredRacks=0;tripTime=-1;
             streetElapsed=lampElapsed=0;heat=targetHeat;
         }
     }

@@ -13,7 +13,7 @@ namespace Liandan.Shell
             if(placeFurnace && !batch && eggRows==0){
                 light.color=new Color(1,.94f,.85f);light.shadows=LightShadows.Soft;
                 var office=camera.gameObject.AddComponent<Office>();
-                office.Initialize(camera);
+                office.Initialize(camera,light);
                 var args=System.Environment.GetCommandLineArgs();
                 if(System.Array.IndexOf(args,"-visual-scenes")>=0 && System.Array.IndexOf(args,"-before-office-light")>=0)return camera;
                 light.intensity=1.04f;
@@ -28,6 +28,17 @@ namespace Liandan.Shell
                 var grade=volume.profile.Add<UnityEngine.Rendering.Universal.ColorAdjustments>();
                 grade.postExposure.Override(.48f);
                 grade.saturation.Override(-12f);
+                var bloom=volume.profile.Add<UnityEngine.Rendering.Universal.Bloom>();
+                bloom.threshold.Override(1.0f);
+                bloom.intensity.Override(.16f);
+                bloom.scatter.Override(.65f);
+                var split=volume.profile.Add<UnityEngine.Rendering.Universal.SplitToning>();
+                split.shadows.Override(new Color(.48f,.50f,.53f,1f));
+                split.highlights.Override(new Color(.52f,.51f,.48f,1f));
+                split.balance.Override(0f);
+                var vignette=volume.profile.Add<UnityEngine.Rendering.Universal.Vignette>();
+                vignette.intensity.Override(.16f);
+                vignette.smoothness.Override(.45f);
                 var dof=volume.profile.Add<UnityEngine.Rendering.Universal.DepthOfField>();
                 dof.mode.Override(UnityEngine.Rendering.Universal.DepthOfFieldMode.Gaussian);
                 dof.gaussianStart.Override(55f);

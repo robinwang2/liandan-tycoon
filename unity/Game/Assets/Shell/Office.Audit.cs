@@ -375,7 +375,7 @@ namespace Liandan.Shell
                 {
                     inactive++;
                     bool storedRack=racks.Any(r=>r.obj==obj && r.index>=(tripTime>=0?firstRack:desiredRacks));
-                    if(!storedRack && !excludedTrees.Contains(obj))errors.Add(Id(obj)+" unexpectedly inactive");
+                    if(!storedRack && !excludedTrees.Contains(obj) && !cutawayProps.Contains(obj))errors.Add(Id(obj)+" unexpectedly inactive");
                     continue;
                 }
                 var rs=obj.GetComponentsInChildren<Renderer>();
@@ -416,6 +416,179 @@ namespace Liandan.Shell
             Debug.Log($"Office audit {label}: visible={visible} outside={outside} inactive={inactive} LODGroups={groups} missing={errors.Count} intersections={pairs.Count} "+string.Join(", ",errors.Concat(pairs)));
             errors.AddRange(pairs);
             return errors;
+        }
+
+        // Measures the fraction [0, 1] of opaque office focus pixels occluded by
+        // opaque non-office geometry (surrounding buildings, roof props, street trees, etc.).
+        public float MeasureFocusOcclusion()
+        {
+            if(!view || !room)return 0f;
+            static bool Under(Transform node,GameObject? ancestor) => ancestor!=null && node.IsChildOf(ancestor.transform);
+            bool IsOccluder(Renderer r)
+            {
+                var tr=r.transform;
+                if(Under(tr,streetBaseRoot) || Under(tr,streetPropsRoot) || Under(tr,streetCutawaysRoot) ||
+                   Under(tr,streetTrafficRoot) || Under(tr,dropsRoot))return true;
+                for(var cur=tr;cur!=null && cur!=room.transform;cur=cur.parent)
+                    if(Tree(cur.name))return true;
+                return false;
+            }
+            static bool IsOpaque(Renderer r)
+            {
+                if(!r || !r.enabled || !r.gameObject.activeInHierarchy)return false;
+                if(r.GetComponent<TextMesh>()!=null)return false;
+                string n=r.gameObject.name;
+                if(n.StartsWith("FxGlow",StringComparison.Ordinal) || n.StartsWith("MonitorGlow",StringComparison.Ordinal))return false;
+                var mats=r.sharedMaterials;
+                if(mats==null || mats.Length==0)return false;
+                for(int i=0;i<mats.Length;i++)
+                {
+                    var mat=mats[i];
+                    if(!mat)continue;
+                    if(mat.renderQueue>=3000)continue;
+                    if(mat.HasProperty("_Surface") && mat.GetFloat("_Surface")>.5f)continue;
+                    return true;
+                }
+                return false;
+            }
+
+            var focus=new List<(Renderer r,Material[] orig,MaterialPropertyBlock?[] blocks)>();
+            var occluders=new List<(Renderer r,Material[] orig,MaterialPropertyBlock?[] blocks)>();
+            static MaterialPropertyBlock?[] CaptureBlocks(Renderer r,int count)
+            {
+                var blocks=new MaterialPropertyBlock?[count];
+                if(!r.HasPropertyBlock())return blocks;
+                for(int i=0;i<count;i++)
+                {
+                    var b=new MaterialPropertyBlock();
+                    r.GetPropertyBlock(b,i);
+                    if(!b.isEmpty)blocks[i]=b;
+                }
+                return blocks;
+            }
+            foreach(var r in room.GetComponentsInChildren<Renderer>(false))
+            {
+                if(Under(r.transform,rainRoot))continue;
+                if(!IsOpaque(r))continue;
+                var orig=r.sharedMaterials;
+                var blocks=CaptureBlocks(r,orig.Length);
+                if(IsOccluder(r))occluders.Add((r,orig,blocks));
+                else focus.Add((r,orig,blocks));
+            }
+            if(focus.Count==0)return 0f;
+
+            var baseMat=GameShell.Required<Material>("Whitebox");
+            Material MakeMask(Color col)
+            {
+                var m=new Material(baseMat);
+                m.SetColor("_BaseColor",Color.black);
+                m.SetFloat("_Metallic",0f);
+                m.SetFloat("_Smoothness",0f);
+                m.EnableKeyword("_EMISSION");
+                m.SetColor("_EmissionColor",col*2f);
+                return m;
+            }
+            var greenMat=MakeMask(Color.green);
+            var redMat=MakeMask(Color.red);
+
+            const int W=256,H=144;
+            var prevTarget=view.targetTexture;
+            var prevFlags=view.clearFlags;
+            var prevBg=view.backgroundColor;
+            bool prevHdr=view.allowHDR;
+            bool prevFog=RenderSettings.fog;
+            var prevActive=RenderTexture.active;
+#if UNITY_6000_0_OR_NEWER || LIANDAN_URP
+            var camData=view.GetComponent<UnityEngine.Rendering.Universal.UniversalAdditionalCameraData>();
+            bool prevPost=camData!=null && camData.renderPostProcessing;
+#endif
+            var rt=RenderTexture.GetTemporary(W,H,24,RenderTextureFormat.ARGB32);
+            var tex=new Texture2D(W,H,TextureFormat.RGB24,false);
+            try
+            {
+                RenderSettings.fog=false;
+                view.allowHDR=false;
+#if UNITY_6000_0_OR_NEWER || LIANDAN_URP
+                if(camData!=null)camData.renderPostProcessing=false;
+#endif
+                view.targetTexture=rt;
+                view.clearFlags=CameraClearFlags.SolidColor;
+                view.backgroundColor=Color.black;
+
+                static void ApplyMask(List<(Renderer r,Material[] orig,MaterialPropertyBlock?[] blocks)> list,Material mask,bool enabled)
+                {
+                    for(int i=0;i<list.Count;i++)
+                    {
+                        var (r,orig,blocks)=list[i];
+                        r.enabled=enabled;
+                        if(enabled)
+                        {
+                            var arr=new Material[orig.Length];
+                            for(int j=0;j<arr.Length;j++)
+                            {
+                                arr[j]=mask;
+                                if(blocks[j]!=null)r.SetPropertyBlock(null,j);
+                            }
+                            r.sharedMaterials=arr;
+                        }
+                    }
+                }
+
+                // Pass 1: focus only (green)
+                ApplyMask(focus,greenMat,true);
+                ApplyMask(occluders,redMat,false);
+                view.Render();
+                RenderTexture.active=rt;
+                tex.ReadPixels(new Rect(0,0,W,H),0,0,false);
+                var p1=tex.GetPixels32();
+
+                // Pass 2: focus (green) + opaque occluders (red)
+                ApplyMask(occluders,redMat,true);
+                view.Render();
+                RenderTexture.active=rt;
+                tex.ReadPixels(new Rect(0,0,W,H),0,0,false);
+                var p2=tex.GetPixels32();
+
+                int focusPixels=0,occludedPixels=0;
+                for(int i=0;i<p1.Length;i++)
+                {
+                    if(p1[i].g>128 && p1[i].r<64)
+                    {
+                        focusPixels++;
+                        if(p2[i].r>128 && p2[i].g<64)occludedPixels++;
+                    }
+                }
+                return focusPixels>0?(float)occludedPixels/focusPixels:0f;
+            }
+            finally
+            {
+                static void Restore(List<(Renderer r,Material[] orig,MaterialPropertyBlock?[] blocks)> list)
+                {
+                    for(int i=0;i<list.Count;i++)
+                    {
+                        var (r,orig,blocks)=list[i];
+                        r.sharedMaterials=orig;
+                        for(int j=0;j<blocks.Length;j++)
+                            if(blocks[j]!=null)r.SetPropertyBlock(blocks[j],j);
+                        r.enabled=true;
+                    }
+                }
+                Restore(focus);
+                Restore(occluders);
+                view.targetTexture=prevTarget;
+                view.clearFlags=prevFlags;
+                view.backgroundColor=prevBg;
+                view.allowHDR=prevHdr;
+#if UNITY_6000_0_OR_NEWER || LIANDAN_URP
+                if(camData!=null)camData.renderPostProcessing=prevPost;
+#endif
+                RenderSettings.fog=prevFog;
+                RenderTexture.active=prevActive;
+                RenderTexture.ReleaseTemporary(rt);
+                Release(tex);
+                Release(greenMat);
+                Release(redMat);
+            }
         }
     }
 }

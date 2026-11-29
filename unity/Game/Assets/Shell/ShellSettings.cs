@@ -225,6 +225,7 @@ namespace Liandan.Shell
             int cap=Pref("cap",-1);QualitySettings.vSyncCount=vsync?1:0;Application.targetFrameRate=vsync?-1:cap<0?(effectiveTier==0?30:-1):cap==0?-1:cap;
             // 使用当前 URP 实例的渲染比例，不改变窗口和 UI 的分辨率。
             var pipeline=GraphicsSettings.currentRenderPipeline; if(pipeline!=null)pipeline.GetType().GetProperty("renderScale")?.SetValue(pipeline,Mathf.Clamp(Pref("scale",100),50,150)/100f);
+            office?.SetQualityTier(effectiveTier);
         }
         private void Update(){PumpRecording();if(Root==null)return;UpdatePanelScale();TickDisplayConfirm();CaptureCeo();Transition.Tick();if(Input.anyKeyDown)UnlockSound();if(Time.unscaledTimeAsDouble>=sceneAt)UpdateSoundScene();HandleKeys();elapsed+=Time.unscaledDeltaTime;frames++;if(elapsed<1)return;float fps=frames/elapsed;
             if(fpsLabel?.panel!=null)fpsLabel.text=Mathf.RoundToInt(fps)+" FPS";

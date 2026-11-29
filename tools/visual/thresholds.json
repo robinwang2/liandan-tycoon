@@ -5,6 +5,7 @@
   "regionRgb": 0.28,
   "maxUiAlpha": 204,
   "sceneVisible": 0.055,
+  "focusOcclusion": 0.0999,
   "fontRatioError": 0.20,
   "foregroundLuma": 0.16,
   "boxFloorPx": 4,

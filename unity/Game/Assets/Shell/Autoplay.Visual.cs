@@ -177,8 +177,10 @@ namespace Liandan.Shell
                     anchors.Add(new JsonArray(p.x,1-p.y));
                 }
                 SaveAuditPng(id);
+                float? focusOcclusion=(!isTitle && !isWizard && action=="") ? office.MeasureFocusOcclusion() : (float?)null;
                 File.WriteAllText(Path.Combine(shots,id+".json"),new JsonObject{
                     ["anchors"]=anchors,["boxes"]=boxes,["fonts"]=fonts,["headings"]=headings,["portraits"]=portraits,["sceneVisible"]=VisibleScene((int)limits["maxUiAlpha"]!),
+                    ["focusOcclusion"]=focusOcclusion.HasValue?JsonValue.Create(focusOcclusion.Value):null,
                     ["month"]=(isTitle || isWizard)?0:game.State.Snapshot["t"]!.DeepClone(),["rng"]=(isTitle || isWizard)?0:game.State.Snapshot["rs"]!.DeepClone(),
                     ["errors"]=new JsonArray(errors.Select(msg=>(JsonNode)JsonValue.Create(msg)!).ToArray())
                 }.ToJsonString());

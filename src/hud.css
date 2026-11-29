@@ -133,7 +133,7 @@ html, body { background: var(--base); color: var(--ink-1); font-family: var(--fo
 #ui .brand .logo svg { display: block; }
 #ui .stage { background: var(--gold-wash); color: var(--gold); border: 1px solid var(--gold-line); padding: 1px 6px; font-size: 10px; }
 #ui .chips { gap: 5px; }
-#ui .chip { background: var(--recess); border: 1px solid var(--line); border-radius: 8px; padding: 4px 6px; gap: 5px; }
+#ui .chip { max-width: 220px; background: var(--recess); border: 1px solid var(--line); border-radius: 8px; padding: 4px 6px; gap: 5px; }
 #ui .chip > div { min-width: 0; }
 #ui .chip .ci { color: var(--gold); font-size: 20px; flex-shrink: 0; line-height: 1; }
 #ui .chip .ci .ic { width: 20px; height: 20px; }

@@ -330,9 +330,14 @@ namespace Liandan.Shell
                 float heat=fullLoad ? 1 : own ? Mathf.Clamp01((float)(State.MyCap / Tables.Parameter("AGI_CAP"))) : 0;
                 int shownFloor = level==floorOffice ? floor : -1;
                 if (ScreenId=="endingMovie") shownFloor = level>=5 && EndId!="giant" && EndId!="agi_good" ? 0 : -1;
+                int month=(int)Number(snapshot["t"]!);
+                bool nightPolicy=snapshot["policies"]?["work"]?.ToString()=="996";
+                bool cashAlert=State.ReadBotValue("runway")<Tables.Parameter("advice.cash.runway") &&
+                    Number(State.Revenue()["total"]!)<Number(State.Costs()["total"]!);
                 office!.Show(State.Company.Region,level,district,State.Company.Track,shownFloor,racks,roles,own,
                     ids:ids,moods:moods,heat:heat,outfit:snapshot["founder"]?["outfit"]?.ToString()??"turtleneck",session:State,
-                    animateRacks:ScreenId!="end" && !SuppressThemeFx && Pref("themefx",1)!=0);
+                    animateRacks:ScreenId!="end" && !SuppressThemeFx && Pref("themefx",1)!=0,
+                    endingView:ScreenId=="end",month:month,nightPolicy:nightPolicy,alert:cashAlert);
                 if(officeRelease && own)office.PlayRelease();
             }
             officeRelease=false;
