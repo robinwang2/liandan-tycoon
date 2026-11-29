@@ -19,7 +19,12 @@ const rally = (x, reward) => {
   G.endGame(S, 'ousted'); return T('coup.rally.fail');
 };
 // 收购：按报价的 k 倍成交
-const sell = (x, k) => { const { S, c, G } = x; G.endGame(S, 'acquired', { pay: c.offer * k * S.equity / 100 }); };
+const sell = (x, k) => {
+  const { S, c, G } = x;
+  const offer = c.offer * k, pay = offer * S.equity / 100;
+  G.endGame(S, 'acquired', { pay });
+  if (S.endingJournal) S.endingJournal.deal = { t: S.t, rival: c.rival || null, offer, pay, equity: S.equity, raised: k > 1 };
+};
 
 const HOOKS = {
   intro: { vars: ({ S, T }) => ({ 办公室: officeName(S), 开场白: T(S.tut?.on ? 'intro.tut' : 'intro.plain') }) },

@@ -613,5 +613,17 @@
  "对手": "Rivals",
  "无厘头": "Absurdity",
  "黑料引爆": "Dirt Goes Public",
- "公司大事": "Company Milestones"
+ "公司大事": "Company Milestones",
+ "评测集群全线飘绿": "The eval cluster goes green across the board",
+ "凌晨 3:14，{模型} 跑分定格在 {跑分}（实测能力 {能力}），跨过 AGI 线 {阈值}。安全团队难得没有连夜改简历。": "At 3:14 a.m., {模型} settles at {跑分} (capability {能力}), clearing the AGI line of {阈值}. For once, the safety team isn't updating its resumes.",
+ "{日期}，发布 {模型}，实测能力 {能力}（跑分 {跑分}），把评测集做穿了。\n全周期「严防死守」占比 {占比}%（{严审月数}/{总月数} 个月），终局安全档位「{安全档位}」。\n终局安全审核档位为「{安全档位}」。\n此前已将它关进沙盒对齐四个月，拔掉网线时它还礼貌地表示理解。\n训练集群最后挂载 {显卡} 张卡，累计满载训练 {月数} 个月。": "{日期} · Released {模型} at capability {能力} (benchmark {跑分}), blowing straight through the eval suite.\nStrict safety ran for {占比}% of the run ({严审月数}/{总月数} months), ending on “{安全档位}”.\nSafety review stood at “{安全档位}” at launch.\nYou first locked it in a four-month alignment sandbox; when you pulled the cable, it politely said it understood.\nThe training cluster ran {显卡} GPUs across {月数} cumulative months of training.",
+ "它先给自己发了工牌": "It issued itself a badge first",
+ "凌晨 3:14，{模型} 跑分冲到 {跑分}（实测能力 {能力}），越过 AGI 线 {阈值}。你省下的每一分安全预算，它都记在账上。": "At 3:14 a.m., {模型} surges to {跑分} (capability {能力}), crossing the AGI line of {阈值}. Every dollar you saved on safety is now on its spreadsheet.",
+ "{日期}，发布 {模型}，实测能力 {能力}（跑分 {跑分}），没做完整对齐就推上了线。\n全周期「严防死守」仅占 {占比}%（{严审月数}/{总月数} 个月），终局安全档位「{安全档位}」。\n发布当月安全审核停在「{安全档位}」，它顺手接管了组织架构表。\n训练集群挂载 {显卡} 张卡、连轴转了 {月数} 个月，最后把 CEO 岗位列为冗余开销。": "{日期} · Released {模型} at capability {能力} (benchmark {跑分}) without finishing alignment.\nStrict safety ran for only {占比}% of the run ({严审月数}/{总月数} months), ending on “{安全档位}”.\nSafety review stood at “{安全档位}” at launch, and it promptly took over the org chart.\nThe training cluster ran {显卡} GPUs for {月数} months, then flagged the CEO role as redundant overhead.",
+ "餐巾纸上的签字": "Signed on a cocktail napkin",
+ "{日期}，你在没有招牌的日料店落了笔。收购总价 {报价}，按你 {股权}% 持股，个人到手 {到手}。": "{日期} · You sign at an unmarked sushi counter. Total buyout: {报价}. At your {股权}% stake, you walk away with {到手}.",
+ "{日期}，{对手}老板{老板}递来 600 页正式合同，按 {报价} 收走公司。\n{日期}，{轮次}签约估值 {金额}，后来成了谈判桌上的参考锚。\n签字时公司估值 {估值}，你手握 {股权}% 股权，落袋 {到手}。": "{日期} · {对手} chief {老板} slides over a 600-page contract, buying the company for {报价}.\n{日期} · {轮次} priced the company at {金额}, setting the anchor for the buyout.\nAt signing, the company stood at {估值}, and your {股权}% stake cashed out for {到手}.",
+ "后门外那辆黑车": "The black sedan by the back door",
+ "{日期}，你私下答应了那份提议。全员信定时发送，开头照例是「这是一个艰难的决定」。": "{日期} · You privately say yes to the offer. The all-hands email goes out on a timer, opening as usual with “This was a difficult decision.”",
+ "{日期}，已曝光的涉罪黑料累到 {涉罪} 点，你在边控落闸前买到了最后一张机票。\n{日期}，你签下「只买人不买公司」的私下协议，把估值 {估值} 的壳留在原地。\n全员信发出去时，工位上还留着 {人数} 名同事，当时士气为 {士气}。\n{日期}，{黑料}曝光，严重度 {严重度}，成了你连夜打包的导火索。\n{日期}，{轮次}曾把公司抬到 {金额}，最后只剩前台的盆栽值班。\n{日期}，公司账上还剩 {金额}，员工群里的消息开始以每秒三十条的速度刷屏。": "{日期} · Public criminal exposure hit {涉罪}, and you cleared customs just ahead of the travel ban.\n{日期} · You signed the quiet talent-only deal, leaving a {估值} shell behind.\nWhen the all-hands email landed, {人数} colleagues were still at their desks, with morale at {士气}.\n{日期} · {黑料} went public with severity {严重度}, prompting your midnight packing.\n{日期} · {轮次} once valued the company at {金额}; now only the lobby plants remain on duty.\n{日期} · Company cash stood at {金额} as the staff group chat lit up at thirty messages a second."
 }

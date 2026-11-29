@@ -254,7 +254,7 @@ async function run() {
   if(motionShots || endingShots){
     const {default:sharp}=await import('sharp');
     const folder=join(project,'Build/office-shots',input);
-    const series=endingShots?['bankrupt','ipo','ousted','jail','giant']:['typing','arrival','furnace','delivery','street','signal','lift','fan'];
+    const series=endingShots?['bankrupt','ipo','ousted','jail','giant','agi_good','agi_bad','acquired','sellout']:['typing','arrival','furnace','delivery','street','signal','lift','fan'];
     for(const scene of series){
       let previous,changedPairs=0;
       for(let frame=0;frame<4;frame++){

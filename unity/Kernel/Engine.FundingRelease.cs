@@ -85,6 +85,8 @@ namespace Liandan.Kernel
             double ver = Model.N("ver") + 1, bench = cap + infl + Mod("benchAdd");
             string name = Company.ModelName + "-" + ver;
             Snapshot["model"] = Obj(("cap", cap), ("bench", bench), ("ver", ver), ("name", name), ("infl", infl));
+            if (Snapshot["endingJournal"] is JsonObject releaseJournal)
+                ((JsonArray)(releaseJournal["releases"] ??= new JsonArray())).Add(Obj(("t", t), ("ver", ver), ("cap", cap), ("bench", bench)));
             if (dirt != null) AddDirt(dirt);
             Snapshot["lastReleaseT"] = t;
             int rank = Rank;

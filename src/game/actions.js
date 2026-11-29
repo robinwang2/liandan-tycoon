@@ -45,6 +45,7 @@ function launch(x, cap, infl, dirt, vol, costK, repK) {
   S.cash -= costK * unit(S);
   const ver = (S.model?.ver || 0) + 1, bonus = mod(S, 'benchAdd');
   S.model = { cap, bench: cap + infl + bonus, ver, name: `${S.co.modelName}-${ver}`, infl };
+  if (S.endingJournal) (S.endingJournal.releases ??= []).push({ t: S.t, ver, cap, bench: S.model.bench });
   if (dirt) addDirt(S, dirt);
   S.lastReleaseT = S.t;
   const rk = G.rank(S);

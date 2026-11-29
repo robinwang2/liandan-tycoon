@@ -1,5 +1,6 @@
 import { readSlot, decodeSlot, encodeSlot, replaceSlot } from './save-slots.js';
 import { newRunId, recordEndingChoice } from './ending-show.js';
+import { OPT_INDEX } from './scripted.js';
 import { getLang, compact, tr, units } from '../i18n/index.js';
 import { sourceField } from '../i18n/tables.js';
 import { playerName, playerModel } from '../data/player-names.js';
@@ -311,12 +312,13 @@ function instEvent(S, ev, ctx) {
   ev.enter?.(S, ctx, API);
   const text = typeof ev.text === 'function' ? ev.text(S, ctx, API) : ev.text;
   const raw = typeof ev.options === 'function' ? ev.options(S, ctx, API) : ev.options;
-  const options = raw.map(o => {
+  const options = raw.map((o, idx) => {
+    const optIndex = o[OPT_INDEX] ?? idx;
     if (o.go) {                                                   // 核心事件可以直接给闭包
       const go = o.go;
-      return { ...o, label: fmt(S, o.label, ctx), hint: fmt(S, o.hint, ctx), go: () => { const r = go() || {}; if (r.text) r.text = fmt(S, r.text, ctx); return r; } };
+      return { ...o, [OPT_INDEX]: optIndex, label: fmt(S, o.label, ctx), hint: fmt(S, o.hint, ctx), go: () => { const r = go() || {}; if (r.text) r.text = fmt(S, r.text, ctx); return r; } };
     }
-    const out = { label: fmt(S, o.label, ctx), hint: fmt(S, o.hint, ctx), side: o.side };
+    const out = { [OPT_INDEX]: optIndex, label: fmt(S, o.label, ctx), hint: fmt(S, o.hint, ctx), side: o.side };
     if (o.req && !cond(S, o.req)) { out.disabled = true; out.why = whyNot(S, o.req); }
     if (o.check) out.chk = tx(S, 'check.attr', { 属性: ATTR_NAME[o.check.attr], 成功率: Math.round(pCheck(S, o.check.attr, o.check.dc) * 100) });
     else if (o.odds != null) out.chk = tx(S, 'check.odds', { 成功率: Math.round(pOdds(S, o.odds) * 100) });
@@ -609,7 +611,12 @@ export function endMonth(S) {
   // 3. 用户与钱
   growUsers(S);
   const rv = revenue(S), cs = costs(S);
-  S.endingJournal?.expenses.push({ t: S.t, cs });
+  if (S.endingJournal) {
+    S.endingJournal.expenses.push({ t: S.t, cs });
+    const safety = (S.endingJournal.safety ??= { strict: 0, std: 0, loose: 0 });
+    const tier = String(S.policies.safety || 'std');
+    if (tier in safety) safety[tier]++;
+  }
   S.cash += rv.total - cs.total;
   S.last = { rev: rv.total, cost: cs.total, net: rv.total - cs.total, rv, cs };
   S.streak.profit = rv.total > cs.total ? S.streak.profit + 1 : 0;

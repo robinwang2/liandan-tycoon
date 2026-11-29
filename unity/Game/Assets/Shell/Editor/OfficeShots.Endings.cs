@@ -18,10 +18,12 @@ namespace Liandan.EditorTools
             Directory.CreateDirectory(folder);
             string root=Environment.GetEnvironmentVariable("LIANDAN_REPO")??Path.Combine(Application.dataPath,"../../..");
             var specs=JsonNode.Parse(File.ReadAllText(Path.Combine(root,"src/data/tables/defs.json")))!["ENDINGS"]!;
-            foreach(string id in new[]{"bankrupt","ipo","ousted","jail","giant"})
+            var ids=new[]{"bankrupt","ipo","ousted","jail","giant","agi_good","agi_bad","acquired","sellout"};
+            foreach(string id in ids)
             {
                 int level=id=="giant"?8:id=="bankrupt"?2:4;
-                office.Show("sz",level,"d_nanshan","chat",-1,3,new[]{"res","eng","ops","biz"},session:new object());
+                int racks=id is "agi_good" or "agi_bad"?6:3;
+                office.Show("sz",level,"d_nanshan","chat",-1,racks,new[]{"res","eng","ops","biz"},session:new object());
                 int seconds=(int)specs[id]!["seconds"]!;
                 if(seconds<5 || seconds>12)throw new InvalidDataException(id+" duration "+seconds);
                 office.BeginEnding(id,seconds);
@@ -36,7 +38,7 @@ namespace Liandan.EditorTools
                 if(!office.EndingFinished)throw new InvalidOperationException(id+" did not finish");
                 office.StopEnding();
             }
-            Debug.Log("Liandan ending shots OK: 5 x 4 PNG, "+folder);
+            Debug.Log($"Liandan ending shots OK: {ids.Length} x 4 PNG, "+folder);
         }
     }
 }

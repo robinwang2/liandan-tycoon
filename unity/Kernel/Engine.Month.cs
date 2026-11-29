@@ -109,7 +109,13 @@ namespace Liandan.Kernel
         {
             var rv = Revenue();
             var cs = Costs();
-            EndingFacts("expenses")?.Add(Obj(("t", t), ("cs", cs)));
+            if (Snapshot["endingJournal"] is JsonObject journal)
+            {
+                EndingFacts("expenses")?.Add(Obj(("t", t), ("cs", cs)));
+                var safety = (JsonObject)(journal["safety"] ??= Obj(("strict", 0), ("std", 0), ("loose", 0)));
+                string tier = Map("policies").Str("safety", "std");
+                if (safety.ContainsKey(tier)) safety[tier] = (int)safety.N(tier) + 1;
+            }
             double net = rv.N("total") - cs.N("total");
             cash += net;
             Snapshot["last"] = Obj(("rev", rv.N("total")), ("cost", cs.N("total")), ("net", net), ("rv", rv), ("cs", cs));

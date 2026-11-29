@@ -82,7 +82,12 @@ namespace Liandan.Kernel
                     break;
                 case "acq_offer/sell":
                 case "acq_offer/raise" when win:
-                    EndGame("acquired"); Snapshot["over"]!["pay"] = ctx.N("offer") * (fn == "sell" ? 1 : p.N("抬价倍数")) * equity / 100; break;
+                    double dealOffer = ctx.N("offer") * (fn == "sell" ? 1 : p.N("抬价倍数"));
+                    double dealPay = dealOffer * equity / 100;
+                    EndGame("acquired"); Snapshot["over"]!["pay"] = dealPay;
+                    if (Snapshot["endingJournal"] is JsonObject dealJournal)
+                        dealJournal["deal"] = Obj(("t", t), ("rival", ctx["rival"]?.DeepClone()), ("offer", dealOffer), ("pay", dealPay), ("equity", equity), ("raised", fn != "sell"));
+                    break;
                 case "vam_due/met": Snapshot["vam"] = null; Apply(); break;
                 case "vam_due/pay": Snapshot["vam"] = null; Penalty(vars.N("惩罚")); break;
                 case "vam_due/fake": Snapshot["vam"] = null; fake += ctx.N("target") - ctx.N("now"); Apply(); break;

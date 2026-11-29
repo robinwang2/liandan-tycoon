@@ -14,6 +14,7 @@ namespace Liandan.Verification
         private readonly Action<string, JsonNode?> put;
         private readonly bool shady;
         private readonly string style;
+        private readonly string? endingMode;
         private readonly HashSet<string> actions;
         private readonly string[] pool;
         private int randomState;
@@ -22,10 +23,11 @@ namespace Liandan.Verification
         private double Random() => GameState.NextRandom(ref randomState);
         private int Index(int count) => (int)(Random() * count);
 
-        internal Bot(Tables tables, HashSet<string> actions, MatchSpec spec, Action<string, JsonNode?> put)
+        internal Bot(Tables tables, HashSet<string> actions, MatchSpec spec, Action<string, JsonNode?> put, string? endingMode = null)
         {
             this.actions = actions;
             this.put = put;
+            this.endingMode = endingMode;
             style = spec.Style;
             shady = style == "shady";
             var middle = shady ? "navy fakeusers digdirt furnace" : "wash";
@@ -74,16 +76,24 @@ namespace Liandan.Verification
                     dialog = State.NextDialog();
                     continue;
                 }
-                void Prefer(Func<JsonNode?, bool> predicate)
+                int pick;
+                if (endingMode == "acquired" && view.Str("id") == "acq_offer") pick = 0;
+                else if (endingMode == "sellout" && view.Str("id") == "acquihire") pick = 0;
+                else if (endingMode == "sellout_probe" && view.Str("id") == "probe") pick = 1;
+                else if (endingMode is "agi_good" or "agi_bad" && view.Str("id") == "agi") pick = 0;
+                else
                 {
-                    var subset = allowed.Where(n => predicate(options[n])).ToArray();
-                    if (subset.Length > 0) allowed = subset;
+                    void Prefer(Func<JsonNode?, bool> predicate)
+                    {
+                        var subset = allowed.Where(n => predicate(options[n])).ToArray();
+                        if (subset.Length > 0) allowed = subset;
+                    }
+                    if (!shady) Prefer(o => !(o.Str("label") + o.Str("hint")).Contains('☠'));
+                    Prefer(o => !o.Str("label").Contains("接受邀请"));
+                    if (view.Str("id") is "broke" or "acq_offer" or "probe")
+                        Prefer(o => !Regex.IsMatch(o.Str("label"), "认输|卖了|出国|抬价"));
+                    pick = allowed[Index(allowed.Length)];
                 }
-                if (!shady) Prefer(o => !(o.Str("label") + o.Str("hint")).Contains('☠'));
-                Prefer(o => !o.Str("label").Contains("接受邀请"));
-                if (view.Str("id") is "broke" or "acq_offer" or "probe")
-                    Prefer(o => !Regex.IsMatch(o.Str("label"), "认输|卖了|出国|抬价"));
-                int pick = allowed[Index(allowed.Length)];
                 var result = State.Choose(dialog, pick);
                 put("选择", new JsonArray(pick, result));
                 dialog = dialog.Next ?? State.NextDialog();
@@ -119,17 +129,19 @@ namespace Liandan.Verification
         internal void PlayMonth()
         {
             var hints = CheckHints();
+            bool pushAgi = endingMode is "agi_good" or "agi_bad";
+            if (pushAgi && S.N("t") == 1) State.SetPolicy("safety", endingMode == "agi_good" ? "strict" : "loose");
             if (style == "advice")
                 foreach (var h in hints)
                 {
                     if (S.N("ap") <= 0 || S.On("over")) break;
-                    if (h.On("act") && !h.On("later")) Act(h.Str("act"));
+                    if (h.On("act") && !h.On("later") && (!pushAgi || h.Str("act") != "ipo")) Act(h.Str("act"));
                     else if (h.Str("id") == "hire") State.Hire(h.Str("hl")[4..]);
                     else if (h.Str("id").StartsWith("proj-", StringComparison.Ordinal)) State.PushProject(h.Str("hl")[5..]);
                 }
             if (S.On("ownModel"))
             {
-                double budget = Math.Max(0, S.N("cash")) / (14 * State.ReadBotValue("gpuPrice"));
+                double budget = Math.Max(0, S.N("cash")) / ((pushAgi ? 5 : 14) * State.ReadBotValue("gpuPrice"));
                 State.SetGpu(Math.Max(State.ReadBotValue("inferNeed") * 1.1, Math.Min(State.ReadBotValue("quota"), budget)));
             }
             var projects = S["projects"]!.AsArray();
@@ -148,7 +160,7 @@ namespace Liandan.Verification
                     var result = State.Hire(candidates.OrderByDescending(c => c.N("skill")).First().Str("uid"));
                     if (result != null && !result.On("err")) continue;
                 }
-                if (Act("release") || Act("ipo") || (!S.On("sprint") && Act("sprint"))) continue;
+                if (Act("release") || (!pushAgi && Act("ipo")) || (!S.On("sprint") && Act("sprint"))) continue;
                 if (!S.On("ownModel") && S.N("stage") >= 3 && Random() < 0.3 && Act("selfdev")) continue;
                 // 先从完整池抽，再查可见性与可用性，失败同样消耗随机数和循环次数。
                 if (!Act(pool[Index(pool.Length)]) && guard > 8) break;

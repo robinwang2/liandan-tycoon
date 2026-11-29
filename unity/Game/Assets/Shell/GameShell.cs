@@ -307,7 +307,7 @@ namespace Liandan.Shell
                 bool fullLoad=snapshot["over"]?["id"]?.ToString() is "agi_good" or "agi_bad";
                 float heat=fullLoad ? 1 : own ? Mathf.Clamp01((float)(State.MyCap / Tables.Parameter("AGI_CAP"))) : 0;
                 int shownFloor = level==floorOffice ? floor : -1;
-                if (ScreenId=="endingMovie") shownFloor = level>=5 && EndId!="giant" ? 0 : -1;
+                if (ScreenId=="endingMovie") shownFloor = level>=5 && EndId!="giant" && EndId!="agi_good" ? 0 : -1;
                 office!.Show(State.Company.Region,level,district,State.Company.Track,shownFloor,racks,roles,own,
                     ids:ids,moods:moods,heat:heat,outfit:snapshot["founder"]?["outfit"]?.ToString()??"turtleneck",session:State,
                     animateRacks:ScreenId!="end" && !SuppressThemeFx && Pref("themefx",1)!=0);

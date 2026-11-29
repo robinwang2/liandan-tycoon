@@ -19,29 +19,36 @@ export function mkSetup(s, style) {
 }
 
 // 把对话框一路点到底。shady = 这个机器人爱不爱走黑箱路线
-export function drain(S, first, shady) {
+export function drain(S, first, shady, mode = null) {
   let d = first || call('nextDialog', S), guard = 0;
   while (d && guard++ < 60) {
     tap.dialog?.(S, d);
     const ok = d.options.map((o, i) => i).filter(i => !d.options[i].disabled);
     if (!ok.length && d.closable) { d = call('nextDialog', S); continue; }
     if (!ok.length) throw new Error('对话框没有可选项: ' + d.title);
-    let pool = ok;
-    if (!shady) { const clean = ok.filter(i => !/☠/.test(d.options[i].label + (d.options[i].hint || ''))); if (clean.length) pool = clean; }
-    if (pool.some(i => !/接受邀请/.test(d.options[i].label))) pool = pool.filter(i => !/接受邀请/.test(d.options[i].label));
-    if (d.id === 'broke' || d.id === 'acq_offer' || d.id === 'probe') pool = pool.filter(i => !/认输|卖了|出国|抬价/.test(d.options[i].label)).length ? pool.filter(i => !/认输|卖了|出国|抬价/.test(d.options[i].label)) : pool;
-    const pickI = pool[Math.floor(rand() * pool.length)];
+    let pickI;
+    if (mode === 'acquired' && d.id === 'acq_offer') pickI = 0;
+    else if (mode === 'sellout' && d.id === 'acquihire') pickI = 0;
+    else if (mode === 'sellout_probe' && d.id === 'probe') pickI = 1;
+    else if ((mode === 'agi_good' || mode === 'agi_bad') && d.id === 'agi') pickI = 0;
+    else {
+      let pool = ok;
+      if (!shady) { const clean = ok.filter(i => !/☠/.test(d.options[i].label + (d.options[i].hint || ''))); if (clean.length) pool = clean; }
+      if (pool.some(i => !/接受邀请/.test(d.options[i].label))) pool = pool.filter(i => !/接受邀请/.test(d.options[i].label));
+      if (d.id === 'broke' || d.id === 'acq_offer' || d.id === 'probe') pool = pool.filter(i => !/认输|卖了|出国|抬价/.test(d.options[i].label)).length ? pool.filter(i => !/认输|卖了|出国|抬价/.test(d.options[i].label)) : pool;
+      pickI = pool[Math.floor(rand() * pool.length)];
+    }
     const r = call('choose', S, [d.id ?? null, pickI], d);
     tap.choose?.(S, d, pickI, r);
     d = r?.dialog || call('nextDialog', S);
   }
 }
-export const act = (S, id, shady) => {
+export const act = (S, id, shady, mode = null) => {
   const a = A.ACT[id];
   if ((a.show && !call('show', S, [id])) || call('actionState', S, [id]).why) return false;
   const r = call('perform', S, [id]);
   tap.act?.(S, id, r);
-  if (r?.dialog) drain(S, r.dialog, shady); else drain(S, null, shady);
+  if (r?.dialog) drain(S, r.dialog, shady, mode); else drain(S, null, shady, mode);
   return true;
 };
 
@@ -64,38 +71,39 @@ export function checkHints(S) {
   return hs;
 }
 
-export function playMonth(S, style) {
-  const shady = style === 'shady', hs = checkHints(S);
+export function playMonth(S, style, mode = null) {
+  const shady = style === 'shady', hs = checkHints(S), pushAgi = mode === 'agi_good' || mode === 'agi_bad';
+  if (pushAgi && S.t === 1) call('setPolicy', S, ['safety', mode === 'agi_good' ? 'strict' : 'loose']);
   // 「听参谋的」机器人：先按提示做事，剩下的行动点再走通用逻辑
   if (style === 'advice') for (const h of hs) {
     if (S.ap <= 0 || S.over) break;
-    if (h.act && !h.later) act(S, h.act, false);
+    if (h.act && !h.later && (!pushAgi || h.act !== 'ipo')) act(S, h.act, false, mode);
     else if (h.id === 'hire') call('hire', S, [h.hl.slice(4)]);
     else if (h.id.startsWith('proj-')) call('pushProject', S, [h.hl.slice(5)]);
   }
-  // 算力：推理够用 + 拿预算的一部分炼丹
-  if (S.ownModel) { const budget = Math.max(0, S.cash) / (14 * call('gpuPrice', S)); call('setGpu', S, [Math.max(call('inferNeed', S) * 1.1, Math.min(call('quota', S), budget))]); }
+  // 算力：推理够用 + 拿预算的一部分训练
+  if (S.ownModel) { const budget = Math.max(0, S.cash) / ((pushAgi ? 5 : 14) * call('gpuPrice', S)); call('setGpu', S, [Math.max(call('inferNeed', S) * 1.1, Math.min(call('quota', S), budget))]); }
   for (const p of S.projects) if (p.kind === 'ap' && S.ap > 0 && rand() < 0.7) call('pushProject', S, [p.uid]);
   let guard = 0;
   while (S.ap > 0 && !S.over && guard++ < 12) {
     const rw = call('runway', S);
-    if ((rw < 9 || S.t - S.lastRaiseT > 10) && act(S, 'raise', shady)) continue;
-    if (S.staff.length >= call('teamCap', S) && S.cash > 8 * call('actionState', S, ['office']).cost && act(S, 'office', shady)) continue;
+    if ((rw < 9 || S.t - S.lastRaiseT > 10) && act(S, 'raise', shady, mode)) continue;
+    if (S.staff.length >= call('teamCap', S) && S.cash > 8 * call('actionState', S, ['office']).cost && act(S, 'office', shady, mode)) continue;
     if (rw > 7 && S.staff.length < call('teamCap', S) && S.cands.length && S.ap >= 1) {
       const c = S.cands.slice().sort((a, b) => b.skill - a.skill)[0];
       const r = call('hire', S, [c.uid]); if (r && !r.err) continue;
     }
-    if (act(S, 'release', shady)) continue;
-    if (act(S, 'ipo', shady)) continue;
-    if (!S.sprint && act(S, 'sprint', shady)) continue;
-    if (!S.ownModel && S.stage >= 3 && rand() < 0.3 && act(S, 'selfdev', shady)) continue;
+    if (act(S, 'release', shady, mode)) continue;
+    if (!pushAgi && act(S, 'ipo', shady, mode)) continue;
+    if (!S.sprint && act(S, 'sprint', shady, mode)) continue;
+    if (!S.ownModel && S.stage >= 3 && rand() < 0.3 && act(S, 'selfdev', shady, mode)) continue;
     const opts = ['hype', 'ads', 'code', 'teambuild', 'roadshow', 'goodpr', 'lobby', 'pie', 'sellcourse', 'subsidy', 'beg', 'paper'].concat(shady ? ['navy', 'fakeusers', 'digdirt', 'furnace'] : ['wash'], ['mobilize', 'utopia', 'selfcrit', 'subbotnik', 'plan', 'yank', 'bci', 'buyback', 'costcut', 'spinoff']);
-    if (!act(S, opts[Math.floor(rand() * opts.length)], shady)) { if (guard > 8) break; }
+    if (!act(S, opts[Math.floor(rand() * opts.length)], shady, mode)) { if (guard > 8) break; }
   }
   if (S.over) return;
   if (S.streak.profit < 3 && S.stage >= 5 && S.policies.price !== 'premium') call('setPolicy', S, ['price', 'premium']);
   tap.month?.(S, 'before');
   call('endMonth', S);
   tap.month?.(S, 'after');
-  drain(S, null, shady);
+  drain(S, null, shady, mode);
 }
