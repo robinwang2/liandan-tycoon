@@ -169,13 +169,20 @@ namespace Liandan.Kernel
             foreach (var item in data["q"]!.AsArray()) Field(item?["ctx"], "staffName", Staff);
             foreach (var item in data["projects"]!.AsArray()) { Field(item,"name",Translate); Field(item,"desc",Translate); }
             foreach (var item in data["dirt"]!.AsArray()) Field(item,"name",Translate);
-            foreach (var row in data["log"]!.AsArray()) Field(row,"msg",s => Historical(s));
+            var view=new GameState(data,translated);
+            foreach(var pair in data["diplomacy"]?["personnel"].Entries() ?? Enumerable.Empty<KeyValuePair<string,JsonNode?>>())
+                Field(pair.Value,"name",Staff);
+            foreach (var row in data["log"]!.AsArray()) {
+                if(row?["diplomatic"] is JsonObject receipt) {
+                    Field(receipt,"name",Staff);row["msg"]=view.DiplomaticNews(receipt);
+                } else Field(row,"msg",s => Historical(s));
+            }
             foreach (var pair in data["chains"].Entries())
                 if (pair.Value?["notes"] is JsonArray notes)
                     foreach (var note in notes) Field(note,"text",s => Historical(s));
             if (data["ideo"]?["picks"] is JsonArray picks)
                 foreach (var pick in picks) Field(pick,"label",Translate);
-            return new GameState(data, translated);
+            return view;
         }
     }
 }

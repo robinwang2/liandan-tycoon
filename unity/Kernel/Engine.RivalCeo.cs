@@ -23,7 +23,8 @@ namespace Liandan.Kernel
             foreach (var pair in tables.RivalCeo["MOVES"]!.AsObject())
             {
                 var move = pair.Value!;
-                if (pair.Key == "poach" && NoPoach(rival.Str("id"))) continue;
+                if(pair.Key=="compute") { move=move.DeepClone();move["cost"]=move.N("cost")*MarketRate(rival.Str("id"),"gpu"); }
+                if (pair.Key == "poach" && (NoPoach(rival.Str("id")) || Snapshot["diplomacy"] != null && t >= CeoRule("dipStart"))) continue;
                 if (RivalBudget(rival) < move.N("cost") || !Condition(move["when"])) continue;
                 bool cooling = false;
                 for (int age = 1; age <= move.N("cd") && !cooling; age++)
@@ -35,19 +36,22 @@ namespace Liandan.Kernel
         public JsonArray RivalActionMenu(string rivalId)
         {
             var rival = Rows("rivals").FirstOrDefault(r => r.Str("id") == rivalId);
-            return new JsonArray(AvailableRivalMoves(rival).Select(move => move.DeepClone()).ToArray());
+            if (rival==null) return new JsonArray();
+            return new JsonArray(AvailableRivalMoves(rival).Select(move => move.DeepClone()).Concat(DiplomaticMenu(rivalId).Select(m=>m!.DeepClone())).ToArray());
         }
 
         public bool ExecuteRivalAction(string rivalId, string actionId, int month)
         {
-            if (month != t) return false;
+            if (month != t || actionId==null) return false;
             var rival = Rows("rivals").FirstOrDefault(r => r.Str("id") == rivalId);
+            if (actionId.StartsWith("dip/", StringComparison.Ordinal)) return rival != null && ExecuteDiplomacy(rivalId,actionId,month);
             var move = AvailableRivalMoves(rival).FirstOrDefault(row => row.Str("id") == actionId);
             if (move == null || rival == null) return false;
             var ctx = Js.Obj(("rival", rivalId));
+            if (actionId=="leak" && Snapshot["diplomacy"]!=null) Betray(rivalId,"player");
             ApplyEffects(move["fx"], ctx);
             if (Snapshot.Str("upstream") == rivalId) ApplyEffects(move["upstreamFx"], ctx);
-            rival["budget"] = Math.Min(CeoRule("budgetCap"), RivalBudget(rival) - move.N("cost") + CeoRule("monthlyIncome"));
+            rival["budget"] = Math.Min(CeoRule("budgetCap"), RivalBudget(rival) - move.N("cost") + CeoRule("monthlyIncome") * (actionId=="contract"?MarketRate(rivalId,"eco"):1));
             double limit = CeoRule("relationLimit");
             rival["trust"] = Js.Clamp(RivalTrust(rival) + move.N("trust"), -limit, limit);
             (rival["moves"] ??= new JsonObject())[MonthKey(month)] = actionId;
@@ -83,9 +87,9 @@ namespace Liandan.Kernel
                 string id = rival.Str("id");
                 var record = month?["ceos"]?[id];
                 string proposed = record.Str("proposal");
-                bool external = record.On("connected") && menu.Any(move => move.Str("id") == proposed);
+                bool external = record.On("connected") && (menu.Any(move => move.Str("id") == proposed) || proposed.StartsWith("dip/",StringComparison.Ordinal) && DiplomaticChoices(id,false).Any(m=>m.id==proposed));
                 if (menu.Length > 0)
-                    ExecuteRivalAction(id, external ? proposed : DecideRivalMove(rival, menu, roll), (int)t);
+                    ExecuteRivalAction(id, external ? proposed : TreeDiplomacy(rival,roll) ?? DecideRivalMove(rival, menu, roll), (int)t);
                 if (record != null)
                 {
                     record["action"] = rival["moves"]?[MonthKey((int)t)]?.DeepClone();
@@ -100,8 +104,10 @@ namespace Liandan.Kernel
             var last = rival["moves"].Entries().LastOrDefault();
             var move = last.Value == null ? null : tables.RivalCeo["MOVES"]![last.Value.ToString()];
             var style = D("RIVALS").AsArray().First(row => row.Str("id") == rival.Str("id")).Str("style");
-            string recent = move == null ? labels["pending"].Str("text") : labels["recent"].Str("text")
-                .Replace("{月份}", last.Key).Replace("{行动}", move.Str("name"));
+            string action=move.Str("name");
+            if(last.Value?.ToString().StartsWith("dip/",StringComparison.Ordinal)==true)action=Describe(last.Value.ToString());
+            string recent = action == "" ? labels["pending"].Str("text") : labels["recent"].Str("text")
+                .Replace("{月份}", last.Key).Replace("{行动}", action);
             string opinion = labels["opinion"].Str("text").Replace("{好感}", Js.Fixed(rival.N("rel"), 0))
                 .Replace("{信任}", Js.Fixed(RivalTrust(rival), 0));
             return Js.Obj(("id", rival.Str("id")), ("style", style), ("recent", recent), ("opinion", opinion));

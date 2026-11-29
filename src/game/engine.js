@@ -16,6 +16,7 @@ import { EVENTS_PACK } from '../data/events_pack.js';
 import { NEWS } from '../data/news.js';
 import { IDEO_DYN, IDEO_STATIC, ideoMonth, heatDrag } from './ideology.js';
 import { text, hasText } from '../data/text.js';
+import { initDiplomacy, settleDiplomacy, refreshDiplomacy, marketRate, talentBonus } from './diplomacy.js';
 import { initialRivalCeo, runRivalTurn } from './rival-ceo.js';
 export { rivalActionMenu, executeRivalAction } from './rival-ceo.js';
 
@@ -76,7 +77,7 @@ export function power(S, role) {
   for (const e of S.staff) if (e.role === role) p += e.skill * (STAFF_QUIRKS[e.quirk]?.out ?? 1);
   const A = S.founder.attrs;
   const base = { res: A.tech * P['staff.selfRes'], eng: A.tech * P['staff.selfEng'], ops: A.cha * P['staff.selfOps'], biz: A.biz * P['staff.selfBiz'], legal: A.net * P['staff.selfLegal'] }[role];
-  return (p * (P['staff.morale0'] + P['staff.moraleK'] * S.morale / 100) + base) * mod(S, 'outputMult');
+  return Math.max(0, talentBonus(S,'player',role) + (p * (P['staff.morale0'] + P['staff.moraleK'] * S.morale / 100) + base) * mod(S, 'outputMult'));
 }
 export const researchEff = S => (1 + power(S, 'res') / P['model.resDiv']) * (1 + P['model.techK'] * (S.founder.attrs.tech - 5)) * mod(S, 'researchMult') ** P['model.resModExp'];
 export const rivalOf = (S, id) => S.rivals.find(r => r.id === id);
@@ -97,7 +98,7 @@ export const quotaFloor = S => S.quotaBase * P['gpu.quotaGrowth'] ** (Math.max(1
 export const quota = S => Math.round((quotaFloor(S) + (S.quotaEarn || 0)) * (1 + S.quotaAdd) * mod(S, 'quotaMult'));
 // 脑机实验成功以后：员工睡觉时也在帮丹炉算梯度，每人折合几张卡（固件年年升级，越来越多）
 export const brainGpu = S => (S.flags?.bci_ok && S.ownModel ? Math.round(S.staff.reduce((a, e) => a + P['bci.gpuBase'] + e.skill, 0) * (1 + S.t / P['bci.growMonths'])) : 0);
-export const gpuPrice = S => S.gpuBase * mod(S, 'gpuPriceMult');
+export const gpuPrice = S => S.gpuBase * mod(S, 'gpuPriceMult') * marketRate(S,'player','gpu');
 // 显卡月租。配额只是「按市价拿货」的份额，不是硬上限：超出配额的去黄牛和云厂商那里现租，
 // 第 k 张超额卡的单价约为 市价 × (2 + k / 配额)，租得越多越贵
 export function gpuRent(S, n = S.gpu) {
@@ -139,7 +140,8 @@ export function revenue(S) {
   const sub = S.users * T.arpu * payF * mod(S, 'payMult') ** P['rev.payModExp'] * rm;
   const api = S.model && S.ownModel ? P['rev.api0'] * P['rev.apiGrowth'] ** S.t * (P['rev.apiByRank'][rank(S) - 1] ?? P['rev.apiRankElse']) * rm : 0;
   const b2b = power(S, 'biz') * P['rev.b2bK'] * (P['rev.b2bCap0'] + usedCap(S) / 100) * (1 + S.t / P['rev.b2bGrowMonths']) * mod(S, 'b2bMult') * rm;
-  return { sub, api, b2b, total: sub + api + b2b };
+  const factor = marketRate(S,'player','eco');
+  return { sub, api: api * factor, b2b: b2b * factor, total: sub + api * factor + b2b * factor };
 }
 export const unit = S => Math.max(P['money.unitMin'], costs(S).total);            // 「一个月支出」：事件里的金额单位
 export function runway(S) { const net = revenue(S).total - costs(S).total; return net >= 0 ? 99 : Math.max(0, S.cash) / -net; }
@@ -452,6 +454,7 @@ export function newGame(setup, meta) {
     const off = r.off + rf(S, -P['start.rivalJitter'], P['start.rivalJitter']), cap = frontier(1) + off;
     return { id: r.id, ...rivalDefs[r.id], ...initialRivalCeo(r.id), color: r.color, off, drift: 0, cheat: r.cheat, ver: ri(S, P['start.rivalVerMin'], P['start.rivalVerMax']), cap, bench: cap + r.cheat, hype: P['start.rivalHype'], rel: 0, next: ri(S, P['start.rivalNextMin'], P['start.rivalNextMax']) };
   });
+  initDiplomacy(S);
   S.upstream = pick(S, setup.region === 'sz' ? ['deepsleep', 'bytejump', 'openbi'] : ['openbi', 'misan', 'goggle']);
   if (S.ownModel) { const cap = myCap(S); S.model = { cap, bench: cap, ver: 1, name: `${S.co.modelName}-1`, infl: 0 }; S.gpu = P['start.gpu']; S.furnace = { on: true, data: 'open', months: 0 }; }
   for (const id of S.founder.traits) {
@@ -574,6 +577,7 @@ export function fxLines(S, fx) {
 export function endMonth(S) {
   if (S.over) return;
   runRivalTurn(S);
+  settleDiplomacy(S);
   // 1. 算力：推理优先，剩下的进丹炉
   const need = inferNeed(S), have = S.gpu + brainGpu(S), free = Math.max(0, have - need);
   S.outage = need > have ? 1 - have / need : 0;
@@ -632,8 +636,8 @@ export function endMonth(S) {
   // 5. 对手
   for (const r of S.rivals) {
     r.drift = clamp(r.drift + rf(S, -P['rival.driftStep'], P['rival.driftStep']), -P['rival.driftMax'], P['rival.driftMax']);
-    r.cap = Math.min(AGI_CAP - P['rival.agiGap'], frontier(S.t + 1) + r.off + r.drift);
-    r.hype *= P['rival.hypeDecay'];
+    r.cap = Math.min(AGI_CAP - P['rival.agiGap'], frontier(S.t + 1) + r.off + r.drift + talentBonus(S,r.id,'res'));
+    r.hype = Math.max(0, r.hype * P['rival.hypeDecay'] + talentBonus(S,r.id,'biz'));
     if (--r.next <= 0) { r.ver++; r.bench = r.cap + r.cheat + rf(S, P['rival.benchMin'], P['rival.benchMax']); r.next = ri(S, P['rival.releaseMin'], P['rival.releaseMax']); r.hype = clamp(r.hype + P['rival.releaseHype'], 0, 100); news(S, tx(S, 'news.rivalRelease', { 对手: rivalName(r), 模型: rivalName(r, 'model'), 版本: r.ver, 跑分: r.bench.toFixed(1), 老板: rivalName(r, 'boss') })); }
   }
   // 6. 团队
@@ -641,6 +645,7 @@ export function endMonth(S) {
   ideoMonth(S, API);                                                  // 路线之争：读书会招新、末位淘汰
   // 7. 时间推进
   S.t++;
+  refreshDiplomacy(S);
   S.temp = S.temp.filter(tm => tm.until > S.t);
   for (const k in S.cd) if (S.cd[k] <= S.t) delete S.cd[k];
   S.hist.push([Math.round(S.cash), +S.users.toFixed(1), Math.round(valuation(S))]);
@@ -700,6 +705,7 @@ const store = { get: k => { try { return JSON.parse(localStorage.getItem(k)); } 
 export const loadMeta = () => ({ points: 0, own: {}, ach: {}, ends: {}, runs: 0, best: 0, ...(store.get(META_KEY) || {}) });
 export const saveMeta = m => store.set(META_KEY, m);
 function migrateSave(S) {
+  initDiplomacy(S);
   S.projects ??= []; S.chains ??= {}; S.quotaAdd ??= 0; S.co.office = clamp(S.co.office | 0, 1, OFFICES.length - 1);
   if (S.ideoAt == null && !S.ideo) S.ideoAt = Math.max(S.t + 2, 30);
   if (S.quotaEarn == null) S.quotaEarn = Math.max(0, S.quotaBase * (OLD_QUOTA_MULT[S.stage] ?? 1) - quotaFloor(S));   // 老存档的配额按轮次算：差额记成「长约」，别让玩家一读档就被现货价坑

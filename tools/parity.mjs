@@ -29,6 +29,7 @@ const STYLES = ['clean', 'shady', 'advice'];
 const canon = v => JSON.stringify(v, (k, x) => (x && typeof x === 'object' && !Array.isArray(x) ? Object.fromEntries(Object.keys(x).sort().map(kk => [kk, x[kk]])) : x));
 const strHash = s => { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h | 0; };
 
+const diplomacyTotals = {};
 const gameKey = (setup, style, seed) => `${setup.region}/${setup.route}/${setup.track}/${style}#${seed}`;
 function playOne(setup, style, k, log, month = null, operation = null) {
   const key = gameKey(setup, style, k);
@@ -56,6 +57,7 @@ function playOne(setup, style, k, log, month = null, operation = null) {
     }
   } catch (e) { err = String(e.stack || e).split('\n').slice(0, 3).join(' | '); }
   finally { Math.random = realRandom; tap.dialog = tap.choose = tap.act = tap.hints = tap.month = tap.operation = null; }
+  if (args.includes('--diplomacy-stats')) for (const [id,n] of Object.entries(S?.diplomacy?.counts ?? {})) diplomacyTotals[id]=(diplomacyTotals[id]??0)+n;
   return { key, end: S?.over?.id || null, t: S?.t, hash: all.digest('hex').slice(0, 16), months: months.join(''), err, cover };
 }
 
@@ -78,6 +80,7 @@ if (cmd === 'record') {
   await writeFile(file, JSON.stringify({ seeds: SEEDS, games: out }, null, 1) + '\n');
   console.log(`录了 ${out.length} 局 → ${path.relative(process.cwd(), file)}`);
   console.log(coverLine(cover));
+  if (args.includes('--diplomacy-stats')) console.log(JSON.stringify(diplomacyTotals));
   const noEv = Object.keys(G.EV).filter(id => !cover.ev.has(id)), noAct = A.ACTIONS.map(a => a.id).filter(id => !cover.act.has(id));
   if (noEv.length) console.log(`没碰到的事件（${noEv.length}）：${noEv.join(' ')}`);
   if (noAct.length) console.log(`没用到的行动（${noAct.length}）：${noAct.join(' ')}`);
@@ -95,6 +98,7 @@ if (cmd === 'record') {
     let m = 0; while (m * 6 < Math.min(r.months.length, w.months.length) && r.months.slice(m * 6, m * 6 + 6) === w.months.slice(m * 6, m * 6 + 6)) m++;
     if (diff <= 12) console.log(`✗ ${r.key}：第 ${m + 1} 个月开始不一样（基线 ${w.end || '无结局'} t=${w.t}，现在 ${r.end || '无结局'} t=${r.t}）${r.err ? ' 出错：' + r.err : ''}`);
   }
+  if (args.includes('--diplomacy-stats')) console.log(JSON.stringify(diplomacyTotals));
   if (diff) { console.log(`对拍失败：${n} 局里有 ${diff} 局和基线不一样。用 node tools/parity.mjs dump <对局> 看细节。`); process.exitCode = 1; }
   else console.log(`对拍通过：${n} 局的每个月、每个对话框、每段文字都和基线一模一样。`);
 } else if (cmd === 'ops') {

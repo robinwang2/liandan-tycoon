@@ -29,7 +29,7 @@ namespace Liandan.Kernel
         }
         public double ReadBotValue(string key) => key switch
         {
-            "runway" => Runway(), "gpuPrice" => gpuBase * Mod("gpuPriceMult"),
+            "runway" => Runway(), "gpuPrice" => gpuBase * Mod("gpuPriceMult") * MarketRate("player","gpu"),
             "teamCap" => D("OFFICES")[(int)Company.Office].N("cap") + Max(0, A.N("mgmt") - 5) + Mod("teamCapAdd"),
             "quota" => Quota, "inferNeed" => InferNeed, _ => throw new ArgumentException(key)
         };
@@ -73,7 +73,7 @@ namespace Liandan.Kernel
             double p = Staff.Where(e => e.Role == role).Sum(e => e.Skill * D("STAFF_QUIRKS")[e.Quirk ?? ""].N("out", 1));
             string attr = role switch { "res" => "tech", "eng" => "tech", "ops" => "cha", "legal" => "net", "biz" => "biz", _ => throw new ArgumentException(role) };
             double founder = A.N(attr) * P("staff.self" + char.ToUpperInvariant(role[0]) + role.Substring(1));
-            return (p * (P("staff.morale0") + P("staff.moraleK") * morale / 100) + founder) * Mod("outputMult");
+            return Max(0,TalentBonus("player",role) + (p * (P("staff.morale0") + P("staff.moraleK") * morale / 100) + founder) * Mod("outputMult"));
         }
         private double ResearchEff => (1 + Power("res") / P("model.resDiv")) * (1 + P("model.techK") * (A.N("tech") - 5)) * JsMath.Pow(Mod("researchMult"), P("model.resModExp"));
         private double UpCap => Rows("rivals").FirstOrDefault(r => r.Str("id") == Snapshot.Str("upstream")).N("cap", 30) - P("app.upLag");
@@ -135,6 +135,7 @@ namespace Liandan.Kernel
             double sub = users * Track.N("arpu") * pay * JsMath.Pow(Mod("payMult"), P("rev.payModExp")) * rm;
             double api = Model != null && Snapshot.On("ownModel") ? P("rev.api0") * JsMath.Pow(P("rev.apiGrowth"), t) * RankFactor("rev.apiByRank", "rev.apiRankElse") * rm : 0;
             double b2b = Power("biz") * P("rev.b2bK") * (P("rev.b2bCap0") + UsedCap / 100) * (1 + t / P("rev.b2bGrowMonths")) * Mod("b2bMult") * rm;
+            double factor=MarketRate("player","eco"); api*=factor; b2b*=factor;
             return Obj(("sub", sub), ("api", api), ("b2b", b2b), ("total", sub + api + b2b));
         }
         private double Unit => Max(P("money.unitMin"), Costs().N("total"));

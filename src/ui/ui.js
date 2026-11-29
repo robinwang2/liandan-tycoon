@@ -7,6 +7,7 @@ import { unmark } from '../game/save-slots.js';
 import { dialogView, restoreDialog } from './dialog-view.js';
 // 《炼丹大亨》界面层：DOM 浮层，负责渲染、接收点击、调度引擎和 3D 场景。
 import * as G from '../game/engine.js';
+import { diplomaticMenu, diplomacyLines, executeDiplomacy, dipText, treatyDurations } from '../game/diplomacy.js';
 import { rivalCeoView, rivalLogText } from '../game/rival-ceo.js';
 import * as A from '../game/actions.js';
 import './monthly-focus.css';
@@ -252,7 +253,7 @@ function emblemHTML() {
   return `<div class="emblem${us ? ' rose' : ''}" title="${esc(g)}"><i class="medal">${us ? ROSE_SVG : EMBLEM_SVG}</i><span>${esc(g)}</span>${us ? `<small>${ivh('ideo.page.emblem', null, true)}</small>` : ''}</div>`;
 }
 // 湾区的哈桑·拍客彩蛋：插画上叠一个卡通主播（原创形象，不是任何真人的肖像）
-const rightTabs = () => [['board', 'board'], ['chain', 'pin'], ['team', 'team'], ['safe', 'safe'], ['perks', 'cards'], ['fin', 'ledger'], ['log', 'news']].map(([id, ic]) => [id, icon(ic, 18), text('ui.rtab.' + id)]);
+const rightTabs = () => [['board', 'board'], ['diplomacy','board'], ['chain', 'pin'], ['team', 'team'], ['safe', 'safe'], ['perks', 'cards'], ['fin', 'ledger'], ['log', 'news']].map(([id, ic]) => [id, icon(ic, 18), id==='diplomacy' ? dipText('diplomacy') : text('ui.rtab.' + id)]);
 // 情境日志：进行中的特殊项目 + 各条事件链的进展
 function chainTab() {
   const proj = S.projects.map(p => {
@@ -267,10 +268,18 @@ function chainTab() {
   return (proj || `<p class="empty">${uh('ui.proj.none')}</p>`) + (logs ? `<h4>${uh('ui.chain.log')}</h4>${logs}` : '');
 }
 function rightBody() {
+  if (V.rtab === 'diplomacy') {
+    const terms=treatyDurations(), duration=V.pactDuration ?? terms.default;
+    const menu=diplomaticMenu(S,'player',duration);
+    const months=Array.from({length:terms.max-terms.min+1},(_,i)=>terms.min+i);
+    const termControl=menu.some(m=>m.id.startsWith('dip/ally/')) ? `<label>${esc(dipText('duration'))} <select id="dip-duration">${months.map(n=>`<option ${n===duration?'selected':''}>${n}</option>`).join('')}</select></label>` : '';
+    const controls=menu.length ? `<select id="dip-choice" aria-label="${esc(dipText('diplomacy'))}">${menu.map(m=>`<option value="${esc(m.id)}">${esc(m.cost?dipText('price',{行动:m.name,金额:G.money(S,m.cost)}):m.name)}</option>`).join('')}</select><button class="btn sm" data-a="diplomacy">${esc(dipText('submit'))}</button>` : '';
+    return termControl+controls+diplomacyLines(S).map(line=>`<p class="note">${esc(line)}</p>`).join('');
+  }
   if (V.rtab === 'board') {
     const rows = G.board(S), max = Math.max(...rows.map(r => r.bench)), min = Math.min(...rows.map(r => r.bench)) - 6;
     return `<div class="lb">${rows.map((r, i) => {
-      const rival = G.rivalOf(S, r.id), ceo = rival && rivalCeoView(rival);
+      const rival = G.rivalOf(S, r.id), ceo = rival && rivalCeoView(rival,S);
       return `<div class="row ${r.me ? 'me' : ''}"><span class="rk">${i + 1}</span><span class="nm"><b>${esc(r.name)}</b><small>${esc(r.model)}</small></span><span class="bar"><i style="width:${Math.max(4, (r.bench - min) / (max - min) * 100)}%;background:${r.me ? S.co.brand || '#ff6b4a' : rival?.color || '#888'}"></i></span><span class="sc">${r.bench.toFixed(1)}</span></div>
         ${ceo ? `<div class="rival-detail">${personPicture(r.id, 'biz', 36)} <b>${esc(ceo.style)}</b> · ${esc(ceo.opinion)}<br>${esc(ceo.recent)}</div>` : ''}`;
     }).join('')}</div>
@@ -722,6 +731,7 @@ function resumeSlot(row) {
 }
 
 const CMD = {
+  diplomacy() { const id=document.getElementById('dip-choice')?.value; if (id && executeDiplomacy(S,'player',id,S.t)) {saveAuto(); render();} },
   slots() {
     const current = V.screen === 'title' ? null : S;
     V.slots = slotMenu(ui, current,
@@ -925,6 +935,7 @@ export function boot(root, scene) {
   });
   const fit = () => { document.documentElement.style.setProperty('--z', G.clamp(Math.min(innerWidth / 1280, innerHeight / 720), 0.5, 1.3).toFixed(3)); syncScene(); };
   addEventListener('resize', fit);
+  document.addEventListener('change',e=>{if(e.target.id==='dip-duration'){V.pactDuration=Number(e.target.value);render();}});
   reducedMotion?.addEventListener('change', syncScene);
   if (import.meta.env.DEV && office?.debug?.room && new URLSearchParams(location.search).get('truck') === '1') {
     const room = office.debug.room, delay = 6000;
