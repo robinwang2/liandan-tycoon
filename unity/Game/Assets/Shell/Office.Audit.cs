@@ -143,6 +143,152 @@ namespace Liandan.Shell
             return pairs;
         }
 
+        static bool Overlaps3D(Bounds a,Bounds b,float margin=.03f) =>
+            a.min.x+margin<b.max.x && a.max.x-margin>b.min.x &&
+            a.min.y+margin<b.max.y && a.max.y-margin>b.min.y &&
+            a.min.z+margin<b.max.z && a.max.z-margin>b.min.z;
+
+        static bool TrySolidBounds(GameObject obj,out Bounds bounds)
+        {
+            bounds=default;
+            bool any=false;
+            foreach(var r in obj.GetComponentsInChildren<Renderer>())
+            {
+                if(!r || !r.enabled || !r.gameObject.activeInHierarchy)continue;
+                if(r.GetComponent<TextMesh>()!=null)continue;
+                string n=r.gameObject.name;
+                if(n.StartsWith("FxGlow",StringComparison.Ordinal) || n.StartsWith("MonitorGlow",StringComparison.Ordinal))continue;
+                var mat=r.sharedMaterial;
+                if(mat && mat.HasProperty("_Surface") && mat.GetFloat("_Surface")>0.5f && r.bounds.size.y<.08f)continue;
+                if(!any){bounds=r.bounds;any=true;}
+                else bounds.Encapsulate(r.bounds);
+            }
+            return any && bounds.size.sqrMagnitude>1e-6f;
+        }
+
+        internal List<(string id,Bounds bounds)> EndingSceneObstacles(HashSet<Transform>? ignored=null)
+        {
+            var result=new List<(string id,Bounds bounds)>();
+            var setRoot=endingFilm?.SetRoot;
+            foreach(var obj in props)
+            {
+                if(!obj || !obj.activeInHierarchy)continue;
+                if(setRoot && obj.transform.IsChildOf(setRoot))continue;
+                if(ignored!=null && ignored.Contains(obj.transform))continue;
+                if(obj.name is "rug" or "helipad")continue;
+                if(obj.name=="glass_room")
+                {
+                    // Hollow conference room: decompose into 4 perimeter walls + inner meeting table.
+                    var p=obj.transform.position;
+                    result.Add(("glass_room_table",new Bounds(p+new Vector3(0,.39f,0),new Vector3(2.36f,.78f,1.06f))));
+                    result.Add(("glass_room_wall_n",new Bounds(p+new Vector3(0,1.3f,1.57f),new Vector3(4.2f,2.6f,.12f))));
+                    result.Add(("glass_room_wall_s",new Bounds(p+new Vector3(0,1.3f,-1.57f),new Vector3(4.2f,2.6f,.12f))));
+                    result.Add(("glass_room_wall_w",new Bounds(p+new Vector3(-2.07f,1.3f,0),new Vector3(.12f,2.6f,3.14f))));
+                    result.Add(("glass_room_wall_e",new Bounds(p+new Vector3(2.07f,1.3f,0),new Vector3(.12f,2.6f,3.14f))));
+                    continue;
+                }
+                if(!TrySolidBounds(obj,out var b))continue;
+                if(b.size.y<.04f)continue;
+                result.Add((Id(obj),b));
+            }
+            if(active!=null)
+            {
+                float hw=active.w*.5f, hd=active.d*.5f;
+                if(active.floors>1 && active.floor<0)
+                {
+                    float top=active.groundY+active.floors*active.floorHeight;
+                    result.Add(("tower_body",new Bounds(new Vector3(0,(active.groundY+top)*.5f,0),new Vector3(active.w,top-active.groundY,active.d))));
+                }
+                else
+                {
+                    float fy=active.groundY+Mathf.Max(0,active.floor)*active.floorHeight;
+                    float h=active.h;
+                    // Back wall (+Z)
+                    result.Add(("wall_back",new Bounds(new Vector3(-.15f,fy+h*.5f,hd+.15f),new Vector3(active.w+.3f,h,.3f))));
+                    // Left wall (-X) split around the real doorway [z = -hd+1.1 .. -hd+2.5, y = fy .. fy+2.25]
+                    float doorMinZ=-hd+1.1f, doorMaxZ=-hd+2.5f;
+                    float backLen=(hd+.3f)-doorMaxZ;
+                    if(backLen>.05f)
+                        result.Add(("wall_left_back",new Bounds(new Vector3(-hw-.15f,fy+h*.5f,(doorMaxZ+hd+.3f)*.5f),new Vector3(.3f,h,backLen))));
+                    float frontLen=doorMinZ-(-hd-.3f);
+                    if(frontLen>.05f)
+                        result.Add(("wall_left_front",new Bounds(new Vector3(-hw-.15f,fy+h*.5f,(-hd-.3f+doorMinZ)*.5f),new Vector3(.3f,h,frontLen))));
+                    if(h>2.28f)
+                        result.Add(("wall_left_transom",new Bounds(new Vector3(-hw-.15f,fy+2.25f+(h-2.25f)*.5f,(doorMinZ+doorMaxZ)*.5f),new Vector3(.3f,h-2.25f,doorMaxZ-doorMinZ))));
+                }
+            }
+            foreach(var obs in street.obstacles??Array.Empty<Footprint>())
+            {
+                if(obs.id=="office")continue;
+                var r=obs.Rect;
+                result.Add((obs.id,new Bounds(new Vector3(r.center.x,30f,r.center.y),new Vector3(r.width,60f,r.height))));
+            }
+            return result;
+        }
+
+        internal static bool IsClearOfObstacles(Bounds test,List<(string id,Bounds bounds)> obstacles,float margin=.03f)
+        {
+            for(int i=0;i<obstacles.Count;i++)
+                if(Overlaps3D(test,obstacles[i].bounds,margin))return false;
+            return true;
+        }
+
+        public List<string> EndingIntersections()
+        {
+            var pairs=Intersections();
+            if(endingFilm==null || !endingFilm.SetRoot)return pairs;
+            var obstacles=EndingSceneObstacles(endingFilm.IgnoredSceneProps);
+            var spawned=new List<(string name,Transform root,Bounds bounds,bool allowAir)>();
+            foreach(Transform child in endingFilm.SetRoot)
+            {
+                if(!child || !child.gameObject.activeInHierarchy)continue;
+                if(child.name.StartsWith("FxGlow",StringComparison.Ordinal))continue;
+                if(!TrySolidBounds(child.gameObject,out var b))continue;
+                bool allowAir=child.name.StartsWith("Confetti",StringComparison.Ordinal);
+                spawned.Add((child.name,child,b,allowAir));
+            }
+            foreach(var moved in endingFilm.MovedSceneProps)
+            {
+                if(!moved || !moved.gameObject.activeInHierarchy)continue;
+                if(!TrySolidBounds(moved.gameObject,out var b))continue;
+                spawned.Add((moved.name,moved,b,true));
+            }
+            float floorY=active!=null?active.groundY+Mathf.Max(0,active.floor)*active.floorHeight+.06f:.26f;
+            float roofY=active!=null?(active.floors>1?active.groundY+active.floors*active.floorHeight:active.groundY+active.h):4f;
+            float[] surfaces=active!=null?new[]{0f,active.groundY,floorY,roofY}:new[]{0f,.2f,.26f};
+            for(int i=0;i<spawned.Count;i++)
+            {
+                var item=spawned[i];
+                for(int j=0;j<obstacles.Count;j++)
+                    if(Overlaps3D(item.bounds,obstacles[j].bounds))
+                        pairs.Add($"ending:{item.name} / {obstacles[j].id}");
+                if(!item.allowAir)
+                {
+                    bool supported=surfaces.Any(y=>Mathf.Abs(item.bounds.min.y-y)<=.12f);
+                    if(!supported)
+                    {
+                        for(int j=0;j<obstacles.Count;j++)
+                        {
+                            var ob=obstacles[j].bounds;
+                            if(Mathf.Abs(item.bounds.min.y-ob.max.y)<=.10f &&
+                               item.bounds.max.x>ob.min.x-.05f && item.bounds.min.x<ob.max.x+.05f &&
+                               item.bounds.max.z>ob.min.z-.05f && item.bounds.min.z<ob.max.z+.05f)
+                            { supported=true; break; }
+                        }
+                    }
+                    if(!supported)pairs.Add($"floating:{item.name}@y={item.bounds.min.y:F2}");
+                }
+                for(int k=i+1;k<spawned.Count;k++)
+                {
+                    var other=spawned[k];
+                    if(item.allowAir || other.allowAir)continue;
+                    if(Overlaps3D(item.bounds,other.bounds,.05f))
+                        pairs.Add($"ending:{item.name} / ending:{other.name}");
+                }
+            }
+            return pairs;
+        }
+
         // Call after a completed gameplay-camera frame. Count props, since only the
         // renderers of the selected LOD should be visible at a given distance.
         internal List<string> AuditView(string label)

@@ -22,7 +22,10 @@ namespace Liandan.Shell
         {
             ScreenId = "endingMovie";
             Draw();
-            office!.BeginEnding(EndId, (float)Number(EndingSpec["seconds"]!));
+            string co = Language.CompanyName(State);
+            string? acquirer = State.Snapshot["endingJournal"]?["acquirer"]?.ToString()
+                ?? State.Snapshot["over"]?["acquirer"]?.ToString();
+            office!.BeginEnding(EndId, (float)Number(EndingSpec["seconds"]!), co, acquirer);
             StartCoroutine(WaitForMovie());
         }
         IEnumerator WaitForMovie()
