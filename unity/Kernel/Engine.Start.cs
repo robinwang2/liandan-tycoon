@@ -67,6 +67,7 @@ namespace Liandan.Kernel
                     ("cap", cap), ("bench", cap + r.N("cheat")), ("hype", P("start.rivalHype")), ("rel", 0), ("next", Integer(P("start.rivalNextMin"), P("start.rivalNextMax"))),
                     ("budget", CeoRule("initialBudget")), ("trust", CeoProfile(r).N("trust")), ("moves", new JsonObject())));
             }
+            InitDiplomacy();
             Snapshot["upstream"] = Pick(Region == "sz" ? new[] { "deepsleep", "bytejump", "openbi" } : new[] { "openbi", "misan", "goggle" });
             if (model)
             {

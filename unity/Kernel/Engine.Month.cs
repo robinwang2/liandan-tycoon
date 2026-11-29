@@ -18,6 +18,7 @@ namespace Liandan.Kernel
             if (replayCeoActions) ReplayRivalActions(record!);
             else RunRivalTurn(record);
             if (record != null) ApplyCeoRuling(record);
+            SettleDiplomacy();
             SettleCompute();
             DevelopFeatures();
             var completed = AdvanceProjects();
@@ -140,8 +141,8 @@ namespace Liandan.Kernel
             foreach (var r in Rivals)
             {
                 r.Drift = Js.Clamp(r.Drift + Between(-P("rival.driftStep"), P("rival.driftStep")), -P("rival.driftMax"), P("rival.driftMax"));
-                r.Cap = Min(P("AGI_CAP") - P("rival.agiGap"), Frontier(t + 1) + r.Off + r.Drift);
-                r.Hype *= P("rival.hypeDecay");
+                r.Cap = Min(P("AGI_CAP") - P("rival.agiGap"), Frontier(t + 1) + r.Off + r.Drift + TalentBonus(r.Id,"res"));
+                r.Hype = Max(0,r.Hype * P("rival.hypeDecay") + TalentBonus(r.Id,"biz"));
                 r.Next--;
                 if (r.Next > 0) continue;
                 r.Ver++;
@@ -167,6 +168,7 @@ namespace Liandan.Kernel
         private void AdvanceCalendar()
         {
             t++;
+            RefreshDiplomacy();
             foreach (var tm in Rows("temp").Where(tm => tm.N("until") <= t).ToArray()) List("temp").Remove(tm);
             foreach (var cd in Map("cd").Where(pair => (double)pair.Value! <= t).ToArray()) Map("cd").Remove(cd.Key);
             List("hist").Add(new JsonArray(RoundJs(cash), FixedNumber(users, 1), RoundJs(Valuation())));

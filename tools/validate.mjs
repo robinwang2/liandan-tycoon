@@ -636,6 +636,21 @@ for (const move of Object.values(ceo.MOVES)) {
   checkFx(move.fx, where);
   if (move.upstreamFx) checkFx(move.upstreamFx, where);
 }
+const treatyClauses = new Set(['noPoach','lease','pr','embargo','vote']);
+for (const [id, treaty] of Object.entries(ceo.TREATIES)) {
+  const clauses = treaty.clauses ?? [];
+  if (!clauses.includes('noPoach') || clauses.some(c => !treatyClauses.has(c)) ||
+      new Set(clauses).size !== clauses.length || clauses.includes('vote') && !clauses.includes('embargo')) {
+    problem(`对手行动.xlsx › 盟约条款（${id}）`, '检查条款白名单、重复条款和共同封锁的投票条件');
+  }
+}
+if (!Object.values(ceo.TREATIES).some(t => t.tree)) problem('对手行动.xlsx › 盟约条款','至少需要一份决策树可以发起的盟约');
+const dipRule = key => ceo.RULES[key]?.value;
+for (const key of ['powerDiv','influenceDiv','recoveryPeriod','bidRounds','pactMin','newsDepth']) {
+  if (!(dipRule(key)>0)) problem('对手行动.xlsx › 决策参数', `${key} 必须大于零`);
+}
+if (!(dipRule('pactMin')<=dipRule('pactMax') && dipRule('pactShort')<=dipRule('pactTerm') && dipRule('pactTerm')<=dipRule('pactLong')))
+  problem('对手行动.xlsx › 决策参数','检查盟约人数和期限区间');
 const reserve = ceo.MOVES.contract;
 if (!reserve || reserve.when || reserve.cost || reserve.cd) problem('对手行动.xlsx', '保留一个无前提、免费、无冷却的接单行动');
 for (const { id } of DEFS.RIVALS) {

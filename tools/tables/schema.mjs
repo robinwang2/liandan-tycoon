@@ -571,6 +571,7 @@ const RIVAL_CEO = {
     { name: '性格权重', cols: C([ID, ['初始信任', 'trust', '整数'],
       ...Object.entries({compute:'加算力', poach:'挖人', discount:'降价', callout:'点名拉踩', open:'开源',
         lobby:'游说', leak:'放黑料', contract:'接企业订单'}).map(([key, title]) => [title, key, '整数'])]), ...map('PROFILES') },
+    { name: '盟约条款', cols: C([ID, ['生效条款', 'clauses', '列表'], ['决策树常用', 'tree', '是否']]), ...map('TREATIES') },
     { name: '约定白名单', cols: C([ID, ['参数前缀', 'limits', '文本'], ['履约方式', 'fulfillment', '标识']]), ...map('AGREEMENTS') },
     { name: '戏仿映射', cols: C([['真实称呼','alias','文本'], ['对手编号','rival','标识'], ['取自设定字段','field','标识'], ['戏仿称呼','replacement','文本']]), ...list('ALIASES') },
     { name: '决策参数', cols: C([ID, ['值', 'value', '整数']]), ...map('RULES') },

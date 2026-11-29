@@ -22,9 +22,12 @@ namespace Liandan.Kernel
         public JsonArray RecallCeo(string id, string target, int since, string query)
         {
             var entries = Snapshot["ceoMemory"]?[id]?["entries"] as JsonArray;
-            if (entries == null) return new JsonArray();
+            var memories=(entries ?? new JsonArray()).AsEnumerable();
+            if (Snapshot["diplomacy"] is JsonObject diplomacy && diplomacy["memory"] is JsonArray journal)
+                memories=memories.Concat(journal.Where(x=>x.Str("actor")==id || x.Str("target")==id).Select(x=>(JsonNode?)Obj(
+                    ("month",x!["t"]),("target",x.Str("actor")==id?x["target"]:x["actor"]),("tag",x["kind"]),("text",Describe(x.Str("action"))))));
             var keywords = Keywords(query).Distinct().ToArray();
-            var selected = entries.Where(e => (target == "" || e.Str("target") == target) && e.N("month") >= since && e.N("month") <= t)
+            var selected = memories.Where(e => (target == "" || e.Str("target") == target) && e.N("month") >= since && e.N("month") <= t)
                 .OrderByDescending(e => keywords.Count(k => e.Str("text").IndexOf(k,StringComparison.OrdinalIgnoreCase)>=0))
                 .ThenByDescending(e => e.N("month")).Take(CeoLimit("recall"));
             return new JsonArray(selected.Select(e=>e!.DeepClone()).ToArray());
