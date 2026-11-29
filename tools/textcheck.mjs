@@ -13,6 +13,7 @@ const ROOT = path.resolve(import.meta.dirname, '..');
 const FILES = {
   'src/data/player-names.js': ['text'], 'src/game/monthly-focus.js': ['text'],
   'src/game/engine.js': ['tx', 'text'], 'src/game/ideology.js': ['vt', 'text'], 'src/game/advice.js': ['T', 'text'], 'src/game/actions.js': ['vt'],
+  'src/ui/save-slots.js': ['text'],
   'src/ui/ui.js': ['ut', 'uh', 'ivh', 'lines', 'text', 'vt'], 'src/ui/tutorial.js': ['text'],
 };
 // 键是拼出来的（代码里看不到完整的键）：这些前缀下的键都算有人用；后面是这些键允许出现的 {变量}

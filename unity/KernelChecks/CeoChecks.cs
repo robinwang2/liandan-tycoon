@@ -140,7 +140,8 @@ namespace Liandan.Verification
                 Check(turn.Accept("openbi",0) && !turn.Accept("openbi",0),"mutual confirmation");
                 Check(api.Calls==8 && invalid.Calls==1,"replan immediately after confirmation");
                 turn.Capture(); store.SaveGame(state);
-                var restored=store.LoadGame()!;
+                store.WriteSlot(1,state,store.Inspect(1));
+                var restored=store.Inspect(1).State!;
                 int calls=api.Calls;
                 using(var offline=new CeoTurn(restored,With(api),true))
                 {

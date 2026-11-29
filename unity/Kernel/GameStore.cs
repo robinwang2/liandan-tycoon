@@ -7,7 +7,7 @@ using static Liandan.Kernel.Js;
 
 namespace Liandan.Kernel
 {
-    public sealed class GameStore
+    public sealed partial class GameStore
     {
         public const string SaveKey = "ldt_save_v1", MetaKey = "ldt_meta_v1";
         private readonly string directory;
@@ -23,9 +23,13 @@ namespace Liandan.Kernel
         private void Write(string key, string json)
         {
             Directory.CreateDirectory(directory);
-            string path = PathOf(key), temp = path + ".tmp";
-            File.WriteAllText(temp, json);
-            if (File.Exists(path)) File.Replace(temp, path, null); else File.Move(temp, path);
+            string path = PathOf(key), temp = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
+            try
+            {
+                File.WriteAllText(temp, json);
+                if (File.Exists(path)) File.Replace(temp, path, null); else File.Move(temp, path);
+            }
+            finally { if (File.Exists(temp)) File.Delete(temp); }
         }
         public JsonObject LoadMeta()
         {
@@ -34,8 +38,20 @@ namespace Liandan.Kernel
             return meta;
         }
         public void SaveMeta(JsonObject meta) => Write(MetaKey, meta.ToJsonString());
-        public GameState? LoadGame() => GameState.Restore(Read(SaveKey), tables);
-        public void SaveGame(GameState state) => Write(SaveKey, state.SaveJson());
+        public GameState? LoadGame() => Inspect(0).State;
+        public bool AutoPaused { get; private set; }
+        void WriteAuto(GameState state)
+        {
+            var current = Inspect(0);
+            AutoPaused = !current.Writable;
+            if (current.Writable) WriteSlot(0, state, current);
+        }
+        public void SaveGame(GameState state)
+        {
+            try { WriteAuto(state); }
+            catch (IOException) { AutoPaused = true; }
+            catch (UnauthorizedAccessException) { AutoPaused = true; }
+        }
         // A shop purchase or egg discovery in another player window must also
         // preserve receipts credited since that window last read the wallet.
         public T UpdateMeta<T>(JsonObject meta, Func<JsonObject, T> edit)
@@ -57,7 +73,7 @@ namespace Liandan.Kernel
             if (!state.Snapshot.On("settled"))
             {
                 state.PrepareSettlement(current);
-                try { SaveGame(state); }
+                try { WriteAuto(state); }
                 catch { state.Snapshot.Remove("settled"); throw; }
             }
             return state.Settle(current);
@@ -91,19 +107,35 @@ namespace Liandan.Kernel
             return state;
         }
         // 对拍快照保留特殊数，磁盘存档则遵循浏览器 JSON.stringify 的省略与 null 规则。
-        public string SaveJson()
+        public string SaveJson(JsonArray? special = null)
         {
             var root = JsonNode.Parse(ToSnapshotJson())!;
+            var path = new System.Collections.Generic.List<string>();
             JsonNode? Clean(JsonNode? node)
             {
                 if (node is JsonObject obj)
                 {
-                    if (obj.On("$js")) return obj.Str("$js") == "-0" ? (JsonNode)0 : null;
+                    if (obj.On("$js"))
+                    {
+                        special?.Add(new JsonArray(path.Append(obj.Str("$js")).Select(k => (JsonNode)k).ToArray()));
+                        return obj.Str("$js") == "-0" ? (JsonNode)0 : null;
+                    }
                     var copy = new JsonObject();
-                    foreach (var pair in obj) if (!(pair.Value is JsonObject marker && marker.Str("$js") == "undefined")) copy[pair.Key] = Clean(pair.Value);
+                    foreach (var pair in obj)
+                    {
+                        path.Add(pair.Key);
+                        var value = Clean(pair.Value);
+                        if (!(pair.Value is JsonObject marker && marker.Str("$js") == "undefined")) copy[pair.Key] = value;
+                        path.RemoveAt(path.Count-1);
+                    }
                     return copy;
                 }
-                if (node is JsonArray list) return new JsonArray(list.Select(Clean).ToArray());
+                if (node is JsonArray list)
+                {
+                    var copy = new JsonArray();
+                    for (int i=0; i<list.Count; i++) { path.Add(i.ToString()); copy.Add(Clean(list[i])); path.RemoveAt(path.Count-1); }
+                    return copy;
+                }
                 return node?.DeepClone();
             }
             return Clean(root)!.ToJsonString();

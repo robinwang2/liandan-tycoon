@@ -1,3 +1,4 @@
+import { readSlot, decodeSlot, encodeSlot, replaceSlot } from './save-slots.js';
 import { newRunId, recordEndingChoice } from './ending-show.js';
 import { getLang, compact, tr, units } from '../i18n/index.js';
 import { sourceField } from '../i18n/tables.js';
@@ -698,17 +699,45 @@ const META_KEY = 'ldt_meta_v1', SAVE_KEY = 'ldt_save_v1';
 const store = { get: k => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* 隐私模式下存不了就算了 */ } }, del: k => { try { localStorage.removeItem(k); } catch { /* 同上 */ } } };
 export const loadMeta = () => ({ points: 0, own: {}, ach: {}, ends: {}, runs: 0, best: 0, ...(store.get(META_KEY) || {}) });
 export const saveMeta = m => store.set(META_KEY, m);
-export const saveGame = S => store.set(SAVE_KEY, S);
-export const loadGame = () => {                                      // 兼容旧存档
-  const S = store.get(SAVE_KEY); if (!S || S.v !== 1 || (S.over && !S.settled)) return null;
+function migrateSave(S) {
   S.projects ??= []; S.chains ??= {}; S.quotaAdd ??= 0; S.co.office = clamp(S.co.office | 0, 1, OFFICES.length - 1);
   if (S.ideoAt == null && !S.ideo) S.ideoAt = Math.max(S.t + 2, 30);
   if (S.quotaEarn == null) S.quotaEarn = Math.max(0, S.quotaBase * (OLD_QUOTA_MULT[S.stage] ?? 1) - quotaFloor(S));   // 老存档的配额按轮次算：差额记成「长约」，别让玩家一读档就被现货价坑
   return S;
-};
+}
+const origins = new WeakMap();
+export const inspectSlot = id => readSlot(id, migrateSave);
+export const inspectFile = raw => decodeSlot(raw, migrateSave);
+export function openSlot(slot) {
+  if (slot.status !== 'ready') return null;
+  origins.set(slot.state, slot.info.source || 'full');
+  return slot.state;
+}
+export const inheritSaveSource = (to, from) => origins.set(to,origins.get(from));
+export const loadGame = () => openSlot(inspectSlot(0));
+export function saveSlot(id, state, previous, resume, source = origins.get(state) || (import.meta.env?.MODE === 'trial' ? 'trial' : 'full'), notice) {
+  const info = { source, savedAt: new Date().toISOString() };
+  if (resume) info.resume = resume;
+  if (notice) info.notice = notice;
+  replaceSlot(id, encodeSlot(state,info), previous, migrateSave);
+}
+export function importSlot(id, raw, previous) {
+  const imported = inspectFile(raw);
+  if (imported.status !== 'ready') throw Error(imported.status);
+  replaceSlot(id, raw, previous, migrateSave);
+}
+function autoWrite(state) {
+  const slot = inspectSlot(0);
+  if (!['empty','ready'].includes(slot.status)) return false;
+  saveSlot(0, state, slot.raw);
+  return true;
+}
+export function saveGame(state) {
+  try { return autoWrite(state); } catch { return false; }
+}
 export function finishEnding(S) {
   S.endingComplete = true;
-  localStorage.setItem(SAVE_KEY, JSON.stringify(S));
+  autoWrite(S);
 }
 export const clearSave = () => store.del(SAVE_KEY);
 export const traitLocked = (meta, t) => !!t.cost && !meta.own['t_' + t.id];
@@ -734,8 +763,8 @@ export function finalize(S, meta) {
   const current = loadMeta();
   const r = S.settled ?? current.receipts?.[S.runId] ?? reward(S, current);
   if (!S.settled) {
-    localStorage.setItem(SAVE_KEY, JSON.stringify({ ...S, settled: r }));
     S.settled = r;
+    try { autoWrite(S); } catch (err) { delete S.settled; throw err; }
   }
   if (!current.receipts?.[S.runId]) {
     (current.receipts ??= {})[S.runId] = r;

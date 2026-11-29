@@ -493,7 +493,8 @@
   {"key":"ceo.secret.quantity","value":1,"desc":"获得热度并生成封口黑料 · quantity","use":"CEO 谈判"},
   {"key":"ceo.minMonths","value":1,"desc":"约定最短月数","use":"CEO 谈判"},
   {"key":"ceo.minQuantity","value":1,"desc":"约定最少数量","use":"CEO 谈判"},
-  {"key":"ceo.waitMin","value":1,"desc":"最少等待秒数","use":"CEO 谈判"}
+  {"key":"ceo.waitMin","value":1,"desc":"最少等待秒数","use":"CEO 谈判"},
+  {"key":"save.manualSlots","value":8,"min":1,"max":32,"desc":"手动存档位数量，另有一个自动存档位","use":"存档"}
  ],
  "P":{
   "MONTHS":72,
@@ -983,6 +984,7 @@
   "ceo.secret.quantity":1,
   "ceo.minMonths":1,
   "ceo.minQuantity":1,
-  "ceo.waitMin":1
+  "ceo.waitMin":1,
+  "save.manualSlots":8
  }
 }

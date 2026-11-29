@@ -1,0 +1,6 @@
+.slot-panel { max-height: 90vh; overflow-y: auto; }
+.slot-panel article { border-top: 1px solid currentColor; padding: .65em 0; }
+.slot-panel article > b, .slot-preview small { display: block; }
+.slot-preview { display: flex; align-items: center; gap: .8em; margin: .35em 0; }
+.slot-warning { position: absolute; bottom: 3em; right: .65em; background: var(--paper); }
+.slot-entry { position: absolute; bottom: .65em; right: .65em; z-index: 60; }
