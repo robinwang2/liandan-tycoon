@@ -41,6 +41,7 @@ namespace Liandan.Shell
             readonly List<Action<bool>> muteExtraFx=new();
             readonly HashSet<Transform> ignoredProps=new();
             readonly List<Transform> movedProps=new();
+            readonly Dictionary<Transform,Transform> seatedOn=new();
             readonly List<(string id,Bounds bounds)> obstacles;
             readonly Color ink=new Color(.08f,.11f,.15f),gold=new Color(.90f,.62f,.16f),aqua=new Color(.12f,.70f,.66f);
             readonly Color warmGold=new Color(.95f,.70f,.24f),richGold=new Color(1f,.66f,.12f),crimson=new Color(.88f,.14f,.12f),paper=new Color(.85f,.83f,.77f);
@@ -53,6 +54,7 @@ namespace Liandan.Shell
             public Transform SetRoot => set;
             public HashSet<Transform> IgnoredSceneProps => ignoredProps;
             public List<Transform> MovedSceneProps => movedProps;
+            public IReadOnlyDictionary<Transform,Transform> SeatedActors => seatedOn;
 
             public EndingFilm(Office office,string id,float seconds,string? company,string? acquirer)
             {
@@ -1221,6 +1223,126 @@ namespace Liandan.Shell
                 return new[]{start,safeMid,end};
             }
 
+            Vector3 ClearSpotStrict(Vector3 preferred,float halfX,float halfZ,float height,List<Bounds>? extraUsed=null)
+            {
+                bool Free(Vector3 p)
+                {
+                    var b=new Bounds(new Vector3(p.x,p.y+height*.5f,p.z),new Vector3(halfX*2,height,halfZ*2));
+                    if(!IsClearOfObstacles(b,obstacles,0f))return false;
+                    if(extraUsed!=null)foreach(var u in extraUsed)if(Overlaps3D(b,u,0f))return false;
+                    return true;
+                }
+                if(Free(preferred))return preferred;
+                for(int ring=1;ring<=24;ring++)
+                {
+                    float r=ring*.28f;
+                    int steps=Mathf.Max(8,ring*8);
+                    for(int s=0;s<steps;s++)
+                    {
+                        float a=s*Mathf.PI*2/steps;
+                        var cand=new Vector3(preferred.x+Mathf.Cos(a)*r,preferred.y,preferred.z+Mathf.Sin(a)*r);
+                        if(Free(cand))return cand;
+                    }
+                }
+                return ClearSpot(preferred,halfX,halfZ,height,extraUsed);
+            }
+
+            bool SegmentClear(Vector3 a,Vector3 b,float halfExtent,float height=1.84f)
+            {
+                float d=Vector2.Distance(new Vector2(a.x,a.z),new Vector2(b.x,b.z));
+                int steps=Mathf.Max(1,Mathf.CeilToInt(d/.14f));
+                for(int i=0;i<=steps;i++)
+                {
+                    var p=Vector3.Lerp(a,b,(float)i/steps);
+                    var box=new Bounds(new Vector3(p.x,p.y+height*.5f,p.z),new Vector3(halfExtent*2,height,halfExtent*2));
+                    if(!IsClearOfObstacles(box,obstacles,0f))return false;
+                }
+                return true;
+            }
+
+            Vector3[] FindClearPath(Vector3 start,Vector3 end,float halfExtent=.42f)
+            {
+                var layout=office.active;
+                float hw=layout.w*.5f, hd=layout.d*.5f;
+                float[] radii={halfExtent,Mathf.Min(halfExtent,.38f),Mathf.Min(halfExtent,.35f)};
+                foreach(float r in radii)
+                {
+                    if(SegmentClear(start,end,r))return new[]{start,end};
+                    const float step=.16f;
+                    float minX=Mathf.Min(start.x,end.x)-3.2f, maxX=Mathf.Max(start.x,end.x)+3.2f;
+                    float minZ=Mathf.Min(start.z,end.z)-3.2f, maxZ=Mathf.Max(start.z,end.z)+3.2f;
+                    int w=Mathf.CeilToInt((maxX-minX)/step)+1;
+                    int h=Mathf.CeilToInt((maxZ-minZ)/step)+1;
+                    int total=w*h;
+                    if(total>20000)continue;
+                    int Ix(float x)=>Mathf.Clamp(Mathf.RoundToInt((x-minX)/step),0,w-1);
+                    int Iz(float z)=>Mathf.Clamp(Mathf.RoundToInt((z-minZ)/step),0,h-1);
+                    int sx=Ix(start.x), sz=Iz(start.z), ex=Ix(end.x), ez=Iz(end.z);
+                    float yMid=Mathf.Min(start.y,end.y);
+                    var dist=new float[total];
+                    var prev=new int[total];
+                    for(int i=0;i<total;i++){dist[i]=1e9f;prev[i]=-1;}
+                    int startIdx=sz*w+sx, endIdx=ez*w+ex;
+                    dist[startIdx]=0f;
+                    var open=new List<(float d,int idx)>{(0f,startIdx)};
+                    int[] dx={1,-1,0,0,1,-1,1,-1};
+                    int[] dz={0,0,1,-1,1,1,-1,-1};
+                    float[] dw={1f,1f,1f,1f,1.4142f,1.4142f,1.4142f,1.4142f};
+                    while(open.Count>0)
+                    {
+                        int bi=0;
+                        for(int i=1;i<open.Count;i++)if(open[i].d<open[bi].d)bi=i;
+                        var cur=open[bi];
+                        open[bi]=open[open.Count-1];
+                        open.RemoveAt(open.Count-1);
+                        if(cur.d>dist[cur.idx]+1e-4f)continue;
+                        if(cur.idx==endIdx)break;
+                        int cx=cur.idx%w, cz=cur.idx/w;
+                        for(int dir=0;dir<8;dir++)
+                        {
+                            int nx=cx+dx[dir], nz=cz+dz[dir];
+                            if(nx<0 || nx>=w || nz<0 || nz>=h)continue;
+                            int ni=nz*w+nx;
+                            float nd=cur.d+dw[dir];
+                            if(nd>=dist[ni])continue;
+                            if(ni!=endIdx)
+                            {
+                                float wx=minX+nx*step, wz=minZ+nz*step;
+                                var box=new Bounds(new Vector3(wx,yMid+.92f,wz),new Vector3(r*2,1.84f,r*2));
+                                if(!IsClearOfObstacles(box,obstacles,0f))continue;
+                            }
+                            dist[ni]=nd;
+                            prev[ni]=cur.idx;
+                            open.Add((nd,ni));
+                        }
+                    }
+                    if(prev[endIdx]==-1)continue;
+                    var raw=new List<Vector3>();
+                    for(int c=endIdx;c>=0;c=prev[c])
+                    {
+                        int cx=c%w, cz=c/w;
+                        float wx=minX+cx*step, wz=minZ+cz*step;
+                        bool outside=wx<-hw || wx>hw || wz<-hd || wz>hd;
+                        raw.Add(new Vector3(wx,outside?layout.groundY:floorY,wz));
+                    }
+                    raw.Reverse();
+                    raw[0]=start;
+                    raw[raw.Count-1]=end;
+                    var simp=new List<Vector3>{raw[0]};
+                    int idx=0;
+                    while(idx<raw.Count-1)
+                    {
+                        int best=idx+1;
+                        for(int j=raw.Count-1;j>idx+1;j--)
+                            if(SegmentClear(raw[idx],raw[j],r)){best=j;break;}
+                        simp.Add(raw[best]);
+                        idx=best;
+                    }
+                    return simp.ToArray();
+                }
+                return SafePath(start,end);
+            }
+
             List<(GameObject desk,Action<bool> setOn)> AttachDeskMonitorSurface(Material onMat,HashSet<Transform>? skipDesks=null)
             {
                 var controllers=new List<(GameObject desk,Action<bool> setOn)>();
@@ -1561,13 +1683,11 @@ namespace Liandan.Shell
                 // Subtle warm accent light aimed gently at the trophy (low intensity to stay well under exposure caps).
                 var trophyLight=AddLight("Trophy gleam",counterCenter+new Vector3(.35f,1.25f,-.85f),warmGold,.55f,5.2f);
                 var usedEnd=new List<Bounds>();
-                // Grounded camera tripod in front-right of reception pointing toward the group photo.
-                var tripodPos=ClearSpot(new Vector3(cb.max.x+.65f,floorY,cb.center.z+.25f),.32f,.32f,1.35f,usedEnd);
-                usedEnd.Add(new Bounds(tripodPos+Vector3.up*.68f,new Vector3(.68f,1.36f,.68f)));
+                // Grounded camera tripod in front-right open floor pointing toward the trophy & group photo.
+                var tripodPos=ClearSpotStrict(new Vector3(cb.max.x+.55f,floorY,cb.min.z-.10f),.34f,.34f,1.35f,usedEnd);
+                usedEnd.Add(new Bounds(tripodPos+Vector3.up*.68f,new Vector3(.72f,1.36f,.72f)));
                 var tripod=Child("Photo tripod",set).transform;
                 tripod.localPosition=tripodPos;
-                var toCounter=counterCenter-tripodPos; toCounter.y=0;
-                if(toCounter.sqrMagnitude>1e-4f)tripod.localRotation=Quaternion.LookRotation(toCounter);
                 for(int leg=0;leg<3;leg++)
                 {
                     float ang=leg*120f*Mathf.Deg2Rad;
@@ -1581,44 +1701,53 @@ namespace Liandan.Shell
                 lens.localRotation=Quaternion.Euler(90,0,0);
                 var flashLamp=GlowShape("Flash lamp",new Vector3(.06f,1.22f,.08f),new Vector3(.07f,.045f,.03f),warmGold,.15f,parent:tripod);
 
-                // Founder and 4 staff gather around the reception counter for the group photo.
+                // Founder and 4 staff gather in the open foyer beside/behind reception, walking along the clear front corridor.
                 var endWants=new[]{
-                    new Vector3(cb.center.x-.95f,floorY,cb.max.z+.55f),
-                    new Vector3(cb.center.x+.95f,floorY,cb.max.z+.55f),
-                    new Vector3(cb.min.x-.62f,floorY,cb.center.z+.35f),
-                    new Vector3(cb.max.x+.62f,floorY,cb.max.z+.95f),
-                    new Vector3(cb.center.x+.15f,floorY,cb.max.z+1.45f),
+                    new Vector3(cb.max.x-.45f,floorY,cb.max.z+.60f),
+                    new Vector3(cb.max.x+.45f,floorY,cb.max.z+.60f),
+                    new Vector3(cb.max.x+1.35f,floorY,cb.max.z+.70f),
+                    new Vector3(cb.max.x+.00f,floorY,cb.max.z+1.60f),
+                    new Vector3(cb.max.x+1.00f,floorY,cb.max.z+1.70f),
+                };
+                var startOffsets=new[]{
+                    new Vector3(2.45f,0,0),
+                    new Vector3(2.45f,0,0),
+                    new Vector3(2.45f,0,0),
+                    new Vector3(2.60f,0,0),
+                    new Vector3(2.60f,0,0),
                 };
                 var staff=Crowd(4);
                 var actors=new List<Transform>();
                 var startSpots=new List<Vector3>();
                 var endSpots=new List<Vector3>();
                 var usedStart=new List<Bounds>(usedEnd);
-                var usedMid=new List<Bounds>(usedEnd);
                 var paths=new List<Vector3[]>();
 
-                var bossEnd=ClearSpot(endWants[0],.38f,.38f,1.82f,usedEnd);
-                usedEnd.Add(new Bounds(bossEnd+Vector3.up*.91f,new Vector3(.82f,1.82f,.82f)));
-                var bossStart=ClearSpot(bossEnd+new Vector3(-.6f,0,1.45f),.38f,.38f,1.82f,usedStart);
-                usedStart.Add(new Bounds(bossStart+Vector3.up*.91f,new Vector3(.82f,1.82f,.82f)));
+                var bossEnd=ClearSpotStrict(endWants[0],.46f,.46f,1.86f,usedEnd);
+                usedEnd.Add(new Bounds(bossEnd+Vector3.up*.93f,new Vector3(.92f,1.86f,.92f)));
+                var bossStart=ClearSpotStrict(bossEnd+startOffsets[0],.46f,.46f,1.86f,usedStart);
+                usedStart.Add(new Bounds(bossStart+Vector3.up*.93f,new Vector3(.92f,1.86f,.92f)));
                 var boss=Actor(-1,bossStart);
                 actors.Add(boss); startSpots.Add(bossStart); endSpots.Add(bossEnd);
-                paths.Add(SafePath(bossStart,bossEnd,usedMid));
+                paths.Add(FindClearPath(bossStart,bossEnd,.44f));
+
+                var tripodAim=(counterCenter+bossEnd)*.5f-tripodPos; tripodAim.y=0;
+                if(tripodAim.sqrMagnitude>1e-4f)tripod.localRotation=Quaternion.LookRotation(tripodAim);
 
                 for(int i=0;i<staff.Length;i++)
                 {
-                    var wantEnd=endWants[Math.Min(i+1,endWants.Length-1)];
-                    var ePos=ClearSpot(wantEnd,.38f,.38f,1.82f,usedEnd);
-                    usedEnd.Add(new Bounds(ePos+Vector3.up*.91f,new Vector3(.82f,1.82f,.82f)));
-                    var sPos=ClearSpot(ePos+new Vector3((i-1.5f)*.7f,0,1.85f),.38f,.38f,1.82f,usedStart);
-                    usedStart.Add(new Bounds(sPos+Vector3.up*.91f,new Vector3(.82f,1.82f,.82f)));
+                    int idx=Math.Min(i+1,endWants.Length-1);
+                    var ePos=ClearSpotStrict(endWants[idx],.46f,.46f,1.86f,usedEnd);
+                    usedEnd.Add(new Bounds(ePos+Vector3.up*.93f,new Vector3(.92f,1.86f,.92f)));
+                    var sPos=ClearSpotStrict(ePos+startOffsets[idx],.46f,.46f,1.86f,usedStart);
+                    usedStart.Add(new Bounds(sPos+Vector3.up*.93f,new Vector3(.92f,1.86f,.92f)));
                     staff[i].localPosition=sPos;
                     actors.Add(staff[i]); startSpots.Add(sPos); endSpots.Add(ePos);
-                    paths.Add(SafePath(sPos,ePos,usedMid));
+                    paths.Add(FindClearPath(sPos,ePos,.44f));
                 }
 
-                // Celebratory confetti ribbons (Confetti* prefix is explicitly allowed in air by Office.Audit).
-                var chips=Enumerable.Range(0,22).Select(i=>Shape("Confetti "+i,counterCenter+Vector3.up*2.1f,new Vector3(.08f,.12f,.018f),i%3==0?gold:i%3==1?aqua:new Color(.90f,.44f,.34f))).ToArray();
+                // Celebratory confetti ribbons kept below ceiling pendant_lamp height.
+                var chips=Enumerable.Range(0,22).Select(i=>Shape("Confetti "+i,counterCenter+Vector3.up*1.8f,new Vector3(.08f,.12f,.018f),i%3==0?gold:i%3==1?aqua:new Color(.90f,.44f,.34f))).ToArray();
 
                 return p=>{
                     float reveal=Beat(p,0f,.26f);
@@ -1655,12 +1784,13 @@ namespace Liandan.Shell
                     {
                         chips[i].gameObject.SetActive(p>.58f);
                         float age=Mathf.Repeat((p-.58f)*1.6f+i*.091f,1f);
-                        chips[i].localPosition=new Vector3(counterCenter.x+Mathf.Sin(i*5+age*2.2f)*1.85f,floorY+3.2f-age*1.35f,counterCenter.z+.55f+Mathf.Cos(i*9)*.75f);
+                        chips[i].localPosition=new Vector3(counterCenter.x+.55f+Mathf.Sin(i*5+age*2.2f)*1.75f,floorY+2.48f-age*1.15f,counterCenter.z+.75f+Mathf.Cos(i*9)*.70f);
                         chips[i].localRotation=Quaternion.Euler(i*13+age*220f,age*150f,i*19);
                     }
-                    var focusStart=counterCenter+new Vector3(0,.36f,.15f);
-                    var focusEnd=counterCenter+new Vector3(.15f,.42f,.65f);
-                    CameraAt(Vector3.Lerp(focusStart,focusEnd,Beat(p,.12f,.78f)),Mathf.Lerp(2.35f,3.65f,Beat(p,.10f,.82f)),Mathf.Lerp(-8f,14f,p));
+                    // Keep orbit in the unobstructed Southeast quadrant (-16..-3 deg) so neighboring tower never blocks the shot.
+                    var focusStart=counterCenter+new Vector3(.30f,.40f,.25f);
+                    var focusEnd=counterCenter+new Vector3(.95f,.48f,.70f);
+                    CameraAt(Vector3.Lerp(focusStart,focusEnd,Beat(p,.12f,.78f)),Mathf.Lerp(2.45f,3.55f,Beat(p,.10f,.82f)),Mathf.Lerp(-16f,-3f,p));
                 };
             }
 
@@ -1687,19 +1817,24 @@ namespace Liandan.Shell
                     var rl=AddLight("Row light "+r,new Vector3(avg.x,floorY+2.25f,avg.z),new Color(1f,.84f,.58f),.42f,6.2f);
                     rowLights.Add(rl);
                 }
-                // Proven clear corridor & doorway path (same clearance geometry as Liquidation).
-                var beforeDoor=ClearSpot(new Vector3(-layout.w*.5f+1.05f,floorY,doorZ-.24f),.40f,.40f,1.82f);
-                var door=ClearSpot(new Vector3(-layout.w*.5f,floorY,doorZ-.10f),.36f,.36f,1.82f);
-                var afterDoor=ClearSpot(new Vector3(-layout.w*.5f-.78f,layout.groundY,doorZ-.24f),.40f,.40f,1.82f);
+                // Clear corridor & doorway waypoints routed dynamically around reception, lucky_cat, and standing_lamp.
+                var beforeDoor=ClearSpotStrict(new Vector3(-layout.w*.5f+1.05f,floorY,doorZ-.20f),.42f,.42f,1.84f);
+                var door=ClearSpotStrict(new Vector3(-layout.w*.5f,floorY,doorZ-.05f),.36f,.36f,1.84f);
+                var afterDoor=ClearSpotStrict(new Vector3(-layout.w*.5f-.78f,layout.groundY,doorZ-.20f),.42f,.42f,1.84f);
 
                 var staff=Crowd(4);
                 var usedStarts=new List<Bounds>();
                 var usedEnds=new List<Bounds>();
                 var commuters=new List<(Transform actor,Vector3[] path,float t0,float t1)>();
-                // Queue strictly from closest-to-door to back of line so departing staff never cross or overtake each other.
-                float[] startXs={-7.2f,-5.6f,-4.0f,-2.4f};
-                float[] departStart={.04f,.14f,.26f,.36f};
-                float[] departEnd={.46f,.58f,.70f,.76f};
+                // Queue from west foyer to east hallway so departing staff route smoothly around reception without crossing each other.
+                var startWants=new[]{
+                    new Vector3(-layout.w*.5f+1.15f,floorY,doorZ-.30f),
+                    new Vector3(-layout.w*.5f+5.38f,floorY,doorZ+.30f),
+                    new Vector3(-layout.w*.5f+6.70f,floorY,doorZ+.85f),
+                    new Vector3(-layout.w*.5f+8.10f,floorY,doorZ+.85f),
+                };
+                float[] departStart={.02f,.06f,.20f,.34f};
+                float[] departEnd={.36f,.52f,.68f,.80f};
                 var endWants=new[]{
                     new Vector3(-layout.w*.5f-2.6f,layout.groundY,doorZ-1.85f),
                     new Vector3(-layout.w*.5f-1.6f,layout.groundY,doorZ-1.65f),
@@ -1708,19 +1843,22 @@ namespace Liandan.Shell
                 };
                 for(int i=0;i<staff.Length;i++)
                 {
-                    var sPos=ClearSpot(new Vector3(startXs[i%startXs.Length],floorY,doorZ-.08f),.38f,.38f,1.82f,usedStarts);
-                    usedStarts.Add(new Bounds(sPos+Vector3.up*.91f,new Vector3(.82f,1.82f,.82f)));
-                    var ePos=ClearSpot(endWants[i%endWants.Length],.38f,.38f,1.82f,usedEnds);
-                    usedEnds.Add(new Bounds(ePos+Vector3.up*.91f,new Vector3(.82f,1.82f,.82f)));
+                    var sPos=ClearSpotStrict(startWants[i%startWants.Length],.44f,.44f,1.84f,usedStarts);
+                    usedStarts.Add(new Bounds(sPos+Vector3.up*.92f,new Vector3(.90f,1.84f,.90f)));
+                    var ePos=ClearSpotStrict(endWants[i%endWants.Length],.44f,.44f,1.84f,usedEnds);
+                    usedEnds.Add(new Bounds(ePos+Vector3.up*.92f,new Vector3(.90f,1.84f,.90f)));
                     staff[i].localPosition=sPos;
                     // Small tidy commuter backpack on employee's back.
                     Shape("Backpack",new Vector3(0,.98f,.22f),new Vector3(.28f,.36f,.14f),i%2==0?new Color(.20f,.28f,.38f):new Color(.34f,.24f,.18f),parent:staff[i]);
-                    commuters.Add((staff[i],new[]{sPos,beforeDoor,door,afterDoor,ePos},departStart[i%departStart.Length],departEnd[i%departEnd.Length]));
+                    var toDoor=FindClearPath(sPos,beforeDoor,.42f);
+                    var fullPath=new List<Vector3>(toDoor){door,afterDoor,ePos};
+                    commuters.Add((staff[i],fullPath.ToArray(),departStart[i%departStart.Length],departEnd[i%departEnd.Length]));
                 }
                 // Founder starts at the back of the queue, walks to the doorway switch after staff exit, flips off the final row, then strolls out.
-                var bossStart=ClearSpot(new Vector3(-.8f,floorY,doorZ-.08f),.38f,.38f,1.82f,usedStarts);
-                var bossSwitch=ClearSpot(new Vector3(-layout.w*.5f+1.05f,floorY,doorZ-.24f),.38f,.38f,1.82f);
-                var bossEnd=ClearSpot(new Vector3(-layout.w*.5f-.78f,layout.groundY,doorZ-.24f),.38f,.38f,1.82f,usedEnds);
+                var bossStart=ClearSpotStrict(new Vector3(-layout.w*.5f+9.60f,floorY,doorZ+.85f),.44f,.44f,1.84f,usedStarts);
+                var bossSwitch=beforeDoor;
+                var bossEnd=ClearSpotStrict(new Vector3(-layout.w*.5f-.78f,layout.groundY,doorZ-.20f),.44f,.44f,1.84f,usedEnds);
+                var bossToSwitch=FindClearPath(bossStart,bossSwitch,.42f);
                 var boss=Actor(-1,bossStart);
                 Shape("Briefcase",new Vector3(.25f,.52f,-.08f),new Vector3(.09f,.26f,.34f),new Color(.22f,.16f,.11f),parent:boss);
 
@@ -1756,23 +1894,23 @@ namespace Liandan.Shell
                         WalkPath(actor,path,u,elapsed+i*.6f);
                     }
                     // Founder walks to the doorway switch, clicks off the final row, then strolls out.
-                    if(p<.68f)
+                    if(p<.72f)
                     {
-                        WalkPath(boss,new[]{bossStart,bossSwitch},Beat(p,.46f,.68f),elapsed);
+                        WalkPath(boss,bossToSwitch,Beat(p,.48f,.72f),elapsed);
                     }
-                    else if(p<.78f)
+                    else if(p<.80f)
                     {
                         boss.localPosition=bossSwitch;
                         boss.localRotation=Quaternion.Euler(0,90,0);
                         boss.Find("rig/leg_l").localRotation=Quaternion.identity;
                         boss.Find("rig/leg_r").localRotation=Quaternion.identity;
-                        float flick=Mathf.Sin(Beat(p,.68f,.78f)*Mathf.PI);
+                        float flick=Mathf.Sin(Beat(p,.72f,.80f)*Mathf.PI);
                         boss.Find("rig/arm_l").localRotation=Quaternion.Euler(78f*flick,0,-12f*flick);
                     }
                     else
                     {
                         boss.Find("rig/arm_l").localRotation=Quaternion.identity;
-                        WalkPath(boss,new[]{bossSwitch,door,afterDoor,bossEnd},Beat(p,.78f,.98f),elapsed);
+                        WalkPath(boss,new[]{bossSwitch,door,afterDoor,bossEnd},Beat(p,.80f,.98f),elapsed);
                     }
                     var camStart=new Vector3(-1.8f,floorY+.9f,.3f);
                     var camEnd=new Vector3(-7.4f,floorY+.9f,doorZ-.1f);
@@ -1797,26 +1935,40 @@ namespace Liandan.Shell
                         .OrderBy(p=>Vector3.Distance(p.transform.position,founderDesk.transform.position))
                         .FirstOrDefault();
                 }
+                Vector3 chairHome=Vector3.zero;
                 if(founderChair!=null)
                 {
+                    chairHome=founderChair.transform.localPosition;
+                    var chairRef=founderChair;
+                    cleanup.Add(()=>{ if(chairRef)chairRef.transform.localPosition=chairHome; });
                     ignoredProps.Add(founderChair.transform);
                     obstacles.Clear();
                     obstacles.AddRange(office.EndingSceneObstacles(ignoredProps));
                 }
                 Vector3 seatPos=founderChair!=null
-                    ? new Vector3(founderChair.transform.position.x,floorY,founderChair.transform.position.z+.06f)
-                    : ClearSpot(new Vector3(-1.7f,floorY,-1.4f),.38f,.38f,1.82f);
+                    ? new Vector3(founderChair.transform.position.x,floorY,founderChair.transform.position.z+.03f)
+                    : ClearSpotStrict(new Vector3(-1.7f,floorY,-1.25f),.42f,.42f,1.84f);
                 var boss=Actor(-1,seatPos);
                 boss.localRotation=Quaternion.identity;
-                if(founderDesk!=null && TrySolidBounds(founderDesk,out var fdb) && TrySolidBounds(boss.gameObject,out var bdb) && Overlaps3D(bdb,fdb,.02f))
-                    boss.localPosition=seatPos+Vector3.forward*.14f;
-                // Seated posture matching OfficeStaff.cs.
+                // Apply seated posture BEFORE measuring desk clearance so extended knees/arms stay clear of desk_set.
                 var bossRig=boss.Find("rig");
                 bossRig.localPosition=Vector3.up*.14f;
                 boss.Find("rig/leg_l").localRotation=Quaternion.Euler(86f,0,0);
                 boss.Find("rig/leg_r").localRotation=Quaternion.Euler(86f,0,0);
-                boss.Find("rig/arm_l").localRotation=Quaternion.Euler(62f,0,0);
-                boss.Find("rig/arm_r").localRotation=Quaternion.Euler(62f,0,0);
+                boss.Find("rig/arm_l").localRotation=Quaternion.Euler(56f,0,0);
+                boss.Find("rig/arm_r").localRotation=Quaternion.Euler(56f,0,0);
+                if(founderDesk!=null && TrySolidBounds(founderDesk,out var fdb) && TrySolidBounds(boss.gameObject,out var bdb))
+                {
+                    // Pull the chair and seated founder back slightly away from the desk until legs & hands clear desk_set cleanly.
+                    float needZ=Mathf.Max(0f,(fdb.max.z+.07f)-bdb.min.z);
+                    if(needZ>0f)
+                    {
+                        var shift=Vector3.forward*needZ;
+                        boss.localPosition+=shift;
+                        if(founderChair!=null)founderChair.transform.localPosition+=shift;
+                    }
+                }
+                if(founderChair!=null)seatedOn[boss]=founderChair.transform;
 
                 // Dim dusty screens on empty desks; faded old-blog screen on founder's desk only.
                 var skipFounder=new HashSet<Transform>();
@@ -1951,7 +2103,7 @@ namespace Liandan.Shell
 
                     var closeFocus=boss.localPosition+new Vector3(0,.88f,-.25f);
                     var wideFocus=new Vector3(-1.4f,floorY+1.0f,.4f);
-                    CameraAt(Vector3.Lerp(closeFocus,wideFocus,Beat(p,.14f,.95f)),Mathf.Lerp(2.35f,5.4f,Beat(p,.10f,.95f)),Mathf.Lerp(-8f,16f,p));
+                    CameraAt(Vector3.Lerp(closeFocus,wideFocus,Beat(p,.14f,.95f)),Mathf.Lerp(2.35f,5.4f,Beat(p,.10f,.95f)),Mathf.Lerp(-12f,2f,p));
                 };
             }
 
@@ -1969,21 +2121,39 @@ namespace Liandan.Shell
                     foreach(var d in deskCtrls)d.setOn(false);
                 });
 
-                // Founder and 2 staff standing near the wall screen watching app icons vanish.
+                // Founder and 2 staff standing in the clear aisle near the wall screen watching app icons vanish.
                 var tvObj=office.props.FirstOrDefault(p=>p && p.activeInHierarchy && p.name=="tv_wall");
                 Vector3 tvPos=tvObj!=null?tvObj.transform.position:new Vector3(-layout.w*.5f+.05f,floorY+1.2f,.6f);
                 var used=new List<Bounds>();
-                var bossPos=ClearSpot(new Vector3(-layout.w*.5f+2.0f,floorY,tvPos.z-.25f),.38f,.38f,1.82f,used);
-                used.Add(new Bounds(bossPos+Vector3.up*.91f,new Vector3(.82f,1.82f,.82f)));
+                var bossPos=ClearSpotStrict(new Vector3(tvPos.x+1.48f,floorY,tvPos.z-1.60f),.50f,.50f,1.86f,used);
                 var boss=Actor(-1,bossPos);
                 var bossLook=tvPos-bossPos; bossLook.y=0;
                 if(bossLook.sqrMagnitude>1e-4f)boss.localRotation=Quaternion.LookRotation(-bossLook);
+                // Verify founder clears trophy_case & neighboring props even at full shocked arm extension.
+                var bossArmR=boss.Find("rig/arm_r");
+                var bossHead=boss.Find("rig/head");
+                bossArmR.localRotation=Quaternion.Euler(98f,0,12f);
+                bossHead.localRotation=Quaternion.Euler(6f,8f,0);
+                if(TrySolidBounds(boss.gameObject,out var peakBounds) && !IsClearOfObstacles(peakBounds,obstacles,0f))
+                {
+                    bossPos=ClearSpotStrict(bossPos,.58f,.58f,1.86f,used);
+                    boss.localPosition=bossPos;
+                    bossLook=tvPos-bossPos; bossLook.y=0;
+                    if(bossLook.sqrMagnitude>1e-4f)boss.localRotation=Quaternion.LookRotation(-bossLook);
+                }
+                bossArmR.localRotation=Quaternion.identity;
+                bossHead.localRotation=Quaternion.identity;
+                used.Add(new Bounds(bossPos+Vector3.up*.93f,new Vector3(1.04f,1.86f,1.04f)));
 
                 var watchers=Crowd(2);
+                var watcherWants=new[]{
+                    new Vector3(tvPos.x+1.25f,floorY,tvPos.z-.60f),
+                    new Vector3(bossPos.x+1.90f,floorY,bossPos.z),
+                };
                 for(int i=0;i<watchers.Length;i++)
                 {
-                    var wPos=ClearSpot(bossPos+new Vector3(.65f,0,(i==0?-1.1f:1.1f)),.38f,.38f,1.82f,used);
-                    used.Add(new Bounds(wPos+Vector3.up*.91f,new Vector3(.82f,1.82f,.82f)));
+                    var wPos=ClearSpotStrict(watcherWants[i%watcherWants.Length],.44f,.44f,1.86f,used);
+                    used.Add(new Bounds(wPos+Vector3.up*.93f,new Vector3(.90f,1.86f,.90f)));
                     watchers[i].localPosition=wPos;
                     var wl=tvPos-wPos; wl.y=0;
                     if(wl.sqrMagnitude>1e-4f)watchers[i].localRotation=Quaternion.LookRotation(-wl);
@@ -2051,7 +2221,7 @@ namespace Liandan.Shell
 
                     // Shocked founder gesture while icons disappear.
                     float shock=Beat(p,.16f,.48f);
-                    boss.Find("rig/arm_r").localRotation=Quaternion.Euler(112f*shock,0,18f*shock);
+                    boss.Find("rig/arm_r").localRotation=Quaternion.Euler(98f*shock,0,12f*shock);
                     boss.Find("rig/head").localRotation=Quaternion.Euler(-8f+14f*shock,Mathf.Sin(elapsed*4f)*8f*shock,0);
 
                     // Phase 2 (p 0.50..0.92): Pleated canvas cloth unfurls down over the exterior storefront sign.
