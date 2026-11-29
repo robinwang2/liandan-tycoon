@@ -17,7 +17,7 @@ namespace Liandan.Verification
         private readonly HashSet<string> actions;
         private readonly string[] pool;
         private int randomState;
-        internal GameState State { get; }
+        internal GameState State { get; set; }
         private JsonObject S => State.Snapshot;
         private double Random() => GameState.NextRandom(ref randomState);
         private int Index(int count) => (int)(Random() * count);

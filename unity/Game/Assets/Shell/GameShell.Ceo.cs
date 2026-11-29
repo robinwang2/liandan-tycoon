@@ -118,7 +118,9 @@ namespace Liandan.Shell
             if (ceoTurn!=session) return;
             live?.Settled(ceoMonth,session.Timeouts);
             if (State.Snapshot["over"]==null) Cue("toast");
+            bool viewingSlots = ScreenId=="slots" && slotReturn=="ceo-wait";
             Pump();
+            if (viewingSlots) OpenSlots();
         }
         void DrawAiSettings(VisualElement panel)
         {

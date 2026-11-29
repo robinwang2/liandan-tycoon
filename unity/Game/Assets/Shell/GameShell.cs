@@ -17,7 +17,7 @@ namespace Liandan.Shell
         internal GameState View = null!;
         private TurnView? turn;
         internal JsonObject? DialogView => turn?.Read(Language).dialog?.View;
-        internal JsonObject? ResultView => turn?.Read(Language).result;
+        internal JsonObject? ResultView => turn?.Read(Language).result ?? Result;
         internal GameStore Store = null!;
         internal JsonObject Meta = null!;
         internal GameState State = null!;
@@ -61,7 +61,11 @@ namespace Liandan.Shell
                 Tables = Language.Source;
                 Rows = Tables.GetActionRows().ToDictionary(row => row!["id"]!.ToString(), row => row!);
                 var saveDirectory = eggShots == null ? driver?.SaveDirectory ?? Application.persistentDataPath : Path.Combine(eggShots, "save-" + Guid.NewGuid().ToString("N"));
-                Store = new GameStore(saveDirectory, Tables); Meta = Store.LoadMeta();
+                Store = new GameStore(saveDirectory, Tables) { Thumbnail = CaptureSlotThumbnail };
+#if LIANDAN_TRIAL
+                Store.Edition = "trial";
+#endif
+                Meta = Store.LoadMeta();
                 if (gallery) CreateEggGallery();
                 else if(args.Contains("-art-batch1") || args.Contains("-art-batch2"))
                 {
@@ -79,7 +83,7 @@ namespace Liandan.Shell
                 Root = doc.rootVisualElement;
                 Transition = new ThemeFx(doc);
                 SuppressThemeFx = auto;
-                captureDirectory=driver?.LanguageShots==true || args.Contains("-ceo-mock") || driver?.Live==true ? null : driver?.Shots;
+                captureDirectory=driver?.SlotShots==true || driver?.LanguageShots==true || args.Contains("-ceo-mock") || driver?.Live==true ? null : driver?.Shots;
                 InitSettings(auto || eggShots != null, driver?.LanguageShots == true ? driver.SaveDirectory : null);
 #if !LIANDAN_TRIAL
                 InitCeos(auto,args.Contains("-ceo-mock"),driver?.Live==true?driver:null);
@@ -144,6 +148,7 @@ namespace Liandan.Shell
         internal void NewWizard() { Wizard = new Wizard(this); ScreenId = "wizard"; Draw(); }
         internal void Begin(JsonObject setup)
         {
+            restoredTurn = false;
             State = GameState.NewGame(Tables, setup, Meta, RandomValue); Tab = "rd"; Side = "board"; Summary = null!;
             heardHints=null; crisis=0; quietTheme=true; lastTip=null; floorOffice=-1; State.BeginEndingJournal(); Store.SaveGame(State); Pump();
         }
@@ -243,7 +248,7 @@ namespace Liandan.Shell
 
         internal void Draw()
         {
-            Root.Clear(); Root.EnableInClassList("english", Language.English); bubble=null; Controls.Clear(); ApplyTheme(); SyncSound();
+            ClearSlotImages(); Root.Clear(); Root.EnableInClassList("english", Language.English); bubble=null; Controls.Clear(); ApplyTheme(); SyncSound();
             SyncOffice();
             if (ScreenId == "eggs") { DrawEggGallery(); return; }
             if (State != null && State.Snapshot["over"] == null && ScreenId is "main" or "event" or "result" or "local") PrepareTutorial();
@@ -255,7 +260,13 @@ namespace Liandan.Shell
                 if(office)stage.RegisterCallback<GeometryChangedEvent>(_=>FrameStage(stage));
                 return;
             }
-            if (ScreenId == "endingMovie") { DrawMovieControl(); return; }
+            if (ScreenId == "endingMovie")
+            {
+                DrawMovieControl();
+                var slots = Button(Root,"slots",Text("slots.title"),OpenSlots);
+                slots.style.position = Position.Absolute; slots.style.left=24; slots.style.bottom=24;
+                return;
+            }
             var overlay = Box(Root, "veil"); var panel = Box(overlay, "panel");
             if(office && ScreenId=="title")
             {
@@ -268,9 +279,11 @@ namespace Liandan.Shell
             }
             if (ScreenId != "title" && ScreenId != "end") panel.AddToClassList("scroll-panel");
             if (ScreenId is "event" or "result" or "end" or "wizard") Button(panel,"settings",Text("ui.set.h"),OpenSettings);
+            if (ScreenId is "title" or "menu" or "event" or "result" or "local" or "prelude" or "end" or "focus-prompt" or "ceo-wait") Button(panel,"slots",Text("slots.title"),OpenSlots);
             switch (ScreenId)
             {
                 case "focus-prompt": DrawFocusPrompt(panel); break;
+                case "slots": DrawSlots(panel); break;
                 case "menu": DrawMenu(panel); break;
                 case "settings": DrawSettings(panel); break;
                 case "ai-settings": DrawAiSettings(panel); break;
@@ -301,7 +314,9 @@ namespace Liandan.Shell
                 default:
                     Label(panel, Text("ui.title.name"), "heading"); Label(panel, Text("ui.title.fine"));
                     Button(panel, "new", Text("ui.title.new"), NewWizard);
-                    var save = Store.LoadGame(); if (save != null) Button(panel, "continue", Text("ui.title.continue") + " · " + Language.CompanyName(save), () => Resume(save));
+                    var autoSlot = Store.Inspect(0); var save = autoSlot.State;
+                    if (!autoSlot.Writable) Label(panel,Text("slots."+autoSlot.Status));
+                    if (save != null) Button(panel, "continue", Text("ui.title.continue") + " · " + Language.CompanyName(save), () => LoadSlot(autoSlot));
                     Button(panel, "meta", Text("ui.title.meta"), () => Page("meta")); Button(panel,"menu",Language.Tr("菜单"),OpenMenu); break;
             }
         }

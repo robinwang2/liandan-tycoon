@@ -78,7 +78,12 @@ namespace Liandan.Shell
         internal void DrawFps(VisualElement bar){fpsLabel=Pref("fps",0)!=0?Label(bar,"— FPS"):null;}
         private void Page(string page){ScreenId=page;Draw();}
         internal void OpenMenu()=>Page("menu");
-        private void Resume(GameState save){restoredTurn=true; State=save;if(State.Snapshot["endingJournal"]==null){State.BeginEndingJournal();Store.SaveGame(State);}Tab="rd";Side="board";floorOffice=-1;lastTip=null;heardHints=null;crisis=0;quietTheme=true;Summary=null!;Pump();}
+        private void PrepareResume(GameState save)
+        {
+            ceoTurn?.Dispose(); ceoTurn=null; ceoOwner=null; restoredTurn=true; State=save;
+            Tab="rd"; Side="board"; floorOffice=-1; lastTip=null; heardHints=null; crisis=0; quietTheme=true; Summary=null!;
+        }
+        private void Resume(GameState save) { PrepareResume(save); Pump(); }
         private string settingsReturn = "menu";
         private void OpenSettings() { settingsReturn = ScreenId; Page("settings"); }
         private void CloseSettings() => Page(settingsReturn);
@@ -88,8 +93,8 @@ namespace Liandan.Shell
             SetPref("language", english ? 1 : 0);
             Draw();
         }
-        private void DrawMenu(VisualElement panel){Label(panel,Text("ui.menu.title"),"heading");var save=State??Store.LoadGame();
-            Button(panel,"resume",Language.Tr("继续"),()=>{if(State!=null)Page("main");else Resume(save!);},save!=null);
+        private void DrawMenu(VisualElement panel){Label(panel,Text("ui.menu.title"),"heading");var slot=State==null?Store.Inspect(0):null;
+            Button(panel,"resume",Language.Tr("继续"),()=>{if(State!=null)Page("main");else LoadSlot(slot!);},State!=null || slot?.State!=null);
             Button(panel,"new",Text("ui.title.new"),NewWizard); Button(panel,"meta",Text("ui.meta.shop"),()=>Page("meta")); Button(panel,"ach",Text("ui.meta.ach"),()=>Page("ach"));Button(panel,"ends",Text("ui.meta.ends"),()=>Page("ends"));
             Button(panel,"settings",Text("ui.set.h"),OpenSettings);Button(panel,"title",Text("ui.end.title"),Title);Button(panel,"quit",Language.Tr("退出游戏"),()=>Application.Quit());}
         private void DrawCatalogue(VisualElement panel){var ends=ScreenId=="ends";var catalogue=DisplayTables.Definition(ends?"ENDINGS":"ACHIEVEMENTS").AsObject();var known=Meta[ScreenId]!.AsObject();Label(panel,Text("ui.meta."+ScreenId)+"   "+known.Count+" / "+catalogue.Count,"heading");var body=Scroll(panel);
@@ -139,9 +144,9 @@ namespace Liandan.Shell
             theme=next;Root.AddToClassList("theme-"+next);ThemeChanged?.Invoke(next);
             if(audible)Cue(next=="cold"?"freeze":FxKind(next));
         }
-        private void OnDestroy(){ceoTurn?.Dispose();ceoTurn=null;Transition?.Stop();audit?.Dispose();if(soundSource!=null)soundSource.Stop();if(soundClip!=null)Destroy(soundClip);foreach(var texture in textures.Values)Destroy(texture);}
+        private void OnDestroy(){ClearSlotImages();ceoTurn?.Dispose();ceoTurn=null;Transition?.Stop();audit?.Dispose();if(soundSource!=null)soundSource.Stop();if(soundClip!=null)Destroy(soundClip);foreach(var texture in textures.Values)Destroy(texture);}
         private void HandleKeys(){
-            if(Input.GetKeyDown(KeyCode.Escape)){if(ScreenId=="ai-settings")Page("settings");else if(ScreenId=="settings")CloseSettings();else if(ScreenId=="main" || ScreenId=="ach" || ScreenId=="ends" || ScreenId=="meta")OpenMenu();else if(ScreenId=="menu")Page(State==null?"title":"main");else if(ScreenId=="local")CloseLocal();return;}
+            if(Input.GetKeyDown(KeyCode.Escape)){if(ScreenId=="slots")CloseSlots();else if(ScreenId=="ai-settings")Page("settings");else if(ScreenId=="settings")CloseSettings();else if(ScreenId=="main" || ScreenId=="ach" || ScreenId=="ends" || ScreenId=="meta")OpenMenu();else if(ScreenId=="menu")Page(State==null?"title":"main");else if(ScreenId=="local")CloseLocal();return;}
             if(ScreenId!="main")return;bool up=Input.GetKeyDown(KeyCode.UpArrow)||Input.GetKeyDown(KeyCode.PageUp),down=Input.GetKeyDown(KeyCode.DownArrow)||Input.GetKeyDown(KeyCode.PageDown),all=Input.GetKeyDown(KeyCode.Home);
             if(!(up||down||all) || Tables.Definition("FLOOR_PLANS")[floorOffice.ToString()] is not JsonArray plan)return;
             int next=all?plan.Count:Mathf.Clamp((floor<0?plan.Count:floor)+(up?1:-1),0,plan.Count);MoveFloor(next==plan.Count?-1:next,plan.Count);Draw();}

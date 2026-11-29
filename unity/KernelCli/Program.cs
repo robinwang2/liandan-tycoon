@@ -33,6 +33,7 @@ static int Run(string[] args)
     {
         var tablesForSave = new Tables("src/data/tables");
         var input = new GameStore(args[1], tablesForSave); var output = new GameStore(args[2], tablesForSave);
+        if (args.Length == 4 && args[3] == "slots") return SaveSlotChecks.Run(tablesForSave,input,output,args[1]);
         var meta = input.LoadMeta();
         var state = input.LoadGame();
         if (state != null && args.Length == 4)

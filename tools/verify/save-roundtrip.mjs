@@ -4,7 +4,9 @@ import { mkdtempSync, mkdirSync, readFileSync, writeFileSync, existsSync, rmSync
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import * as game from '../../src/game/engine.js';
-import { mkSetup, drain } from '../bot.mjs';
+import { dialogView, restoreDialog } from '../../src/ui/dialog-view.js';
+import { deleteSlot, slotKey } from '../../src/game/save-slots.js';
+import { mkSetup, drain, playMonth } from '../bot.mjs';
 import { seeded } from '../parity/operations.mjs';
 import { advanceTutorial, dismissTip, currentTip } from '../../src/ui/tutorial.js';
 
@@ -16,6 +18,11 @@ globalThis.localStorage = {
   getItem: key => existsSync(file(key)) ? readFileSync(file(key),'utf8') : null,
   setItem: (key,value) => writeFileSync(file(key),value), removeItem: key => rmSync(file(key),{force:true}),
 };
+function diskState(dir) {
+  const state = JSON.parse(readFileSync(join(dir,'ldt_save_v1.json'),'utf8'));
+  delete state._slot;
+  return state;
+}
 function run(...operation) {
   const proc = spawnSync('dotnet',['unity/.build/KernelCli/bin/Release/net8.0/KernelCli.dll','save-roundtrip',input,output,...operation],{stdio:'inherit'});
   if(proc.error) throw proc.error; assert.equal(proc.status,0);
@@ -25,13 +32,84 @@ try {
   const meta = {...game.loadMeta(), points: 12, runs: 2, best: 50, own: {m_cash:1}, ach:{demo:1}, ends:{small:1}, extra:{keep:true}};
   game.saveMeta(meta);
   const state = game.newGame({...mkSetup({region:'bay',route:'model',track:'chat'},'clean'),name:'叉AI',coName:'第一性原理',modelName:'太上',autoNames:6},meta); state.runId='roundtrip'; drain(state); game.saveGame(state);
+  const fixtures = [
+    {key:'bay/model/chat/clean#0',slot:1,month:2,steps:6},
+    {key:'bay/model/chat/clean#1',slot:2,month:35,steps:8},
+    {key:'sz/app/code/shady#2',slot:3,month:5,steps:5},
+  ];
+  const expectedSlots = [];
+  for (const f of fixtures) {
+    const [region,route,track,style] = f.key.split(/[/#]/);
+    let seed = 2166136261;
+    for (const c of f.key) seed = Math.imul(seed^c.charCodeAt(0),16777619);
+    const months = [];
+    for (const reload of [false,true]) {
+      Math.random = seeded(seed);
+      let s = game.newGame(mkSetup({region,route,track},style),{});
+      drain(s,null,style==='shady');
+      for (let m=1; m<=f.month+f.steps; m++) {
+        if (!reload) months.push(structuredClone(s));
+        else {
+          if (m === f.month) game.saveSlot(f.slot,s,null,null,'trial');
+          if (m >= f.month) {
+            game.saveSlot(0,s,game.inspectSlot(0).raw,null,'trial');
+            s = game.loadGame();
+          }
+          assert.deepEqual(s,months[m-1],f.key+' month '+m);
+        }
+        if (m < f.month+f.steps) playMonth(s,style);
+      }
+    }
+    expectedSlots[f.slot] = months.at(-1);
+  }
+  writeFileSync(join(input,'slots.json'),JSON.stringify(fixtures));
+  const eventState = game.newGame(mkSetup({region:'bay',route:'model',track:'chat'},'clean'),{});
+  const event = dialogView(eventState,game.nextDialog);
+  game.saveSlot(4,eventState,null,event.checkpoint());
+  const damaged = JSON.parse(game.inspectSlot(4).raw);
+  damaged.cash++;
+  const broken = [JSON.stringify(damaged),'{"v":0}','{"v":2}'];
+  for (const [n,status] of ['corrupt','old','future'].entries()) {
+    const key = slotKey(n+6); localStorage.setItem(key,broken[n]);
+    assert.equal(game.inspectSlot(n+6).status,status);
+    assert.throws(()=>game.saveSlot(n+6,eventState,broken[n]));
+    assert.equal(localStorage.getItem(key),broken[n]);
+  }
+  assert.equal(game.inspectFile('{"v":1,"co":{}}').status,'corrupt');
+  run('slots'); active=output;
+  for (const f of fixtures) {
+    const slot = game.inspectSlot(f.slot);
+    assert.equal(slot.info.source,'trial'); assert.ok(Number.isFinite(Date.parse(slot.info.savedAt)));
+    assert.deepEqual(slot.state,expectedSlots[f.slot],f.key+' C# → JS');
+  }
+  const exchanged = game.inspectSlot(4);
+  const replay = restoreDialog(exchanged.state,exchanged.info.resume);
+  assert.deepEqual(replay.state,eventState);
+  game.choose(replay.state,replay.dialog,0); game.choose(eventState,event.original,0);
+  assert.deepEqual(replay.state,eventState); assert.deepEqual(game.inspectSlot(5).state,eventState);
+  active=input;
+  game.importSlot(5,exchanged.raw,null);
+  assert.equal(game.inspectSlot(5).raw,exchanged.raw,'import preserves the exported file');
+  assert.throws(()=>game.importSlot(5,broken[2],exchanged.raw));
+  assert.equal(game.inspectSlot(5).raw,exchanged.raw);
+  for (let id=6;id<=8;id++) {
+    assert.equal(game.inspectSlot(id).status,'empty');
+    localStorage.setItem(slotKey(id),broken[id-6]); deleteSlot(id,broken[id-6]);
+    assert.equal(game.inspectSlot(id).status,'empty');
+  }
+  localStorage.setItem(slotKey(0),broken[2]);
+  assert.equal(game.saveGame(state),false);
+  assert.equal(localStorage.getItem(slotKey(0)),broken[2]);
+  deleteSlot(0,broken[2]);
+  game.saveGame(state);
+  console.log('JS / C# 多槽往返、三个对拍种子的逐月完整状态和随机数、事件选项恢复通过。');
   const users=[0,0.29999999999999999,19.610832183283492,1.25,99.99,100,100.5,9999.9,10000,12034.56];
   const people=['res','eng','ops','biz','legal'].map(role=>({...state.cands[0],role})).concat(state.staff);
   writeFileSync(join(input,'sample.json'),JSON.stringify({users,people})); run('dashboard');
   const board=game.board(state).map(({id,...row})=>row), impacts=people.map(person=>game.staffImpact(state,person));
   assert.deepEqual(JSON.parse(readFileSync(join(output,'dashboard.json'),'utf8')),{
     users:users.map(game.fmtUsers),board,impact:impacts.map(i=>[...i.lines,i.quirk].filter(Boolean).join('\n')),salaries:impacts.map(i=>game.money(state,i.salary))});
-  assert.deepEqual(JSON.parse(readFileSync(join(output,'ldt_save_v1.json'),'utf8')),JSON.parse(JSON.stringify(state)),'展示不能改档');
+  assert.deepEqual(diskState(output),JSON.parse(JSON.stringify(state)),'展示不能改档');
   console.log('展示比对通过：用户数边界、榜单、五个岗位的贡献说明和工资。');
   const ceoDir=join(dir,'ceo');
   const check=spawnSync('dotnet',['unity/.build/KernelCli/bin/Release/net8.0/KernelCli.dll','ceo-check',ceoDir],{stdio:'inherit'});
@@ -80,7 +158,7 @@ try {
   run('rival-actions');
   assert.deepEqual(JSON.parse(readFileSync(join(output,'proposals.json'))), outcomes);
   game.endMonth(legacy);
-  assert.deepEqual(JSON.parse(readFileSync(join(output,'ldt_save_v1.json'))),JSON.parse(JSON.stringify(legacy)));
+  assert.deepEqual(diskState(output),JSON.parse(JSON.stringify(legacy)));
   assert.ok(legacy.rivals.every(r => Object.keys(r.moves).length === 1));
   assert.ok(!game.rivalActionMenu(legacy,rival.id).some(m => m.id === 'compute'));
   console.log('对手提案比对通过：旧档、可选菜单、跨月和重复提案、条件校验、冷却、混合决策月结。');
@@ -91,18 +169,18 @@ try {
   }
   console.log('教学比对通过：开放顺序、提早触发、队列消费和结束状态。');
   for (const mode of ['current','month','legacy','settle','ended','version','broken']) {
-    active=input; game.saveMeta(meta); game.saveGame(state);
-    if(mode==='legacy') { const old=JSON.parse(localStorage.getItem('ldt_save_v1')); for(const key of ['projects','chains','quotaAdd','ideoAt','quotaEarn'])delete old[key]; delete old.flags.autoNames; old.stage=2; old.co.office=0; game.saveGame(old); }
+    active=input; localStorage.removeItem('ldt_save_v1'); game.saveMeta(meta); game.saveGame(state);
+    if(mode==='legacy') { const old=JSON.parse(localStorage.getItem('ldt_save_v1')); for(const key of ['projects','chains','quotaAdd','ideoAt','quotaEarn'])delete old[key]; delete old.flags.autoNames; delete old._slot; old.stage=2; old.co.office=0; localStorage.setItem(slotKey(0),JSON.stringify(old)); assert.ok(game.inspectSlot(0).legacy); }
     if(mode==='ended')game.saveGame({...state,over:{id:'ipo'}});
-    if(mode==='version')game.saveGame({...state,v:2});
+    if(mode==='version')localStorage.setItem('ldt_save_v1', JSON.stringify({...state,v:2}));
     if(mode==='broken')localStorage.setItem('ldt_save_v1','{');
     const expected=game.loadGame(); let summary=null;
     if(mode==='month')game.endMonth(expected);
     if(mode==='settle') {const over={id:'acquired',val:1234,pay:567}; writeFileSync(join(input,'ending.json'),JSON.stringify(over)); expected.over=over; summary=game.finalize(expected,game.loadMeta()); game.saveGame(state);}
     const expectedMeta=game.loadMeta(); if(mode==='settle')game.saveMeta(meta);
     run(...(['month','settle'].includes(mode)?[mode]:[])); active=output;
-    assert.deepEqual(game.loadGame(),JSON.parse(JSON.stringify(expected)),mode);
-    if(expected && mode!=='settle')assert.deepEqual(JSON.parse(localStorage.getItem('ldt_save_v1')),JSON.parse(JSON.stringify(expected)),mode+'：原始字段');
+    assert.deepEqual(game.loadGame(),expected,mode);
+    if(expected && mode!=='settle')assert.deepEqual(diskState(active),JSON.parse(JSON.stringify(expected)),mode+'：原始字段');
     assert.deepEqual(game.loadMeta(),expectedMeta,mode+'：局外进度');
     if(summary)assert.deepEqual(JSON.parse(readFileSync(join(output,'result.json'),'utf8')),summary);
   }

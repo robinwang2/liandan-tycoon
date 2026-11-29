@@ -59,6 +59,7 @@ namespace Liandan.Shell
 
         string Folder => Path.Combine(Application.streamingAssetsPath,"office");
         Camera view=null!;
+        internal Camera SceneCamera => view;
         Catalog catalog=null!;
         Dictionary<string,Model> models=null!;
         Dictionary<string,string> actorModels=null!;

@@ -1,7 +1,9 @@
 import { getLang, setLang, onLanguage, tr } from '../i18n/index.js';
 import './ending-show.css';
 import { beginEndingJournal, endingCard, endingPhase } from '../game/ending-show.js';
-import { dialogView } from './dialog-view.js';
+import { slotMenu } from './save-slots.js';
+import './save-slots.css';
+import { dialogView, restoreDialog } from './dialog-view.js';
 // 《炼丹大亨》界面层：DOM 浮层，负责渲染、接收点击、调度引擎和 3D 场景。
 import * as G from '../game/engine.js';
 import { rivalCeoView, rivalLogText } from '../game/rival-ceo.js';
@@ -70,11 +72,12 @@ const brandLogo = (co, size) => (co?.logo ? logoSVG(co.logo, co.brand, size) : '
 // ───────── 标题 / 建角 / 局外 ─────────
 const langButton = () => `<button class="btn lang-toggle" data-a="lang" aria-label="${getLang() === 'en' ? '切换到中文' : 'Switch to English'}">${getLang() === 'en' ? '中' : 'EN'}</button>`;
 function title() {
-  const save = G.loadGame();
+  const auto = G.inspectSlot(0), save = G.openSlot(auto);
   return `<section class="title"><h1>${uh('ui.title.name')}</h1><p class="sub">${uh('ui.title.sub', { 起: START_YEAR, 止: START_YEAR + MONTHS / 12 - 1 })}</p>
   <div class="tbtns"><button class="btn big go" data-a="new">${uh('ui.title.new')}</button>
   ${save ? `<button class="btn big" data-a="continue">${uh('ui.title.continue')}<small>${esc(playerName(save, 'coName'))} · ${G.dateStr(save.t)}</small></button>` : ''}
-  ${langButton()}<button class="btn" data-a="meta">${uh('ui.title.meta')}<small>${uh('ui.points', { 点数: meta.points })}</small></button><button class="btn" data-a="settings">${icon('settings', 18)}${uh('ui.title.settings')}</button></div>
+  ${!save && auto.status !== 'empty' ? '<small>'+uh('slots.'+auto.status)+'</small>' : ''}
+  <button class="btn" data-a="slots">${uh('slots.title')}</button>${langButton()}<button class="btn" data-a="meta">${uh('ui.title.meta')}<small>${uh('ui.points', { 点数: meta.points })}</small></button><button class="btn" data-a="settings">${icon('settings', 18)}${uh('ui.title.settings')}</button></div>
   ${office?.quality?.()?.igpu ? `<p class="gpu-tip">${uh('ui.title.igpu', { 显卡: esc(office.quality().gpu), 建议: uh('ui.gpuTip') })}</p>` : ''}
   <p class="fine">${uh('ui.title.fine')}<br>${uh('ui.title.record', { 次数: meta.runs, 最高分: meta.best })}</p></section>`;
 }
@@ -315,7 +318,7 @@ function bottom() {
   if (S.projects.length) { const p = S.projects[0]; items.push(`<div class="w" data-a="rtab:chain" style="cursor:pointer"><span class="big">📌</span><div><b>${uh('ui.w.proj', { 个数: S.projects.length })}</b><br><small>${esc(tr(p.name))} ${Math.round(pct(p.done, p.need))}%</small></div></div>`); }
   return `<footer class="bottom"><div class="widgets">${items.join('')}</div><div class="ticker panel">${S.log.slice(0, 3).map(l => `<span>${esc(rivalLogText(S, l))}</span>`).join('')}</div></footer>`;
 }
-const chipsHTML = cs => (cs || []).map(c => `<span class="chg ${c.good == null ? '' : c.good ? 'good' : 'bad'}">${c.name} ${c.v}</span>`).join('');
+const chipsHTML = cs => (cs || []).map(c => `<span class="chg ${c.good == null ? '' : c.good ? 'good' : 'bad'}">${esc(c.name)} ${esc(c.v)}</span>`).join('');
 function toastHTML() {
   const t = V.toast;
   return t ? `<div class="toast panel" data-a="toast">${t.ok != null ? `<span class="${t.ok ? 'ok' : 'no'}">${t.ok ? uh('ui.toast.ok') : uh('ui.toast.fail')}　</span>` : ''}${nl(t.text)}<div>${chipsHTML(t.chips)}</div></div>` : '';
@@ -336,7 +339,7 @@ function modal() {
   const ttl = `<h2${img ? '' : ' class="pdx-title"'}><i>${d.icon || ''}</i>${esc(d.title)}</h2>`;
   const head = bar + (img ? `<div class="pdx-art" style="background-image:url('${img}')">${d.portrait === 'longhair' ? LONGHAIR : d.portrait === 'streamer' ? STREAMER : ''}${ttl}</div>` : ttl) + ideoStrip(d);
   if (V.res) {
-    const fx = (result.chips || []).map(c => `<span class="fxl ${c.good == null ? '' : c.good ? 'good' : 'bad'}">${c.name} ${c.v}</span>`).join('');
+    const fx = (result.chips || []).map(c => `<span class="fxl ${c.good == null ? '' : c.good ? 'good' : 'bad'}">${esc(c.name)} ${esc(c.v)}</span>`).join('');
     return `<div class="veil"><div class="pdx">${head}<div class="pdx-text">${V.res.ok != null ? `<span class="stamp ${V.res.ok ? 'ok' : 'no'}">${V.res.ok ? uh('ui.ok') : uh('ui.fail')}</span>` : ''}${nl(result.text)}</div>${fx ? `<div class="pdx-fx">${fx}</div>` : ''}<div class="pdx-opts"><button class="opt go" data-a="res">${uh('ui.dlg.continue')}</button></div></div></div>`;
   }
   const opts = d.options.map((o, i) => (d.kind === 'cards'
@@ -474,7 +477,7 @@ function reminderPrompt() {
     V.hintsOff = off;
     delete S.tut.focusPrompt;
     try { localStorage.setItem('ldt_monthlyFocus', off ? '0' : '1'); localStorage.setItem('ldt_focusAsked', '1'); } catch {}
-    G.saveGame(S);
+    saveAuto();
     render();
   };
   V.reopen = reminderPrompt;
@@ -510,6 +513,7 @@ function popHTML() {
   ${im.quirk ? `<p class="pq">${esc(im.quirk)}</p>` : ''}<p class="ps">${hired ? uh('ui.pop.pay.hired', { 月薪: G.money(S, im.salary), 日期: G.dateStr(e.since) }) : uh('ui.pop.pay.cand', { 月薪: G.money(S, im.salary) })}</p></div>`;
 }
 function render() {
+  if (V.slots) return V.slots.draw();
   const keep = [...ui.querySelectorAll('[data-sc]')].map(e => [e.dataset.sc, e.scrollTop]);
   if (V.screen === 'play' && S && !S.over) {                                // 教学：检查有没有新系统该开放了，并顺手切到相关页签
     advanceTutorial(S);
@@ -538,6 +542,9 @@ function render() {
     : V.screen === 'settlementError' ? `<section class="endc panel"><h1>${esc(ENDINGS[S.over.id].name)}</h1><p>${esc(V.settlementError)}</p><button class="btn" data-a="retryEnding">${uh('ui.dlg.continue')}</button></section>`
     : V.screen === 'play' ? topbar() + emblemHTML() + leftPanel() + rightPanel() + bottom() + liftHTML() + '<div class="focus-stack">' + tutorHTML() + alertsHTML() + '</div>' + toastHTML() + popHTML() + modal()
       : topbar() + '<div class="dim"></div>' + (V.screen === 'prelude' ? endingPrelude() : endScreen());
+  if (V.autoProblem && V.screen === 'play') ui.insertAdjacentHTML('beforeend',`<small class="slot-warning">${uh('slots.protected')}</small>`);
+  if (['play','end','prelude'].includes(V.screen) && !V.settings)
+    ui.insertAdjacentHTML('beforeend', `<button class="btn sm slot-entry" data-a="slots">${uh('slots.title')}</button>`);
   if (V.settings) ui.insertAdjacentHTML('beforeend', settingsHTML());
   if (V.fps && V.screen === 'play') ui.insertAdjacentHTML('beforeend', `<div class="fps">${fpsText()}</div>`);
   audio.setMusic(moodOf());
@@ -642,7 +649,7 @@ function toast(t) {
 function openDialog(d) {
   V.res = null;
   const snd = d.kind === 'cards' ? 'card' : 'open';
-  if (d.delay) { V.dlg = null; V.wait = true; render(); setTimeout(() => { V.wait = false; V.dlg = d; sfx(snd); render(); }, d.delay); }
+  if (d.delay) { const owner = S; V.dlg = null; V.wait = true; render(); setTimeout(() => { if (owner !== S) return; V.wait = false; V.dlg = d; sfx(snd); render(); }, d.delay); }
   else { V.dlg = d; sfx(snd); render(); }
 }
 // 把引擎里排队的对话框一个个放出来；放完就存档
@@ -656,7 +663,7 @@ function pump() {
   playFx();
   if (d) return openDialog(d);
   V.dlg = null; V.res = null;
-  G.saveGame(S);
+  saveAuto();
   render();
 }
 const withMetaLock = fn => navigator.locks ? navigator.locks.request('ldt-meta', fn) : fn();
@@ -682,14 +689,48 @@ function nextMonth() {
   pump();
 }
 const resetView = () => { V.focusAction = null; sceneSession++; previewRacks = null; V.theme = undefined; V.crisis = 0; V.summary = null; V.toast = null; V.pop = null; V.tipKey = null; V.hintSeen = {}; V.floorLv = null; V.hintsReady = false; V.flash = null; };
-function startGame(setup) { S = G.newGame(setup, meta); beginEndingJournal(S); G.saveGame(S); V.screen = 'play'; V.ltab = 'rd'; V.rtab = 'board'; resetView(); pump(); }
+function saveAuto() { V.autoProblem = !G.saveGame(S); }
+function startGame(setup) { S = G.newGame(setup, meta); beginEndingJournal(S); saveAuto(); V.screen = 'play'; V.ltab = 'rd'; V.rtab = 'board'; resetView(); pump(); }
+
+function resumeSlot(row) {
+  const saved = G.openSlot(row);
+  if (!saved) throw Error(row.status);
+  const replay = row.info.resume && restoreDialog(saved,row.info.resume);
+  V.slots = null; V.settings = false; V.wait = false; V.res = V.dlg = V.dialogView = null;
+  S = replay?.state || saved; G.inheritSaveSource(S,saved);
+  resetView(); V.screen = 'play';
+  if (!S.endingJournal && row.legacy) beginEndingJournal(S);
+  if (row.info.notice && !replay) {
+    V.res = row.info.notice;
+    V.dlg = {cat:'sys',title:ut('ui.dlg.continue'),options:[]};
+    return render();
+  }
+  if (replay) {
+    V.dialogView = replay.view; V.dlg = replay.dialog; V.res = replay.result;
+    V.focusAction = replay.result ? null : row.info.resume.action;
+    return render();
+  }
+  pump();
+}
 
 const CMD = {
+  slots() {
+    const current = V.screen === 'title' ? null : S;
+    V.slots = slotMenu(ui, current,
+      () => ({
+        resume: V.dialogView && (V.wait || (V.dlg && !V.dlg.local))
+          ? {...V.dialogView.checkpoint(),phase:V.res?'result':'event'} : null,
+        notice: !V.dialogView ? V.res : null,
+      }),
+      resumeSlot,
+      () => { V.slots = null; render(); });
+  },
+  slot(op,id) { return V.slots?.command(op,id); },
   retryEnding: enterEnding,
   finishEnding() { G.finishEnding(S); V.screen = endingPhase(S); render(); },
   lang() { setLang(getLang() === 'zh' ? 'en' : 'zh'); if (V.dlg?.local) { const reopen = V.reopen; V.dlg = null; reopen(); } else render(); },
   new() { V.W = newWizard(); V.screen = 'wizard'; V.dlg = null; render(); },
-  continue() { const s = G.loadGame(); if (!s) return render(); S = s; if (!S.endingJournal) { beginEndingJournal(S); G.saveGame(S); } V.screen = 'play'; resetView(); pump(); },
+  continue() { const slot = G.inspectSlot(0); if (slot.state) resumeSlot(slot); else render(); },
   meta() { V.screen = 'meta'; render(); },
   back() { V.screen = 'title'; V.dlg = null; render(); },
   async buy(id) { await withMetaLock(() => G.buyMeta(meta, id)); render(); },
@@ -734,7 +775,7 @@ const CMD = {
       try { asked = localStorage.getItem('ldt_focusAsked') === '1'; } catch {}
       if (!asked) S.tut.focusPrompt = true;
     }
-    G.saveGame(S);
+    saveAuto();
     render();
   },
   // 去做只定位目标，实际执行后再记录完成。
@@ -746,7 +787,7 @@ const CMD = {
     if (h.go?.rtab) V.rtab = h.go.rtab;
     flash(h.target);
   },
-  hintx(id) { finishFocus(S, id); G.saveGame(S); render(); },
+  hintx(id) { finishFocus(S, id); saveAuto(); render(); },
   // 楼层面板：点哪层去哪层
   floor(x) {
     const p = plan();
@@ -764,7 +805,7 @@ const CMD = {
       { label: ut('ui.menu.resume'), fn() { render(); } },
       { label: ut('ui.menu.settings'), fn() { V.settings = true; render(); } },
       { label: muted ? ut('ui.menu.unmute') : ut('ui.menu.mute'), fn() { setMuted(!muted); render(); } },
-      { label: ut('ui.menu.quit'), fn() { G.saveGame(S); V.screen = 'title'; render(); } },
+      { label: ut('ui.menu.quit'), fn() { saveAuto(); V.screen = 'title'; render(); } },
     ]);
   },
   settings(a) { V.settings = a !== 'close'; render(); },
@@ -775,7 +816,7 @@ const CMD = {
     const ap = S.ap;
     V.focusAction = null;
     let r;
-    const view = dialogView(S, state => { const action = A.perform(state, id); if (state === S) r = action; return action?.dialog; });
+    const view = dialogView(S, state => { const action = A.perform(state, id); if (state === S) r = action; return action?.dialog; }, id);
     if (r?.dialog) { V.dialogView = view; V.focusAction = id; }
     if (S.ap < ap) finishFocus(S, 'act:' + id);
     if (!r) return;
@@ -791,7 +832,7 @@ const CMD = {
     const before = S.ap, result = G.pushProject(S, uid);
     if (!result) return;
     if (S.ap < before) finishFocus(S, 'push:' + uid);
-    G.saveGame(S);
+    saveAuto();
     toast(result);
     render();
   },
@@ -800,7 +841,7 @@ const CMD = {
     const result = A.hire(S, uid);
     if (!result) return;
     if (!result.err) finishFocus(S, 'hire:' + uid);
-    G.saveGame(S);
+    saveAuto();
     sfx(result.err ? 'error' : 'hire');
     toast(result.err ? { text: result.err } : result);
     render();
@@ -816,13 +857,13 @@ const CMD = {
     const before = S.gpu;
     A.setGpu(S, k === 'max' ? q : k === 'min' ? 0 : S.gpu + (k === '+' ? step : -step));
     if (S.gpu > before) finishFocus(S, 'gpu:+');
-    G.saveGame(S);
+    saveAuto();
     render();
   },
   pol(k, v) {
     A.setPolicy(S, k, v);
     finishFocus(S, `pol:${k}:${v}`);
-    G.saveGame(S);
+    saveAuto();
     render();
   },
   next() {
@@ -903,6 +944,7 @@ export function boot(root, scene) {
     if (f === 'coName') { const live = ui.querySelector('[data-live="co"]'); if (live) live.textContent = e.target.value; syncScene(); }
   });
   addEventListener('keydown', e => {
+    if (V.slots) { if (e.key === 'Escape') V.slots.escape(); return; }
     if (V.settings) { if (e.key === 'Escape') CMD.settings('close'); return; }
     if (e.target.tagName === 'INPUT' || V.screen !== 'play') return;
     if (V.dlg) { if (V.res && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); CMD.res(); } else if (!V.res && /^[1-4]$/.test(e.key)) CMD.dlg(String(+e.key - 1)); else if (e.key === 'Escape') CMD.dlg('close'); }

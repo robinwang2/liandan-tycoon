@@ -15,6 +15,7 @@ namespace Liandan.Shell
         private readonly GameShell game;
         private readonly string shots;
         internal string Shots => shots;
+        internal bool SlotShots { get; }
         internal bool LanguageShots { get; }
         private string? chineseScreen;
         internal readonly string SaveDirectory;
@@ -69,7 +70,7 @@ namespace Liandan.Shell
         }
         internal Autoplay(GameShell game,string[] args)
         {
-            this.game=game; LanguageShots=args.Contains("-i18n-shots");
+            this.game=game; SlotShots=args.Contains("-save-shots"); LanguageShots=args.Contains("-i18n-shots");
             Live=args.Contains("-ceo-live");
             string Arg(string key) { int at=Array.IndexOf(args,key); if(at<0 || at+1>=args.Length) throw new ArgumentException("缺少参数："+key); return args[at+1]; }
             game.Seed=int.Parse(Arg("-autoplay")); shots=Path.GetFullPath(Arg("-shots")); limit=args.Contains("-months")?int.Parse(Arg("-months")):int.MaxValue;
@@ -277,12 +278,12 @@ namespace Liandan.Shell
             for(int tick=0;Live || tick<30000;tick++)
             {
                 yield return null; yield return new WaitForEndOfFrame();
-                try { if(failed) break; if(Live ? TickLive() : game.MockCeos ? TickCeo() : LanguageShots ? TickLanguageShots() : Tick()) { exit=failed?1:0; break; } }
+                try { if(failed) break; if(SlotShots ? TickSlots() : Live ? TickLive() : game.MockCeos ? TickCeo() : LanguageShots ? TickLanguageShots() : Tick()) { exit=failed?1:0; break; } }
                 catch(Exception error) { Debug.LogException(error); break; }
             }
             // 留出一个前瞻窗口，让最后一次界面操作产生的声部开始发声。
             yield return new WaitForSecondsRealtime(.4f);
-            try { if (Live) WriteStats(); else if (!LanguageShots && !game.MockCeos) game.FinishRecording(); } catch(Exception error) { Debug.LogException(error); exit=1; }
+            try { if (Live) WriteStats(); else if (!LanguageShots && !SlotShots && !game.MockCeos) game.FinishRecording(); } catch(Exception error) { Debug.LogException(error); exit=1; }
             if (failed) exit = 1;
             if(exit==0) Debug.Log("Liandan autoplay OK: "+game.ScreenId); Application.Quit(exit);
         }
