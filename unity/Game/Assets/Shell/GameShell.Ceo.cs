@@ -213,11 +213,13 @@ namespace Liandan.Shell
         }
         internal void CeoDetail(VisualElement card,string id)
         {
+            Avatar(card,Look.Of(id,"biz"),36);
             Button(card,"ceo:"+id,Ai("opinion"),()=>Local("ceo:"+id,parent=>DrawCeoDetail(parent,id)));
         }
         void DrawCeoDetail(VisualElement parent,string id)
         {
             var c=View.CeoContext(id,"player","");
+            Avatar(parent,Look.Of(id,"biz"),68);
             Label(parent,c["company"]+" · "+Ai("opinion"),"heading");
             var opinion=View.Leaderboard(true).First(row=>row?["ceo"]?["id"]?.ToString()==id)!["ceo"]!["opinion"];
             Label(parent,opinion!.ToString());
@@ -241,6 +243,7 @@ namespace Liandan.Shell
         {
             var record=State.CurrentCeoMonth!["ceos"]![id]!;
             var talks=record["talks"]!.AsArray(); int max=State.CeoLimit("rounds");
+            Avatar(panel,Look.Of(id,"biz"),48);
             Label(panel,Ai("talk")+" · "+View.CeoContext(id,"player","")["company"],"heading");
             Label(panel,Text("ceo.rounds",("次数",talks.Count),("上限",max)));
             var history=Scroll(panel);

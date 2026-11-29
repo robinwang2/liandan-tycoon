@@ -137,3 +137,21 @@
 .shell .unity-scroller--vertical .unity-repeat-button { display: none; }
 .shell .unity-scroller--vertical .unity-base-slider__tracker { width: 5px; background-color: #293742; }
 .shell .unity-scroller--vertical .unity-base-slider__dragger { width: 8px; min-width: 8px; background-color: #889da7; border-radius: 4px; }
+
+.bar { justify-content: flex-start; }
+.bar > * { margin-right: 8px; }
+.brand-group { flex-direction: row; align-items: center; }
+.brand-group Image { margin-right: 6px; }
+.brand-group { max-width: 27%; }
+.brand-group > Label { flex-shrink: 1; white-space: normal; }
+.person-head { flex-direction: row; align-items: center; }
+.person-info { flex-grow: 1; flex-shrink: 1; min-width: 0; margin-left: 8px; }
+.person-info Label { white-space: normal; flex-shrink: 0; -unity-text-align: upper-left; }
+.person-info .section { margin-top: 0; }
+.bar #month { margin-left: 8px; }
+.change-notice { position: absolute; top: 70px; align-self: center; padding: 5px 12px; color: var(--ink); background-color: var(--surface); font-size: 16px; }
+.content-panel { width: 62%; max-height: 83%; }
+.left { align-self: flex-start; max-height: 100%; }
+.left .unity-scroll-view__content-container { justify-content: flex-start; }
+.left > .unity-scroll-view { flex-grow: 0; }
+.card > Label { white-space: normal; flex-shrink: 0; }

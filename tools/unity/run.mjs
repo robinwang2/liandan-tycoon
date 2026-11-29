@@ -2,6 +2,7 @@ import { spawnSync } from 'node:child_process';
 import { appendFileSync, copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { fixtureId } from '../visual/fixture.mjs';
 import { batchConfig } from '../art/batch-options.mjs';
 import { summarizeDraws } from './art-ab-summary.mjs';
 
@@ -44,11 +45,15 @@ async function run() {
   if (shotBatch) methods.set(mode, 'CaptureSelectedBatch');
   const gamePath = folder => join(project, 'Build', folder, 'Liandan.exe');
   const testPlayer = process.env.LIANDAN_PLAYER ? resolve(process.env.LIANDAN_PLAYER) : gamePath('Game');
-  if (mode === 'ui-audit') {
-    if (!input || extra.length) throw new Error('用法：ui-audit <全新或空截图目录>');
+  if (mode === 'ui-audit' || mode === 'visual-shots') {
+    const visual=mode==='visual-shots';
+    const manifestFile=join(root,'tools/visual/scenes.json');
+    const manifest=visual?JSON.parse(readFileSync(manifestFile,'utf8')):null;
+    const before=visual && extra.length===1 && extra[0]==='before-light';
+    if (!input || (extra.length && !before)) throw new Error('用法：'+mode+' <空截图目录>'+(visual?' [before-light]':''));
     const { auditPages, writeOverview } = await import('./ui-audit-overview.mjs');
-    const sizes = ['1280x720','1920x1080','2560x1440','3840x2160'];
-    const languages = ['zh','en'];
+    const sizes = manifest?.sizes ?? ['1280x720','1920x1080','2560x1440','3840x2160'];
+    const languages = manifest?.languages ?? ['zh','en'];
     const dest=resolve(input);
     mkdirSync(dest,{recursive:true});
     if(readdirSync(dest).length) throw new Error('验收目录必须为空，以免覆盖基准图：'+dest);
@@ -56,23 +61,37 @@ async function run() {
       const build=spawnSync(process.execPath,[fileURLToPath(import.meta.url),'build-game'],{cwd:root,stdio:'inherit'});
       if(build.error || build.status!==0) throw build.error || new Error('验收播放器构建失败');
     }
+    const visualFailures=[];
     for(const size of sizes) for(const lang of languages) {
       const folder=join(dest,size,lang), [width,height]=size.split('x');
       mkdirSync(folder,{recursive:true});
       const log=join(folder,'player.log');
       console.log(`UI 验收 ${size} / ${lang}：${folder}`);
-      const result=spawnSync(testPlayer,['-autoplay','20261129','-ui-audit','-ceo-mock','-audit-'+lang,
+      const result=spawnSync(testPlayer,['-autoplay',String(manifest?.seed ?? 20261129),...(visual?['-visual-scenes',manifestFile]:['-ui-audit']),...(before?['-before-office-light']:[]),'-ceo-mock','-audit-'+lang,
         '-shots',folder,'-audit-width',width,'-audit-height',height,
         '-popupwindow','-screen-width','1280','-screen-height','720','-screen-fullscreen','0','-logFile',log],
         {cwd:project,stdio:'inherit',timeout:15*60*1000});
       const report=existsSync(log)?readFileSync(log,'utf8'):'';
-      if(result.error || result.status!==0 || !report.includes('Liandan autoplay OK:') || report.includes('Liandan autoplay FAILED:'))
-        throw result.error || new Error('UI 截图失败：'+log);
+      const completed=!result.error && result.status===0 && report.includes('Liandan autoplay OK:') && !report.includes('Liandan autoplay FAILED:');
+      if(!completed && !visual)throw result.error || new Error('UI 截图失败：'+log);
+      if(visual) {
+        const observations=report.split(/\r?\n/).filter(line=>line.includes('Office audit ') || line.includes('Office traffic loop ') || line.includes('Liandan autoplay FAILED:'));
+        const sweepPassed=completed && observations.filter(line=>line.includes('Office audit zoom=')).length===6 && observations.some(line=>line.includes('Office traffic loop '));
+        writeFileSync(join(folder,'capture.json'),JSON.stringify({fixture:fixtureId(),sweepPassed,lighting:before?'before':'current',observations}));
+        if(!sweepPassed){visualFailures.push(log);continue;}
+        for(const scene of manifest.scenes) {
+          checkPng(join(folder,scene.id+'.png'),size);
+          if(!existsSync(join(folder,scene.id+'.json')))throw Error('Missing scene observations: '+scene.id);
+        }
+        continue;
+      }
       for(const name of auditPages) checkPng(join(folder,name+'.png'),size);
       const overview = join(dest,`overview-${size}-${lang}.png`);
       await writeOverview(folder, overview, size, lang);
       console.log('拼图总览：'+overview);
     }
+    if(visualFailures.length)throw Error("Visual capture failed: "+visualFailures.join(", "));
+    if(visual){console.log("Unity visual captures: "+dest);return;}
     const groups = sizes.length * languages.length;
     console.log(`UI 验收截图完成：${auditPages.length * groups} 张原图，${groups} 张拼图，${dest}`);
     return;
@@ -181,7 +200,7 @@ async function run() {
     return;
   }
   if ((!methods.has(mode) && mode !== 'run-probe') || extra.length || (input && !checking && !motionShots && !endingShots))
-    throw new Error('用法：compile | editor-parity [数学样本] | build-probe | run-probe [数学样本] | setup-ui | office-shots [motion|endings] | audio-render | art-furnace | art-batchN | art-repair | build-game | build-game-il2cpp | audiotest <录音目录> | ui-audit <空目录> | i18n-shots <种子> <截图目录> [分辨率] | autoplay <种子> <截图目录> [月数] ['+shotSizes.join('|')+']');
+    throw new Error('用法：compile | editor-parity [数学样本] | build-probe | run-probe [数学样本] | setup-ui | office-shots [motion|endings] | audio-render | art-furnace | art-batchN | art-repair | build-game | build-game-il2cpp | audiotest <录音目录> | ui-audit <空目录> | visual-shots <空目录> [before-light] | i18n-shots <种子> <截图目录> [分辨率] | autoplay <种子> <截图目录> [月数] ['+shotSizes.join('|')+']');
   const exe = mode === 'run-probe' ? player : editor;
   if (!existsSync(exe)) throw new Error('找不到可执行文件：' + exe);
   if (mode==='office-shots' || mode==='setup-ui' || mode==='build-game' || mode==='build-game-il2cpp') {

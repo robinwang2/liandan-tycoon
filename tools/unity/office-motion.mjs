@@ -73,5 +73,6 @@ export function actorLibrary(room, group, store, roles) {
     if (!founder) throw Error('Missing founder rig');
     record(founder,'founder-'+outfit);
   }
+  models.push({key:'longhair',model:store.model(room.portraitModel('longhair','biz'))});
   return models;
 }

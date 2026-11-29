@@ -65,6 +65,14 @@ namespace Liandan.Shell
             }
             SendSound(s=>s.SetMuted(muted));
         }
+        internal void SetVisualGraphics()
+        {
+            // Match the web capture's low tier in this test player's in-memory settings.
+            prefs["auto"]=0;
+            prefs["tier"]=2;
+            prefs["scale"]=100;
+            ApplyGraphics();
+        }
         private void ApplyGraphics(int? adaptive=null){effectiveTier=Mathf.Clamp(adaptive??Pref("tier",3),0,6);QualitySettings.SetQualityLevel(Mathf.RoundToInt(effectiveTier*(QualitySettings.names.Length-1)/6f),true);
             int cap=Pref("cap",-1);QualitySettings.vSyncCount=0;Application.targetFrameRate=cap<0?(effectiveTier==0?30:-1):cap==0?-1:cap;
             // 使用当前 URP 实例的渲染比例，不改变窗口和 UI 的分辨率。

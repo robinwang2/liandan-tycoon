@@ -8,6 +8,12 @@
     <UnityExe Condition="'$(UnityExe)' == ''">D:\Unity edititor\6000.5.2f1\Editor\Unity.exe</UnityExe>
     <UnityData>$([System.IO.Path]::GetDirectoryName('$(UnityExe)'))/Data</UnityData>
   </PropertyGroup>
+  <PropertyGroup Condition="Exists('../Game/Library/ScriptAssemblies/Unity.RenderPipelines.Universal.Runtime.dll')">
+    <DefineConstants>$(DefineConstants);LIANDAN_URP</DefineConstants>
+  </PropertyGroup>
+  <ItemGroup Condition="$(DefineConstants.Contains('LIANDAN_URP'))">
+    <Reference Include="../Game/Library/ScriptAssemblies/Unity.RenderPipelines.*.Runtime.dll" Private="false" />
+  </ItemGroup>
   <ItemGroup>
     <Compile Include="../Game/Assets/Parity/**/*.cs;../Game/Assets/Shell/**/*.cs;../Game/Assets/CeoRuntime/*.cs;../Kernel/*.cs;../KernelChecks/*.cs" />
     <Reference Include="$(UnityData)/Managed/UnityEngine/*.dll;$(UnityData)/BCLExtensions/runtime/netstandard2.1/*.dll" Private="false" />

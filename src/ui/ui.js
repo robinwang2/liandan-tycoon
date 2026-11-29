@@ -3,6 +3,7 @@ import './ending-show.css';
 import { beginEndingJournal, endingCard, endingPhase } from '../game/ending-show.js';
 import { slotMenu } from './save-slots.js';
 import './save-slots.css';
+import { unmark } from '../game/save-slots.js';
 import { dialogView, restoreDialog } from './dialog-view.js';
 // 《炼丹大亨》界面层：DOM 浮层，负责渲染、接收点击、调度引擎和 3D 场景。
 import * as G from '../game/engine.js';
@@ -66,7 +67,6 @@ function rollName(wizard, field) {
   wizard.autoNames |= nameBits[field];
 }
 const TITLE_STAFF = ['res', 'eng', 'eng', 'ops', 'biz', 'legal', 'res'].map((role, i) => ({ id: 't' + i, role, mood: 60 + i * 5 }));
-const LONGHAIR = `<svg class="art" width="118" height="118" viewBox="0 0 120 120"><path d="M26 60Q22 14 60 12Q98 14 94 60L98 104Q88 96 84 70L36 70Q32 96 22 104Z" fill="#2b2220" stroke="#1e2233" stroke-width="3"/><ellipse cx="60" cy="56" rx="26" ry="29" fill="#f3c9a3" stroke="#1e2233" stroke-width="3"/><path d="M34 46Q40 22 60 24Q80 22 86 46Q72 34 60 38Q48 34 34 46Z" fill="#2b2220"/><rect x="38" y="48" width="18" height="13" rx="3" fill="#fff" stroke="#111" stroke-width="3.5"/><rect x="64" y="48" width="18" height="13" rx="3" fill="#fff" stroke="#111" stroke-width="3.5"/><path d="M56 54h8" stroke="#111" stroke-width="3.5"/><circle cx="47" cy="55" r="2.5"/><circle cx="73" cy="55" r="2.5"/><ellipse cx="60" cy="74" rx="8" ry="6" fill="#7a1f1f" stroke="#1e2233" stroke-width="2.5"/><path d="M30 118Q32 92 60 92Q88 92 90 118Z" fill="#c8402f" stroke="#1e2233" stroke-width="3"/><path d="M44 94v24M60 92v26M76 94v24M32 106h56" stroke="#7a1f1f" stroke-width="2" opacity=".7"/></svg>`;
 const brandLogo = (co, size) => (co?.logo ? logoSVG(co.logo, co.brand, size) : '⚗️');
 
 // ───────── 标题 / 建角 / 局外 ─────────
@@ -144,6 +144,10 @@ function metaScreen() {
 
 // ───────── 经营主界面 ─────────
 const chip = (ic, label, val, sub, cls = '') => `<div class="chip ${cls}"><span class="ci">${ic}</span><div><b><label>${label}</label>${val}</b><small>${sub}</small></div></div>`;
+function personPicture(id,role,size,style='avatar') {
+  const image=office?.portrait?.(id,role);
+  return image ? `<img class="${style}" width="${size}" height="${size}" src="${image}" alt="">` : avatarSVG(id,role,size);
+}
 const skillDots = n => `<span class="dots">${'<i class="on"></i>'.repeat(n)}${'<i></i>'.repeat(10 - n)}</span>`;
 function topbar() {
   const net = G.revenue(S).total - G.costs(S).total, rw = G.runway(S), apm = Math.max(G.apMax(S), S.ap);
@@ -160,7 +164,7 @@ function actCard(a) {
   return `<button class="act ${st.why ? 'off' : ''} ${a.shady ? 'shady' : ''} ${rec ? 'rec' : ''}" data-a="act:${a.id}" ${st.why ? 'disabled' : ''}><span class="ic">${ACT_IC[a.id] ? icon(ACT_IC[a.id], 22) : a.icon}</span><span class="bd"><b>${a.shady ? '☠ ' : ''}${A.actName(S, a)}${rec ? `<i class="rtag">${uh('ui.act.rec')}</i>` : ''}</b><small>${esc(a.desc(S))}</small>${st.why ? `<em>${esc(st.why)}</em>` : ''}</span><span class="cost"><i>${'●'.repeat(a.ap)}</i>${st.cost > 0 ? `<u>${G.money(S, st.cost)}</u>` : ''}</span></button>`;
 }
 function person(e, btn) {
-  return `<div class="cand ${V.pop?.uid === e.uid ? 'on' : ''}" data-a="who:${e.uid}" title="${uh('ui.person.tip')}">${avatarSVG(e.uid, e.role, 36)}<span class="bd"><b>${esc(e.name)}</b> <small>${ROLES[e.role].name}${e.quirk ? ` · <i class="q">${STAFF_QUIRKS[e.quirk].name}</i>` : ''}${e.red && S?.ideo ? ` · <i class="q red" title="${ivh('ideo.page.redTip')}">${ivh('ideo.page.redTag')}</i>` : ''}</small><br>${skillDots(e.skill)} <small>${uh('ui.person.pay', { 月薪: G.money(S, e.salary * G.mod(S, 'salaryMult')) })}</small></span>${btn}</div>`;
+  return `<div class="cand ${V.pop?.uid === e.uid ? 'on' : ''}" data-a="who:${e.uid}" title="${uh('ui.person.tip')}">${personPicture(e.uid, e.role, 36)}<span class="bd"><b>${esc(e.name)}</b> <small>${ROLES[e.role].name}${e.quirk ? ` · <i class="q">${STAFF_QUIRKS[e.quirk].name}</i>` : ''}${e.red && S?.ideo ? ` · <i class="q red" title="${ivh('ideo.page.redTip')}">${ivh('ideo.page.redTag')}</i>` : ''}</small><br><small>${getLang() === 'en' ? 'Skill' : '能力'} ${e.skill}/10</small> <small>${uh('ui.person.pay', { 月薪: G.money(S, e.salary * G.mod(S, 'salaryMult')) })}</small></span>${btn}</div>`;
 }
 function candList() {
   const cap = G.teamCap(S);
@@ -188,7 +192,7 @@ function opsPanel() {
 }
 function leftPanel() {
   if (!ltabOpen(S, V.ltab)) V.ltab = 'rd';                                  // 教学期间：没开放的页签不显示
-  const acts = A.ACTIONS.filter(a => a.tab === V.ltab && (!a.show || a.show(S)) && actOpen(S, a.id)).map(actCard).join('') || (V.ltab === 'ideo' ? '' : `<p class="empty">${uh('ui.acts.none')}</p>`);
+  const acts = A.ACTIONS.filter(a => a.tab === V.ltab && (!a.show || a.show(S)) && actOpen(S, a.id)).map(actCard).join('') || (V.ltab === 'ideo' ? '' : `<p class="empty">${uh('ui.acts.none')}</p><button data-a="next">${uh('ui.top.next')}</button>`);
   const recTabs = new Set([...V.recActs].map(id => A.ACT[id].tab));                          // 别的页签里有建议做的事：标个小金点
   return `<aside class="left panel"><nav class="tabs">${A.TABS.filter(t => ltabOpen(S, t.id)).map(t => `<button class="tab ${V.ltab === t.id ? 'on' : ''}" data-a="ltab:${t.id}">${TAB_IC[t.id] ? icon(TAB_IC[t.id], 18) : t.icon}<span>${t.name}</span>${recTabs.has(t.id) && V.ltab !== t.id ? '<i class="tdot"></i>' : ''}</button>`).join('')}</nav>
   <div class="scroll" data-sc="l-${V.ltab}">${V.ltab === 'ops' ? opsPanel() + acts : V.ltab === 'ideo' ? ideoPanel() + (acts ? `<h4>${uh('ui.acts.h')}</h4>` + acts : '') : acts + (V.ltab === 'team' ? candList() : '')}</div></aside>`;
@@ -248,7 +252,6 @@ function emblemHTML() {
   return `<div class="emblem${us ? ' rose' : ''}" title="${esc(g)}"><i class="medal">${us ? ROSE_SVG : EMBLEM_SVG}</i><span>${esc(g)}</span>${us ? `<small>${ivh('ideo.page.emblem', null, true)}</small>` : ''}</div>`;
 }
 // 湾区的哈桑·拍客彩蛋：插画上叠一个卡通主播（原创形象，不是任何真人的肖像）
-const STREAMER = '<svg class="art" width="118" height="118" viewBox="0 0 120 120"><circle cx="60" cy="56" r="47" fill="none" stroke="#fff3d6" stroke-width="7" opacity=".55"/><path d="M14 120Q16 92 42 88L78 88Q104 92 106 120Z" fill="#c98a62" stroke="#1e2233" stroke-width="3"/><path d="M38 120L41 92Q60 101 79 92L82 120Z" fill="#2e3442" stroke="#1e2233" stroke-width="3"/><rect x="50" y="74" width="20" height="16" fill="#c98a62" stroke="#1e2233" stroke-width="3"/><ellipse cx="60" cy="54" rx="24" ry="27" fill="#d49a72" stroke="#1e2233" stroke-width="3"/><path d="M36 50Q36 26 60 26Q84 26 84 50Q80 38 70 36Q60 40 50 36Q40 40 36 50Z" fill="#2b2220" stroke="#1e2233" stroke-width="3"/><path d="M37 58Q38 82 60 84Q82 82 83 58Q78 70 72 68Q60 74 48 68Q42 70 37 58Z" fill="#2b2220" stroke="#1e2233" stroke-width="2.5"/><path d="M46 47h9M65 47h9" stroke="#1e2233" stroke-width="3.5" stroke-linecap="round"/><circle cx="51" cy="54" r="2.6" fill="#1e2233"/><circle cx="69" cy="54" r="2.6" fill="#1e2233"/><path d="M53 71Q60 75 67 71" fill="none" stroke="#f3e6d8" stroke-width="2.5" stroke-linecap="round"/><path d="M33 52Q33 20 60 20Q87 20 87 52" fill="none" stroke="#22252d" stroke-width="5"/><rect x="27" y="46" width="11" height="18" rx="5" fill="#3a3f4c" stroke="#1e2233" stroke-width="2.5"/><rect x="82" y="46" width="11" height="18" rx="5" fill="#3a3f4c" stroke="#1e2233" stroke-width="2.5"/><path d="M33 62Q36 76 49 76" fill="none" stroke="#22252d" stroke-width="3"/><rect x="47" y="72" width="9" height="7" rx="3.5" fill="#e5484d" stroke="#1e2233" stroke-width="2"/><circle cx="46" cy="104" r="4.5" fill="#e0435e" stroke="#1e2233" stroke-width="2"/></svg>';
 const rightTabs = () => [['board', 'board'], ['chain', 'pin'], ['team', 'team'], ['safe', 'safe'], ['perks', 'cards'], ['fin', 'ledger'], ['log', 'news']].map(([id, ic]) => [id, icon(ic, 18), text('ui.rtab.' + id)]);
 // 情境日志：进行中的特殊项目 + 各条事件链的进展
 function chainTab() {
@@ -269,7 +272,7 @@ function rightBody() {
     return `<div class="lb">${rows.map((r, i) => {
       const rival = G.rivalOf(S, r.id), ceo = rival && rivalCeoView(rival);
       return `<div class="row ${r.me ? 'me' : ''}"><span class="rk">${i + 1}</span><span class="nm"><b>${esc(r.name)}</b><small>${esc(r.model)}</small></span><span class="bar"><i style="width:${Math.max(4, (r.bench - min) / (max - min) * 100)}%;background:${r.me ? S.co.brand || '#ff6b4a' : rival?.color || '#888'}"></i></span><span class="sc">${r.bench.toFixed(1)}</span></div>
-        ${ceo ? `<div class="rival-detail"><b>${esc(ceo.style)}</b> · ${esc(ceo.opinion)}<br>${esc(ceo.recent)}</div>` : ''}`;
+        ${ceo ? `<div class="rival-detail">${personPicture(r.id, 'biz', 36)} <b>${esc(ceo.style)}</b> · ${esc(ceo.opinion)}<br>${esc(ceo.recent)}</div>` : ''}`;
     }).join('')}</div>
     <p class="note">${S.ownModel ? uh('ui.board.note.own', { 前沿: G.frontier(S.t).toFixed(1), 火候: G.myCap(S).toFixed(1) }) : uh('ui.board.note', { 前沿: G.frontier(S.t).toFixed(1) })}</p>`;
   }
@@ -316,11 +319,12 @@ function bottom() {
     items.push(`<div class="w${idle ? ' ready' : ''}"${link}><span class="big">${TRACKS[S.co.track].icon}</span><div><b>${uh('ui.w.product', { 赛道: TRACKS[S.co.track].name, 体验: S.quality.toFixed(0) })}</b><br><small>${S.sprint ? uh('ui.w.dev', { 功能: FEAT[S.sprint.id].name, 进度: Math.round(S.sprint.done / S.sprint.need * 100) }) : idle ? (now ? uh('ui.w.idle') : uh('ui.w.idleLater')) : uh('ui.w.allDone')}</small></div></div>`);
   }
   if (S.projects.length) { const p = S.projects[0]; items.push(`<div class="w" data-a="rtab:chain" style="cursor:pointer"><span class="big">📌</span><div><b>${uh('ui.w.proj', { 个数: S.projects.length })}</b><br><small>${esc(tr(p.name))} ${Math.round(pct(p.done, p.need))}%</small></div></div>`); }
-  return `<footer class="bottom"><div class="widgets">${items.join('')}</div><div class="ticker panel">${S.log.slice(0, 3).map(l => `<span>${esc(rivalLogText(S, l))}</span>`).join('')}</div></footer>`;
+  return `<footer class="bottom"><div class="widgets">${items.join('')}</div><div class="ticker panel">${[V.actionLine?.month === S.t && V.actionLine.text, ...S.log.slice(0, 3).map(l => rivalLogText(S, l))].filter(Boolean).slice(0, 3).map(text => `<span>${esc(text)}</span>`).join('')}</div></footer>`;
 }
 const chipsHTML = cs => (cs || []).map(c => `<span class="chg ${c.good == null ? '' : c.good ? 'good' : 'bad'}">${esc(c.name)} ${esc(c.v)}</span>`).join('');
 function toastHTML() {
   const t = V.toast;
+  if (t?.compact) return t.chips?.length ? `<div class="toast change-notice panel" role="status">${chipsHTML(t.chips)}</div>` : '';
   return t ? `<div class="toast panel" data-a="toast">${t.ok != null ? `<span class="${t.ok ? 'ok' : 'no'}">${t.ok ? uh('ui.toast.ok') : uh('ui.toast.fail')}　</span>` : ''}${nl(t.text)}<div>${chipsHTML(t.chips)}</div></div>` : '';
 }
 // P 社式事件窗：顶部插画 + 正文 + 选项（悬停看效果）
@@ -337,7 +341,7 @@ function modal() {
   const C = CAT[d.cat] || CAT.sys, ch = d.chain && chainInfo(d.chain), img = d.art ? artURL(d.art) : '';
   const bar = `<div class="pdx-bar">${langButton()}<span class="tag" style="--c:${C.color}">${C.name}</span>${ch ? `<span class="tag chain">${uh('ui.dlg.chain', { 图标: ch.icon, 链: ch.title })}</span>` : ''}${d.closable && !V.res ? '<button class="x" data-a="dlg:close">✕</button>' : ''}</div>`;
   const ttl = `<h2${img ? '' : ' class="pdx-title"'}><i>${d.icon || ''}</i>${esc(d.title)}</h2>`;
-  const head = bar + (img ? `<div class="pdx-art" style="background-image:url('${img}')">${d.portrait === 'longhair' ? LONGHAIR : d.portrait === 'streamer' ? STREAMER : ''}${ttl}</div>` : ttl) + ideoStrip(d);
+  const head = bar + (img ? `<div class="pdx-art" style="background-image:url('${img}')">${d.portrait ? personPicture(d.portrait, 'biz', 118, 'art') : ''}${ttl}</div>` : ttl) + ideoStrip(d);
   if (V.res) {
     const fx = (result.chips || []).map(c => `<span class="fxl ${c.good == null ? '' : c.good ? 'good' : 'bad'}">${esc(c.name)} ${esc(c.v)}</span>`).join('');
     return `<div class="veil"><div class="pdx">${head}<div class="pdx-text">${V.res.ok != null ? `<span class="stamp ${V.res.ok ? 'ok' : 'no'}">${V.res.ok ? uh('ui.ok') : uh('ui.fail')}</span>` : ''}${nl(result.text)}</div>${fx ? `<div class="pdx-fx">${fx}</div>` : ''}<div class="pdx-opts"><button class="opt go" data-a="res">${uh('ui.dlg.continue')}</button></div></div></div>`;
@@ -508,7 +512,7 @@ function popHTML() {
   if (!e) return '';
   const hired = S.staff.includes(e), im = G.staffImpact(S, e);
   return `<div class="pop panel" style="top:${p.top}px;${p.side}:${p.x}px">
-  <div class="poph">${avatarSVG(e.uid, e.role, 76)}<div><b>${esc(e.name)}</b><small>${uh('ui.pop.role', { 图标: ROLES[e.role].icon, 岗位: ROLES[e.role].name, 能力: e.skill })}</small>${skillDots(e.skill)}</div></div>
+  <div class="poph">${personPicture(e.uid, e.role, 76)}<div><b>${esc(e.name)}</b><small>${uh('ui.pop.role', { 图标: ROLES[e.role].icon, 岗位: ROLES[e.role].name, 能力: e.skill })}</small>${skillDots(e.skill)}</div></div>
   <h5>${hired ? uh('ui.pop.now') : uh('ui.pop.would')}</h5><ul>${im.lines.map(l => `<li>${esc(l)}</li>`).join('')}</ul>
   ${im.quirk ? `<p class="pq">${esc(im.quirk)}</p>` : ''}<p class="ps">${hired ? uh('ui.pop.pay.hired', { 月薪: G.money(S, im.salary), 日期: G.dateStr(e.since) }) : uh('ui.pop.pay.cand', { 月薪: G.money(S, im.salary) })}</p></div>`;
 }
@@ -639,10 +643,14 @@ function liftLoop() {
   };
   liftRaf = requestAnimationFrame(tick);
 }
+function actionFeedback(result) {
+  V.actionLine = { month: S.t, text: result.text || result.err || '' };
+  toast({ ...result, compact: true });
+}
 function toast(t) {
   if (!t || (!t.text && !(t.chips || []).length)) return;
   V.toast = t; clearTimeout(toastTimer); if (t.ok == null) sfx('toast');
-  toastTimer = setTimeout(() => { V.toast = null; ui.querySelector('.toast')?.remove(); }, 5200);
+  toastTimer = setTimeout(() => { V.toast = null; ui.querySelector('.toast')?.remove(); }, t.compact ? 2500 : 5200);
 }
 
 // ───────── 流程 ─────────
@@ -688,7 +696,7 @@ function nextMonth() {
   if (!S.over) toast({ text: ut('ui.month.toast', { 日期: G.dateStr(S.t - 1), 收入: G.money(S, S.last.rev), 支出: G.money(S, S.last.cost), 净: G.money(S, S.last.net, true) }) + (feat ? '\n' + ut('ui.month.feat', { 图标: feat.icon, 功能: feat.name }) : '') });
   pump();
 }
-const resetView = () => { V.focusAction = null; sceneSession++; previewRacks = null; V.theme = undefined; V.crisis = 0; V.summary = null; V.toast = null; V.pop = null; V.tipKey = null; V.hintSeen = {}; V.floorLv = null; V.hintsReady = false; V.flash = null; };
+const resetView = () => { V.actionLine = null; V.focusAction = null; sceneSession++; previewRacks = null; V.theme = undefined; V.crisis = 0; V.summary = null; V.toast = null; V.pop = null; V.tipKey = null; V.hintSeen = {}; V.floorLv = null; V.hintsReady = false; V.flash = null; };
 function saveAuto() { V.autoProblem = !G.saveGame(S); }
 function startGame(setup) { S = G.newGame(setup, meta); beginEndingJournal(S); saveAuto(); V.screen = 'play'; V.ltab = 'rd'; V.rtab = 'board'; resetView(); pump(); }
 
@@ -825,7 +833,12 @@ const CMD = {
     playFx();
     if (r.dialog) return openDialog(r.dialog);
     if (r.ok != null) sfx(r.ok ? 'good' : 'bad');
-    toast(r); pump();
+    if (id === 'raise') {
+      V.dialogView = null;
+      V.dlg = { cat:'sys', title:A.actName(S,A.ACT[id]), icon:A.ACT[id].icon, options:[] };
+      V.res = r; render(); return;
+    }
+    actionFeedback(r); pump();
   },
   push(uid) {
     if (V.dlg || V.wait) return;
@@ -833,7 +846,7 @@ const CMD = {
     if (!result) return;
     if (S.ap < before) finishFocus(S, 'push:' + uid);
     saveAuto();
-    toast(result);
+    actionFeedback(result);
     render();
   },
   hire(uid) {
@@ -843,14 +856,14 @@ const CMD = {
     if (!result.err) finishFocus(S, 'hire:' + uid);
     saveAuto();
     sfx(result.err ? 'error' : 'hire');
-    toast(result.err ? { text: result.err } : result);
+    actionFeedback(result);
     render();
   },
   fire(uid) {
     if (V.dlg || V.wait) return;
     const e = S.staff.find(x => x.uid === uid);
     V.reopen = () => CMD.fire(uid);
-    if (e) localDialog(ut('ui.fire.title', { 名字: e.name }), ut('ui.fire.text', { 月数: P['fire.payMonths'], 金额: G.money(S, P['fire.payMonths'] * e.salary * G.mod(S, 'salaryMult')) }), ut('ui.fire.icon'), [{ label: ut('ui.fire.ok'), fn() { sfx('fire'); toast(A.fire(S, uid)); render(); } }, { label: ut('ui.fire.no'), fn() { render(); } }]);
+    if (e) localDialog(ut('ui.fire.title', { 名字: e.name }), ut('ui.fire.text', { 月数: P['fire.payMonths'], 金额: G.money(S, P['fire.payMonths'] * e.salary * G.mod(S, 'salaryMult')) }), ut('ui.fire.icon'), [{ label: ut('ui.fire.ok'), fn() { sfx('fire'); actionFeedback(A.fire(S, uid)); render(); } }, { label: ut('ui.fire.no'), fn() { render(); } }]);
   },
   gpu(k) {
     const q = G.quota(S), step = Math.max(P['ui.gpuStepMin'], Math.round(q * P['ui.gpuStep']));
@@ -967,5 +980,20 @@ export function boot(root, scene) {
     const p = ui.querySelector('[data-live="perf"]'); if (p) p.textContent = perfText();
   }, 500);
   if (import.meta.env?.DEV) window.__game = { get S() { return S; }, G, A, pump, render, office, audio };   // 仅开发模式：调试用
+  if (import.meta.env.DEV && new URLSearchParams(location.search).has('visual-audit')) {
+    window.loadVisualScene = (snapshot, scene, language) => {
+      setLang(language);
+      resetView();
+      S = unmark(snapshot);
+      V.screen = 'play'; V.ltab = 'rd'; V.rtab = 'board';
+      V.dlg = V.res = V.dialogView = null;
+      office.debug.stage.st.capture = scene.camera;
+      office.debug.stage.st.lapse = 0;
+      pump();
+      if (scene.action) CMD.act(scene.action);
+      if (S.t !== scene.month || !!V.dlg !== !!scene.action) throw Error('Unexpected capture state');
+      return S.rs;
+    };
+  }
   fit(); render();
 }

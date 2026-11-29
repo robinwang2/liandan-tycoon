@@ -225,6 +225,27 @@ namespace Liandan.Shell
                 default: throw new InvalidOperationException("Unexpected audit screen: "+game.ScreenId);
             }
         }
+        private IEnumerator AuditOrbit()
+        {
+            var office=auditCamera.GetComponent<Office>();
+            office.AuditTrafficLoop();
+            float bias=QualitySettings.lodBias;
+            var failures=new System.Collections.Generic.List<string>();
+            try
+            {
+                QualitySettings.lodBias=.3f;
+                foreach(float z in new[]{.5f,2.2f})foreach(float a in new[]{-1.25f,0f,1.25f})
+                {
+                    office.OrbitZoom(a,z);
+                    yield return null;
+                    yield return null;
+                    failures.AddRange(office.AuditView($"zoom={z} orbit={a}"));
+                }
+            }
+            finally {QualitySettings.lodBias=bias;office.OrbitZoom(0,1);}
+            if(failures.Count!=0)throw new InvalidOperationException(string.Join("\n",failures));
+        }
+
         private IEnumerator AuditScreens()
         {
             game.SetLanguage(auditEnglish);
@@ -248,6 +269,7 @@ namespace Liandan.Shell
             AuditShot("slots","slots"); Click("back");
             while(game.ScreenId!="main") { AdvanceAudit(); yield return null; }
             AuditShot("main","main");
+            var sweep=AuditOrbit(); while(sweep.MoveNext())yield return sweep.Current;
             Click("focus:expand"); yield return null;
             AuditShot("monthly-focus","main"); Click("focus:expand");
             foreach(var side in new[]{"board","chain","team","safe","perks","fin","log"})
@@ -257,6 +279,9 @@ namespace Liandan.Shell
                 yield return null;
                 AuditShot("side-"+side,"main");
             }
+
+            Click("tab:team"); Click("recruit"); yield return null;
+            AuditShot("candidates","local"); Click("back");
 
             // Start-of-tutorial fixture uses a detached snapshot so its unlocks stay local.
             var original=game.State;
@@ -271,7 +296,8 @@ namespace Liandan.Shell
             Click("tab:cap"); Click("act:raise"); yield return null;
             AuditShot("financing","event"); Click("close");
             Click("tab:rd"); Click("act:code"); yield return null;
-            AuditShot("result","result"); Click("advance");
+            if(game.Root.Q(className:"change-notice")==null)throw new InvalidOperationException("Missing action feedback");
+            AuditShot("action-feedback","main");
             Click("side:board"); Click("ceo:openbi"); Click("talk:openbi");
             for(int i=0;i<3;i++)
             {

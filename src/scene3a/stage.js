@@ -242,7 +242,7 @@ export function createStage(container) {
 
   // ── 镜头：长焦俯拍。play 是经营视角，title 压低机位露出天际线，wizard 介于两者之间 ──
   const MODES = { play: { el: 0.6, fov: 22, zoom: 1, orbit: 0.012 }, title: { el: 0.34, fov: 28, zoom: 0.76, orbit: 0.4 }, wizard: { el: 0.5, fov: 24, zoom: 0.92, orbit: 0.3 }, end: { el: 0.45, fov: 24, zoom: 0.8, orbit: 0.35 } };
-  const tgt = new THREE.Vector3();
+  const tgt = new THREE.Vector3(), pan = new THREE.Vector3();
   function camUpdate(dt) {
     const M = MODES[st.mode] || MODES.play, L = st.frame, i = st.insets, fw = Math.max(160, st.w - i.left - i.right), fh = Math.max(160, st.h - i.top - i.bottom);
     const k = st.snap ? 1 : 1 - Math.exp(-dt * 2.6);
@@ -254,9 +254,22 @@ export function createStage(container) {
     st.azNow = az; st.dist = st.upp * st.h / (2 * Math.tan(st.fov * Math.PI / 360));
     const sh = st.shake > 0 ? st.shake * 0.5 : 0; st.shake = Math.max(0, st.shake - dt * 1.6);
     tgt.set(0, L.H * 0.3 + (st.mode === 'title' ? 5 : 0) + st.lift, 0);              // lift：多层楼里镜头跟着电梯上下
+    tgt.add(pan);
     cam.position.set(tgt.x + Math.sin(az) * Math.cos(st.el) * st.dist + (Math.random() - 0.5) * sh, tgt.y + Math.sin(st.el) * st.dist + (Math.random() - 0.5) * sh, tgt.z + Math.cos(az) * Math.cos(st.el) * st.dist);
     cam.lookAt(tgt); cam.fov = st.fov; cam.aspect = st.w / st.h; cam.near = Math.max(8, st.dist * 0.2); cam.far = 2400;
     cam.setViewOffset(st.w, st.h, -(i.left - i.right) / 2, -(i.top - i.bottom) / 2, st.w, st.h); cam.updateProjectionMatrix();
+    if (st.capture) {
+      const c = st.capture;
+      tgt.fromArray(c.target);
+      cam.position.fromArray(c.position).sub(tgt).divideScalar(c.zoom).add(tgt);
+      cam.lookAt(tgt);
+      cam.fov = c.fov; cam.near = c.near; cam.far = c.far;
+      cam.setViewOffset(st.w, st.h, (.5-c.center[0])*st.w, (c.center[1]-.5)*st.h, st.w, st.h);
+      cam.updateProjectionMatrix();
+      st.dist = cam.position.distanceTo(tgt);
+      st.azNow = Math.atan2(cam.position.x-tgt.x,cam.position.z-tgt.z);
+      st.el = Math.asin((cam.position.y-tgt.y)/st.dist);
+    }
     dome.position.copy(cam.position);
     scene.fog.near = st.dist + lerp(60, 10, st.wx[2] > 0.2 && st.weather === 'fog' ? 1 : 0); scene.fog.far = st.dist + lerp(620, 230, clamp(st.wx[0] - 0.5, 0, 0.5) * 2);
   }
@@ -266,16 +279,22 @@ export function createStage(container) {
   const pinch = () => { const [a, b] = [...touches.values()]; return Math.hypot(a.x - b.x, a.y - b.y); };
   const onDown = e => {
     touches.set(e.pointerId, { x: e.clientX, y: e.clientY }); el.setPointerCapture?.(e.pointerId);
-    drag = touches.size === 2 ? { pinch: pinch(), zoom: st.zoom } : { x: e.clientX, az: st.azUser };
+    drag = touches.size === 2 ? { pinch: pinch(), zoom: st.zoom } : { x: e.clientX, y: e.clientY, az: st.azUser, pan: e.button === 1 || e.button === 2 || e.shiftKey };
   };
   const onMove = e => {
     if (touches.has(e.pointerId)) touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
     if (!drag) return;
     if (drag.pinch && touches.size >= 2) st.zoom = clamp(drag.zoom * pinch() / Math.max(1, drag.pinch), 0.5, 2.2);
-    else if (!drag.pinch) st.azUser = clamp(drag.az - (e.clientX - drag.x) * 0.005, -1.25, 1.25);
+    else if (drag.pan) {
+      pan.addScaledVector(new THREE.Vector3().setFromMatrixColumn(cam.matrixWorld, 0), -(e.clientX - drag.x) * st.upp);
+      pan.addScaledVector(new THREE.Vector3().setFromMatrixColumn(cam.matrixWorld, 1), (e.clientY - drag.y) * st.upp);
+      pan.clampLength(0, 12); drag.x = e.clientX; drag.y = e.clientY;
+    } else if (!drag.pinch) st.azUser = clamp(drag.az - (e.clientX - drag.x) * 0.005, -1.25, 1.25);
   };
   const onUp = e => { touches.delete(e.pointerId); drag = touches.size === 1 ? (() => { const [p] = touches.values(); return { x: p.x, az: st.azUser }; })() : null; };
   const onWheel = e => { e.preventDefault(); st.zoom = clamp(st.zoom * (e.deltaY > 0 ? 0.92 : 1.08), 0.5, 2.2); };
+  const onContext = e => e.preventDefault();
+  el.addEventListener('contextmenu', onContext);
   el.addEventListener('pointerdown', onDown); el.addEventListener('pointermove', onMove); el.addEventListener('pointerup', onUp); el.addEventListener('pointercancel', onUp); el.addEventListener('wheel', onWheel, { passive: false });
   function resize() { st.w = Math.max(1, container.clientWidth); st.h = Math.max(1, container.clientHeight); buildPipeline(); }
   const ro = new ResizeObserver(() => { if (container.clientWidth !== st.w || container.clientHeight !== st.h) resize(); }); ro.observe(container); resize();
@@ -292,7 +311,7 @@ export function createStage(container) {
     tick(now);
   }
   function tick(now) {
-    const raw = (now - last) / 1000, dt = Math.max(0, Math.min(0.05, raw)), c0 = performance.now(); last = now; st.t += dt; frames++;
+    const raw = (now - last) / 1000, dt = st.capture ? 0 : Math.max(0, Math.min(0.05, raw)), c0 = performance.now(); last = now; st.t = st.capture ? 0 : st.t + dt; frames++;
     let timing = null;
     if (tq) {
       if (query && gl.getQueryParameter(query, gl.QUERY_RESULT_AVAILABLE)) { if (!gl.getParameter(tq.GPU_DISJOINT_EXT)) stats.gpu = lerp(stats.gpu, gl.getQueryParameter(query, gl.QUERY_RESULT) / 1e6, 0.2); gl.deleteQuery(query); query = null; }
@@ -350,7 +369,7 @@ export function createStage(container) {
     debug: { get composer() { return composer; }, get gtao() { return gtao; }, get dof() { return dof; }, get bloom() { return bloom; }, sun, step(dt = 1 / 60) { tick(last + dt * 1000); } },
     dispose() {
       dead = true; cancelAnimationFrame(raf); ro.disconnect();
-      el.removeEventListener('pointerdown', onDown); el.removeEventListener('pointermove', onMove); el.removeEventListener('pointerup', onUp); el.removeEventListener('pointercancel', onUp); el.removeEventListener('wheel', onWheel);
+      el.removeEventListener('contextmenu', onContext); el.removeEventListener('pointerdown', onDown); el.removeEventListener('pointermove', onMove); el.removeEventListener('pointerup', onUp); el.removeEventListener('pointercancel', onUp); el.removeEventListener('wheel', onWheel);
       composer?.dispose(); gtao?.dispose?.(); bloom?.dispose?.(); envRT?.dispose(); dropReflections(); pm.dispose(); dome.geometry.dispose(); skyMat.dispose(); sun.shadow.map?.dispose(); renderer.dispose(); el.remove();
     },
   };

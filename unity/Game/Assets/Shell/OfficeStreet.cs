@@ -26,6 +26,7 @@ namespace Liandan.Shell
             public Lane[] lanes=null!;
             public Item[] cars=null!;
             public string[] walkers=null!;
+            public Footprint[] obstacles=Array.Empty<Footprint>(),grove=Array.Empty<Footprint>();
         }
         [Serializable] public class Clip { public float[] frames=null!; }
         [Serializable] public class Delivery

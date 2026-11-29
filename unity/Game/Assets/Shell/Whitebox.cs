@@ -23,7 +23,28 @@ namespace Liandan.Shell
             var light = new GameObject("Sun").AddComponent<Light>(); light.type = LightType.Directional; light.intensity = 1.5f; light.transform.rotation = Quaternion.Euler(48,-30,0);
             if(placeFurnace && !batch && eggRows==0){
                 light.color=new Color(1,.94f,.85f);light.shadows=LightShadows.Soft;
-                var office=camera.gameObject.AddComponent<Office>();office.Initialize(camera);return camera;
+                var office=camera.gameObject.AddComponent<Office>();
+                office.Initialize(camera);
+                var args=System.Environment.GetCommandLineArgs();
+                if(System.Array.IndexOf(args,"-visual-scenes")>=0 && System.Array.IndexOf(args,"-before-office-light")>=0)return camera;
+                light.intensity=.95f;
+#if UNITY_6000_0_OR_NEWER || LIANDAN_URP
+                camera.allowHDR=true;
+                var cameraData=camera.gameObject.AddComponent<UnityEngine.Rendering.Universal.UniversalAdditionalCameraData>();
+                cameraData.renderPostProcessing=true;
+                var volume=camera.gameObject.AddComponent<UnityEngine.Rendering.Volume>();
+                volume.isGlobal=true;
+                var tone=volume.profile.Add<UnityEngine.Rendering.Universal.Tonemapping>();
+                tone.mode.Override(UnityEngine.Rendering.Universal.TonemappingMode.ACES);
+                var grade=volume.profile.Add<UnityEngine.Rendering.Universal.ColorAdjustments>();
+                grade.postExposure.Override(-.25f);
+                grade.saturation.Override(5f);
+#endif
+                RenderSettings.ambientMode=UnityEngine.Rendering.AmbientMode.Trilight;
+                RenderSettings.ambientSkyColor=new Color(.48f,.54f,.62f);
+                RenderSettings.ambientEquatorColor=new Color(.36f,.37f,.4f);
+                RenderSettings.ambientGroundColor=new Color(.24f,.21f,.19f);
+                return camera;
             }
             var material = GameShell.Required<Material>("Whitebox");
             void Block(string name, Vector3 position, Vector3 size, Color color)

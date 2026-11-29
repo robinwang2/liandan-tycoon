@@ -13,20 +13,22 @@ namespace Liandan.Shell
             var bar = Box(game.Root,"bar"); var state = game.View; var data = state.Snapshot;
             string Fixed(double value,int digits)=>Liandan.Kernel.GameState.DisplayFixed(value,digits);
             void Chip(string key,string value,Func<string> detail){if(game.Allows("chip",key))game.Hover(Label(bar,game.Text("ui.top."+key)+"\n"+value),detail);}
-            game.Picture(bar,"logo-"+(data["co"]?["logo"]??game.BrandData[state.Company.Region]![0]!["id"])+"-"+(data["co"]?["brand"]?.ToString()??"#ff6b4a").TrimStart('#'),40,40);
-            Label(bar,state.Company.Name+" · "+game.DisplayTables.Definition("STAGES")[(int)Number(data["stage"]!)]!["name"]+"\n"+state.MonthHeading());
+            var brand=Box(bar,"brand-group");
+            game.Picture(brand,"logo-"+(data["co"]?["logo"]??game.BrandData[state.Company.Region]![0]!["id"])+"-"+(data["co"]?["brand"]?.ToString()??"#ff6b4a").TrimStart('#'),40,40);
+            Label(brand,state.Company.Name+" · "+game.DisplayTables.Definition("STAGES")[(int)Number(data["stage"]!)]!["name"]+"\n"+state.MonthHeading());
             Chip("cash",state.Currency(Number(data["cash"]!)),()=>{
                 double runway=state.ReadBotValue("runway"),net=Number(state.Revenue()["total"]!)-Number(state.Costs()["total"]!);
                 string months=runway<1?game.Text("ui.top.runway.lt1"):Fixed(Math.Floor(runway),0);
                 string note=runway>=99?game.Text("ui.top.profit"):game.Text("ui.top.runway",("月数",months));
                 return game.Text("ui.top.net",("净",state.Currency(net,true)),("续航",note));
             });
+            Label(bar,game.Text("ui.top.ap") + "\n" + data["ap"]);
             double users=Number(data["users"]!),fake=Number(data["fake"]!),equity=Number(data["equity"]!);
-            Chip("users",state.UsersText(users+fake),()=>fake>.5?game.Text("ui.top.fake",("假用户",state.UsersText(fake))):game.Text("ui.top.share",("份额",Fixed(users/state.Market*100,1))));
-            Chip("equity",Fixed(equity,0)+"%",()=>game.Text(equity<game.DisplayTables.Parameter("coup.equity")?"ui.top.equity.warn":"ui.top.equity.ok"));
             Chip("val",state.Currency(state.Valuation()),()=>game.Text("ui.top.perf",("业绩",Fixed(state.Performance(),2))));
+            Chip("users",state.UsersText(users+fake),()=>fake>.5?game.Text("ui.top.fake",("假用户",state.UsersText(fake))):game.Text("ui.top.share",("份额",Fixed(users/state.Market*100,1))));
             if(game.Open("model"))Label(bar,data["model"] is JsonObject model?game.Text("ui.top.rankN",("名次",state.Rank))+"\n"+game.Text("ui.top.bench",("模型",model["name"]!), ("跑分",Liandan.Kernel.GameState.DisplayFixed(Number(model["bench"]!),1))):game.Text("ui.top.model")+"\n"+game.Text("ui.top.wrapper"));
-            Label(bar,game.Text("ui.top.ap") + "\n" + data["ap"]); game.Button(bar,"month",game.Text("ui.top.next"),game.NextCeoMonth);
+            Chip("equity",Fixed(equity,0)+"%",()=>game.Text(equity<game.DisplayTables.Parameter("coup.equity")?"ui.top.equity.warn":"ui.top.equity.ok"));
+            game.Button(bar,"month",game.Text("ui.top.next"),game.NextCeoMonth);
             game.Button(bar,"menu",game.Language.Tr("菜单"),game.OpenMenu); game.DrawFps(bar);
         }
     }
@@ -64,6 +66,11 @@ namespace Liandan.Shell
                 Label(action,item["desc"]?.ToString()??"");
                 if(!string.IsNullOrEmpty(why)) Label(action,why!,"action-reason");
             }
+            if(list.contentContainer.childCount==0)
+            {
+                Label(list,game.Text("ui.acts.none"));
+                game.Button(list,"empty:month",game.Text("ui.top.next"),game.NextCeoMonth);
+            }
         }
     }
     internal static class SidePanel
@@ -96,7 +103,7 @@ namespace Liandan.Shell
                     if(chain.ToString()=="ideo" && game.View.Snapshot["ideo"] is JsonObject story){Label(body,game.View.StoryMeters());string id=view["id"]?.ToString()??"";if(id.StartsWith("ideo_") && int.TryParse(id.Substring(5),out int step)) Label(body,game.View.StoryStrip(step,game.ScreenId!="result"));}
                 }
                 var art=Box(body,"art-row");if(view["art"] is JsonNode key)game.Picture(art,"art-"+key,0,155,"art-slot");
-                if(view["portrait"] is JsonNode portrait)game.Picture(art,"portrait-"+portrait,100,155,"portrait-slot");
+                if(view["portrait"] is JsonNode portrait)game.Avatar(art,Look.Of(portrait.ToString(),"biz"),100);
                 Label(body,view["title"]!.ToString(),"heading");
             }
             if(game.ScreenId=="result")

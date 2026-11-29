@@ -68,6 +68,7 @@ namespace Liandan.Shell
             {
                 var camera=office.view;
                 var eye=Quaternion.Euler(0,orbit,0)*new Vector3(.48f,.55f,-1).normalized;
+                camera.ResetProjectionMatrix(); camera.orthographic=true; camera.farClipPlane=2400; camera.nearClipPlane=.1f;
                 camera.orthographicSize=size;
                 camera.transform.position=target+eye*80;
                 camera.transform.LookAt(target);

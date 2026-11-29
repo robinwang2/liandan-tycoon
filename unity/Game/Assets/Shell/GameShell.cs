@@ -110,7 +110,16 @@ namespace Liandan.Shell
         internal static Label Label(VisualElement parent, string text, string style = "copy")
         { var label = new Label(text) { enableRichText = false }; label.AddToClassList(style); parent.Add(label); return label; }
         internal static ScrollView Scroll(VisualElement parent)
-        { var scroll = new ScrollView(); scroll.style.flexGrow = 1; parent.Add(scroll); return scroll; }
+        {
+            var scroll = new ScrollView();
+            bool fit=parent.ClassListContains("content-panel");
+            scroll.style.flexGrow=fit?0:1;
+            if(fit)scroll.contentContainer.RegisterCallback<GeometryChangedEvent>(e=>{
+                if(e.newRect.height>0)scroll.style.height=e.newRect.height+2;
+            });
+            parent.Add(scroll);
+            return scroll;
+        }
         internal Button Button(VisualElement parent, string id, string text, Action click, bool enabled = true, bool selected = false)
         {
             string group=id.Split(':')[0];
@@ -198,6 +207,11 @@ namespace Liandan.Shell
             else { ScreenId = "main"; PrepareTutorial(); Store.SaveGame(State); }
             Draw();
         }
+        private GameState? feedbackOwner;
+        private double feedbackMonth;
+        private string actionLine="", changeLine="";
+        private float changeUntil;
+        private string ActionHeadline => feedbackOwner==State && feedbackMonth==Number(State.Snapshot["t"]!) ? actionLine : "";
         internal void Act(string id)
         {
             double ap = Number(State.Snapshot["ap"]!);
@@ -206,7 +220,21 @@ namespace Liandan.Shell
             RecordSpentFocus(ap,"act:"+id);
             var (dialog, result) = turn.Original;
             if (id=="code" && result!=null) Cue("type");
-            if (dialog != null || result == null) Pump(dialog); else ShowResult(result);
+            if (dialog != null || result == null) { Pump(dialog); return; }
+            if(id=="raise"){ShowResult(result);return;}
+            ActionFeedback(result);
+        }
+        internal void ActionFeedback(JsonObject result)
+        {
+            var display=ResultView!;
+            feedbackOwner=State; feedbackMonth=Number(State.Snapshot["t"]!);
+            actionLine=(display["text"]??display["err"])?.ToString()??"";
+            changeLine=display["chips"] is JsonArray changes
+                ? string.Join("   ",changes.Select(c=>c!["name"]+" "+c["v"])) : "";
+            changeUntil=Time.unscaledTime+2.5f;
+            Cue(result["ok"]==null?"toast":(bool)result["ok"]!?"good":"bad");
+            if(result["chips"] is JsonArray chips && chips.Any(c=>c!["k"]?.ToString()=="cash" && (bool?)c["good"]==false))Cue("spend");
+            Pump();
         }
         internal void Choose(int index)
         {
@@ -330,6 +358,43 @@ namespace Liandan.Shell
             lastPage=page;
         }
 
+        private void DrawHud()
+        {
+            Advice=VisibleAdvice();
+            TrackSoundHints();
+            TopBar.Draw(this);
+            var body = Box(Root,"body");
+            ActionList.Draw(this,Box(body,"left"));
+            var middle=Box(body,"middle");
+            DrawBriefing(middle);
+            var stage=Box(middle,"stage");
+            if(Open("team")) SidePanel.Draw(this,Box(body,"right"));
+            DrawFooter();
+            if(ActionHeadline!="" && changeLine!="" && changeUntil>Time.unscaledTime)
+            {
+                var notice=Label(Root,changeLine,"change-notice");
+                notice.pickingMode=PickingMode.Ignore;
+                notice.schedule.Execute(()=>notice.RemoveFromHierarchy()).StartingIn((long)((changeUntil-Time.unscaledTime)*1000));
+            }
+            if(office)
+            {
+                stage.RegisterCallback<GeometryChangedEvent>(_=>FrameStage(stage));
+                int pointer=-1;
+                bool translate=false;
+                stage.RegisterCallback<PointerDownEvent>(e=>{
+                    if(pointer!=-1 || e.button<0 || e.button>2)return;
+                    pointer=e.pointerId; translate=e.button!=0 || e.shiftKey;
+                    stage.CapturePointer(pointer);
+                });
+                stage.RegisterCallback<PointerMoveEvent>(e=>{
+                    if(pointer==e.pointerId)office!.Drag(translate?e.deltaPosition:e.deltaPosition*(Screen.height/Root.layout.height),translate,Root.layout.height);
+                });
+                stage.RegisterCallback<PointerUpEvent>(e=>{if(pointer==e.pointerId)stage.ReleasePointer(pointer);});
+                stage.RegisterCallback<PointerCaptureOutEvent>(_=>pointer=-1);
+                stage.RegisterCallback<WheelEvent>(e=>{office!.Wheel(e.delta.y);e.StopPropagation();});
+            }
+        }
+
         private void DrawPage()
         {
             ClearSlotImages(); Root.Clear(); Root.EnableInClassList("english", Language.English); bubble=null; Controls.Clear(); ApplyTheme(); SyncSound();
@@ -340,17 +405,7 @@ namespace Liandan.Shell
             if (ScreenId == "main" && (bool?)State?.Snapshot["tut"]?["focusPrompt"] == true) ScreenId = "focus-prompt";
             if (ScreenId == "main")
             {
-                Advice=VisibleAdvice();
-                TrackSoundHints();
-                TopBar.Draw(this);
-                var body = Box(Root,"body");
-                ActionList.Draw(this,Box(body,"left"));
-                var middle=Box(body,"middle");
-                DrawBriefing(middle);
-                var stage=Box(middle,"stage");
-                if(Open("team")) SidePanel.Draw(this,Box(body,"right"));
-                DrawFooter();
-                if(office)stage.RegisterCallback<GeometryChangedEvent>(_=>FrameStage(stage));
+                DrawHud();
                 return;
             }
             if (ScreenId == "endingMovie")
@@ -360,7 +415,20 @@ namespace Liandan.Shell
                 slots.style.position = Position.Absolute; slots.style.left=24; slots.style.bottom=24;
                 return;
             }
-            var overlay = Box(Root, "veil"); var panel = Box(overlay, "panel");
+            bool overHud=ScreenId is "event" or "result";
+            if(overHud)
+            {
+                DrawHud();
+                foreach(var child in Root.Children())child.SetEnabled(false);
+                Controls.Clear();
+            }
+            var overlay = Box(Root, "veil");
+            if(overHud)
+            {
+                overlay.style.position=Position.Absolute;
+                overlay.style.top=overlay.style.bottom=overlay.style.left=overlay.style.right=0;
+            }
+            var panel = Box(overlay, "panel");
             if(office && ScreenId=="title")
             {
                 overlay.style.flexDirection=FlexDirection.Row;
@@ -370,7 +438,8 @@ namespace Liandan.Shell
                 stage.style.alignSelf=Align.Stretch;
                 stage.RegisterCallback<GeometryChangedEvent>(_=>FrameStage(stage));
             }
-            if (ScreenId != "title" && ScreenId != "end") panel.AddToClassList("scroll-panel");
+            if (ScreenId is "result" or "event" or "prelude" or "end" || ScreenId=="local" && scrollLocal) panel.AddToClassList("content-panel");
+            else if(ScreenId!="title") panel.AddToClassList("scroll-panel");
             bool settings=ScreenId is "event" or "result" or "end" or "wizard";
             bool saves=ScreenId is "title" or "event" or "result" or "local" or "prelude" or "end" or "focus-prompt" or "ceo-wait";
             if(settings || saves)
