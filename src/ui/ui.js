@@ -462,7 +462,7 @@ function diplomacyDetailHTML(st) {
     <div class="dip-meter-row"><span>${esc(tr('好感'))}</span><div class="bar"><i style="width:${relPct}%;background:${st.rel >= 0 ? 'var(--good)' : 'var(--bad)'}"></i></div><span class="dip-mv">${richSigned(st.rel)}</span></div>
     <div class="dip-meter-row"><span>${esc(tr('信任'))}</span><div class="bar"><i style="width:${trPct}%;background:${st.trust >= 30 ? 'var(--good)' : st.trust < 0 ? 'var(--bad)' : 'var(--gold)'}"></i></div><span class="dip-mv">${richSigned(st.trust)}</span></div>
   </div>
-  <div class="dip-opinion-box"><b>${esc(dipText('opinion'))}：</b><span>${esc(dipOpinionSentence(st))}</span>${st.invited ? ` <span class="dip-pill allied">${esc(tr('已向你发出盟约邀请'))}</span>` : ''}${st.otherPact ? `<br><small>${esc(fill(esc(tr('所属盟约：{成员} · 至{日期}')), { 成员: st.otherPact.members.join(' / '), 日期: G.dateStr(st.otherPact.until) }))}</small>` : ''}</div>
+  <div class="dip-opinion-box"><b>${uh('ceo.opinion')}：</b><span>${esc(dipOpinionSentence(st))}</span>${st.invited ? ` <span class="dip-pill allied">${esc(tr('已向你发出盟约邀请'))}</span>` : ''}${st.otherPact ? `<br><small>${esc(fill(esc(tr('所属盟约：{成员} · 至{日期}')), { 成员: st.otherPact.members.join(' / '), 日期: G.dateStr(st.otherPact.until) }))}</small>` : ''}</div>
   <h4>${esc(tr('可用外交行动'))}</h4>
   <div class="dip-actions-grid">${cards.join('')}</div>`;
 }

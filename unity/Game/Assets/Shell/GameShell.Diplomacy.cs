@@ -23,7 +23,7 @@ namespace Liandan.Shell
         private GameState? dipDemoRestore;
 
         internal bool IsCeoConnected(string id) =>
-            ceoTurn?.HasProvider(id) == true || State?.CurrentCeoMonth?["ceos"]?[id]?.On("connected") == true;
+            ceoTurn?.HasProvider(id) == true || (State?.CurrentCeoMonth?["ceos"]?[id]?["connected"] is System.Text.Json.Nodes.JsonValue connected && connected.TryGetValue<bool>(out var isConnected) && isConnected);
 
         internal bool IsCeoThinking(string id) => ceoTurn?.IsSpeaking(id) == true;
 
@@ -606,7 +606,7 @@ namespace Liandan.Shell
             DrawMeter(Language.Tr("信任"), trVal, true);
 
             var opBox = Box(pane, "dip-opinion-box");
-            Label(opBox, $"{View.DiplomacyText("opinion")}：{DipOpinionSentence(st["opinionCode"]!.ToString())}", "dip-opinion-text");
+            Label(opBox, $"{Text("ceo.opinion")}：{DipOpinionSentence(st["opinionCode"]!.ToString())}", "dip-opinion-text");
             if ((bool)st["invited"]!)
             {
                 var invPill = Label(opBox, Language.Tr("已向你发出盟约邀请"), "dip-pill");
