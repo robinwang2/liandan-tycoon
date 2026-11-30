@@ -183,7 +183,7 @@ namespace Liandan.Shell
                     }
                 }
                 if(enabled && opt["tip"] is JsonObject tip && tip.Any(pair=>pair.Value is JsonArray lines && lines.Count>0)) {
-                    var groups=tip.Select(pair=>game.Text(pair.Key=="ok"?"ui.ok":pair.Key=="fail"?"ui.fail":"ui.tip.fx")+"\n"+(pair.Value is JsonArray lines && lines.Count>0?string.Join("\n",lines.Select(line=>line![0]!.ToString())):game.Text("ui.tip.nothing")));
+                    var groups=tip.Select(pair=>game.Text(pair.Key=="ok"?"ui.ok":pair.Key=="fail"?"ui.fail":"ui.tip.fx")+"\n"+(pair.Value is JsonArray lines && lines.Count>0?string.Join("\n",lines.Select(line=>RichMarks.Wrap(line![0]!.ToString(),line[1]==null?null:(bool?)line[1]!.GetValue<bool>()))):game.Text("ui.tip.nothing")));
                     game.Hover(button,()=>string.Join("\n",groups));
                 }
             }

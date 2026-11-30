@@ -1,3 +1,4 @@
+import { richMarks } from './rich.js';
 import { getLang, setLang, onLanguage, tr } from '../i18n/index.js';
 import './ending-show.css';
 import { beginEndingJournal, endingCard, endingPhase } from '../game/ending-show.js';
@@ -553,10 +554,10 @@ function render() {
   if (crisisEl) crisisEl.className = `crisis-edge${lv ? ' lv' + lv : ''}${V.theme ? ' ' + V.theme : ''}`;
   if (lv >= 2 && (V.crisis || 0) < 2) sfx('alarm');
   V.crisis = lv;
-  ui.innerHTML = V.screen === 'title' ? title() : V.screen === 'wizard' ? wizard() : V.screen === 'meta' ? metaScreen()
+  ui.innerHTML = richMarks(V.screen === 'title' ? title() : V.screen === 'wizard' ? wizard() : V.screen === 'meta' ? metaScreen()
     : V.screen === 'settlementError' ? `<section class="endc panel"><h1>${esc(ENDINGS[S.over.id].name)}</h1><p>${esc(V.settlementError)}</p><button class="btn" data-a="retryEnding">${uh('ui.dlg.continue')}</button></section>`
     : V.screen === 'play' ? topbar() + emblemHTML() + leftPanel() + rightPanel() + bottom() + liftHTML() + '<div class="focus-stack">' + tutorHTML() + alertsHTML() + '</div>' + toastHTML() + popHTML() + modal()
-      : topbar() + '<div class="dim"></div>' + (V.screen === 'prelude' ? endingPrelude() : endScreen());
+      : topbar() + '<div class="dim"></div>' + (V.screen === 'prelude' ? endingPrelude() : endScreen()));
   if (V.autoProblem && V.screen === 'play') ui.insertAdjacentHTML('beforeend',`<small class="slot-warning">${uh('slots.protected')}</small>`);
   if (['play','end','prelude'].includes(V.screen) && !V.settings)
     ui.insertAdjacentHTML('beforeend', `<button class="btn sm slot-entry" data-a="slots">${uh('slots.title')}</button>`);
@@ -579,7 +580,7 @@ function syncScene() {
     office.sync({
       mode: V.screen === 'end' ? 'end' : 'play', t: S.t, region: S.co.region, level: S.co.office, sign: playerName(S, 'coName'),
       logo: S.co.logo ? logoDataURL(S.co.logo, S.co.brand) : undefined, brand: S.co.brand, founder: { outfit: S.founder.outfit || 'turtleneck' },
-      staff: S.staff.map(e => ({ id: e.uid, role: e.role, mood: G.clamp(S.morale + (parseInt(e.uid.slice(1), 10) * 7) % 21 - 10, 0, 100) })),
+      staff: S.staff.map(e => ({ id: e.uid, role: e.role, mood: G.clamp(S.morale + (parseInt(e.uid.slice(1), 10) * 7) % 21 - 10, 0, 100), since: e.since ?? 1, quirk: e.quirk || '' })),
       racks: previewRacks ?? (S.ownModel ? G.clamp(Math.ceil(Math.log2(S.gpu / 8 + 1)), 0, 12) : 0),
       motion: !V.themeFxOff && !reducedMotion?.matches, onRackImpact, session: sceneSession,
       furnace: S.ownModel ? { heat: S.over?.id?.startsWith('agi_') ? 1 : G.clamp(G.myCap(S) / AGI_CAP, 0, 1) } : null,

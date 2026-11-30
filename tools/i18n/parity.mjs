@@ -37,7 +37,7 @@ if (!process.argv.includes('--worker')) {
     copy.flags.autoNames = 0;
     assert.equal(G.fmt(copy, '{co}|{model}'), '第一性原理|太上-1');
     const oldPlan = { msg: '🚀 第一性原理 的「登月计划」立项：大模型历3年3月前达到月收入 $123万。' };
-    assert.equal(rivalLogText(copy, oldPlan), '🚀 第一性原理 launches a Moonshot: reach Monthly revenue of $1.23M by Mar 2025.');
+    assert.equal(rivalLogText(copy, oldPlan), '🚀 第一性原理 launches a Moonshot: reach Monthly revenue of $1.23M by Mar, Year 3.');
     delete copy.flags.autoNames; // 中英切换前的旧存档：随机池里的名字也按随机名翻译
     assert.equal(G.fmt(copy, '{co}|{model}'), 'First Principles|High Sage-1');
     Object.assign(copy.co, { name: '自己起的名', modelName: '自研' }); copy.model.name = '自研-1';
@@ -62,9 +62,9 @@ if (!process.argv.includes('--worker')) {
   assert.equal(G.money({ co: { region: 'bay' } }, 123.4), getLang() === 'en' ? '$1.23M' : '$123万');
   assert.equal(G.money({ co: { region: 'sz' } }, -100000), getLang() === 'en' ? '-¥1B' : '-¥10.0亿');
   assert.equal(units('123.4万 / 2 亿'), getLang() === 'en' ? '1.23M / 200M' : '123.4万 / 2 亿');
-  assert.equal(G.dateStr(27), getLang() === 'en' ? 'Mar 2025' : '2025年3月');
-  assert.equal(G.dateStr(1), getLang() === 'en' ? 'Jan 2023' : '2023年1月');
-  assert.equal(G.dateStr(72), getLang() === 'en' ? 'Dec 2028' : '2028年12月');
+  assert.equal(G.dateStr(27), getLang() === 'en' ? 'Mar, Year 3' : '三年3月');
+  assert.equal(G.dateStr(1), getLang() === 'en' ? 'Jan, Year 1' : '元年1月');
+  assert.equal(G.dateStr(72), getLang() === 'en' ? 'Dec, Year 6' : '六年12月');
   assert.equal(tr('UNLISTED_TEST_VALUE'), 'UNLISTED_TEST_VALUE');
   const prose = new Set(['name', 'modelName', 'boss', 'model', 'desc', 'text', 'msg', 'note', 'staffName', 'title', 'label']);
   for (const [seed, setup] of setups.entries()) {

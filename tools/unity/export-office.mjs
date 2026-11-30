@@ -10,6 +10,9 @@ import { FLOOR_PLANS, TRAITS, TRACKS } from '../../src/data/defs.js';
 import { archive, canvas, transform } from './office-mesh.mjs';
 import { streetSnapshot } from './office-street.mjs';
 import { actorLibrary, deliveryClip } from './office-motion.mjs';
+import { DESK_SLOTS, DESK_TOP_Y, DESK_SEAT_DZ, TRINKET_CFG, TRINKET_POOL } from '../../src/scene3a/trinkets.js';
+// The imported Tripo desk bakes identical cups and toys into the mesh; desk trinkets now grow per employee, so use the clean web desk.
+const WEB_ONLY=new Set(['desk_set']);
 
 const assets=process.argv[2]?path.resolve(process.argv[2],'Assets'):fileURLToPath(new URL('../../unity/Game/Assets/',import.meta.url));
 const folder=path.join(assets,'StreamingAssets/office'), store=archive(folder);
@@ -43,6 +46,7 @@ for(const file of (fs.existsSync(stockPath)?fs.readdirSync(stockPath,{recursive:
   const batch=/^(?:B|Batch)(\d+)\//.exec(match[1]);
   if(!batch || !fs.existsSync(path.join(assets,'Shell/Resources',
     batch[1]==='1'?'PropPolicy.json':`PropPolicyBatch${batch[1]}.json`)))continue;
+  if(WEB_ONLY.has(match[2]))continue;
   source.set(match[2],match[1]);
   if(!policies.has(batch[1])){
     const filename=batch[1]==='1'?'PropPolicy.json':`PropPolicyBatch${batch[1]}.json`;
@@ -159,7 +163,13 @@ for(const region of ['sz','bay'])for(let level=1;level<=8;level++){
   console.log(region,level,layouts.length+' layouts');
 }
 await Promise.all(store.pending);
-const catalog={version:6,layouts,pivots,bindings,actorModels,traffic:[...streets.values()].map(s=>s.motion),
+// Desk trinket templates: one model per pool prop and seed (0..4), placed per employee by OfficeTrinkets.cs.
+const trinketModels=[];
+for(const prop of [...new Set(TRINKET_POOL.map(item=>item.prop))])for(let seed=0;seed<5;seed++)trinketModels.push({key:prop+":"+seed,model:variant(prop,{seed})});
+await Promise.all(store.pending);
+const trinkets={cfg:TRINKET_CFG,pool:TRINKET_POOL.map(item=>({id:item.id,prop:item.prop,scale:Number(item.scale)||1,weight:Number(item.weight)||0,region:item.region||"",track:item.track||"",quirk:item.quirk||"",yaw:Number(item.yaw)||0})),
+  slots:DESK_SLOTS.flatMap(s=>[s.x,s.z]),topY:DESK_TOP_Y,seatDz:DESK_SEAT_DZ,models:trinketModels};
+const catalog={version:6,trinkets,layouts,pivots,bindings,actorModels,traffic:[...streets.values()].map(s=>s.motion),
   deliveries:[...deliveries.values()],models:[...store.models.values()],materials:[...store.materials.values()]};
 fs.writeFileSync(path.join(folder,'layouts.tmp'),JSON.stringify(catalog));fs.renameSync(path.join(folder,'layouts.tmp'),path.join(folder,'layouts.json'));
 for(const file of fs.readdirSync(folder)){const match=/^([a-f0-9]{32})\.(mesh\.gz|png)$/.exec(file);if(match&&!(match[2]==='png'?store.images:store.meshes).has(match[1]))fs.unlinkSync(path.join(folder,file));}

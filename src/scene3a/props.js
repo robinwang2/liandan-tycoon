@@ -845,30 +845,6 @@ function desk(k, g, o, standing = false) {
   for (let row = 0; row < 4; row++) for (let col = 0; col < 12; col++) k.box(0.025, 0.006, 0.023, keyboard, g, -0.107 + col * 0.032, top + 0.023, -0.245 + row * 0.03, { r: 0.002 });
   k.box(0.18, 0.003, 0.2, material(k, '#34464d', 'fabric'), g, 0.42, top + 0.003, -0.18);
   oval(k, g, C.white, 0.42, top + 0.022, -0.17, 0.032, 0.022, 0.05);
-  cup(k, g, -0.59, top, -0.22, material(k, brand(o), 'plastic', 0.18, 0, { clear: 0.6 }), 0.65);
-  if (mode === 0) { const p = k.group(g, 0.57, top, 0.2); p.scale.setScalar(0.25); PROPS.plant_small.build(k, o).children.slice().forEach(c => p.add(c)); }
-  if (mode === 1) {
-    k.torus(0.065, 0.012, C.black, g, 0.59, top + 0.016, -0.1, { rx: Math.PI / 2, arc: Math.PI * 1.6 });
-    for (const x of [0.53, 0.65]) k.box(0.03, 0.035, 0.055, C.dark, g, x, top + 0.02, -0.065);
-  }
-  if (mode === 2) { k.cyl(0.025, 0.025, 0.12, material(k, brand(o), 'metal', 0.3, 0.7), g, 0.59, top + 0.06, 0.19); k.cyl(0.023, 0.023, 0.006, C.metal, g, 0.59, top + 0.123, 0.19); }
-  k.box(0.11, 0.002, 0.09, material(k, C.yellow, 'paper'), g, -0.58, top + 0.004, 0.03, { ry: 0.2 });
-  if ((o.seed | 0) & 1) {
-    const toy = k.group(g, 0.62, top, -0.22);
-    k.cyl(0.042, 0.045, 0.012, C.dark, toy, 0, 0.006, 0);
-    k.box(0.045, 0.06, 0.035, brand(o), toy, 0, 0.044, 0, { r: 0.012 });
-    k.box(0.065, 0.045, 0.045, C.white, toy, 0, 0.095, 0, { r: 0.014 });
-    for (const dx of [-0.018, 0.018]) k.ball(0.006, C.black, toy, dx, 0.096, -0.023, { seg: 8 });
-    bar(k, toy, C.metal, [0, 0.115, 0], [0, 0.14, 0], 0.004);
-    k.ball(0.008, brand(o), toy, 0, 0.14, 0, { seg: 8 });
-  }
-  if ((o.seed | 0) & 2) {
-    const carton = material(k, '#c4a274', 'paper', 0.92);
-    k.box(0.19, 0.045, 0.14, carton, g, -0.58, top + 0.027, 0.03, { r: 0.009 });
-    k.box(0.2, 0.009, 0.15, carton, g, -0.58, top + 0.055, 0.03, { r: 0.005 });
-    k.box(0.035, 0.002, 0.151, C.red, g, -0.58, top + 0.061, 0.03, { r: 0 });
-    for (const dx of [-0.01, 0.01]) k.box(0.004, 0.004, 0.2, C.paleWood, g, -0.53 + dx, top + 0.065, 0.03, { ry: 0.25, r: 0 });
-  }
   if (!standing) { k.box(0.18, 0.37, 0.34, C.black, g, 0.46, 0.21, 0.1); grille(k, g, 0.46, 0.24, 0.276, 0.13, 0.23, 9); k.ball(0.009, lit(k, brand(o)), g, 0.49, 0.36, 0.284); }
   else { k.box(0.12, 0.024, 0.04, C.black, g, 0.55, top - 0.048, -0.32); labelLines(k, g, 0.55, top - 0.045, -0.296, 0.06, 1, C.white); }
 }
@@ -2622,6 +2598,39 @@ PROPS.film_set = prop([1.9, 1.3, 2], (k, g) => {
   k.box(.35, .24, .025, C.black, slate, 0, 0, 0);
   for (let i = 0; i < 6; i++) k.box(.05, .035, .005, i % 2 ? C.black : C.white, slate, -.145 + i * .058, .091, .017, { rz: -.15 });
   labelLines(k, slate, 0, .03, .016, .25, 5, C.white);
+});
+PROPS.desk_mug = prop([.14, .12, .13], (k, g, o) => {
+  const palette = [C.white, C.teal, C.yellow, C.orange, C.blue];
+  const color = o.seed ? palette[(o.seed >>> 0) % palette.length] : brand(o, C.white);
+  cup(k, g, -.026, 0, 0, material(k, color, 'paint', .18, 0, { clear: .65 }), .72);
+});
+PROPS.desk_figure = prop([.11, .11, .17], (k, g, o) => {
+  const accent = colors[(o.seed >>> 0) % colors.length] || brand(o);
+  k.cyl(.045, .048, .014, C.dark, g, 0, .007, 0);
+  k.box(.05, .064, .038, accent, g, 0, .046, 0, { r: .012 });
+  for (const sx of [-1, 1]) k.box(.016, .046, .018, accent, g, sx * .034, .048, 0, { r: .006 });
+  k.box(.072, .05, .052, C.white, g, 0, .104, 0, { r: .015 });
+  k.box(.054, .018, .006, C.black, g, 0, .106, .025, { r: .003 });
+  for (const dx of [-.016, .016]) k.ball(.006, lit(k, C.teal), g, dx, .106, .028, { seg: 8 });
+  bar(k, g, C.metal, [0, .128, 0], [0, .156, 0], .004);
+  k.ball(.01, accent, g, 0, .16, 0, { seg: 8 });
+});
+PROPS.desk_trophy = prop([.16, .12, .16], (k, g) => {
+  trophy(k, g, 0, 0, 0, .36);
+});
+PROPS.desk_books = prop([.16, .13, .1], (k, g, o) => {
+  const s = (o.seed >>> 0) % colors.length;
+  k.box(.145, .028, .11, material(k, colors[s], 'paper'), g, 0, .014, 0, { r: .004 });
+  k.box(.135, .026, .102, material(k, colors[(s + 1) % colors.length], 'paper'), g, -.003, .041, .002, { ry: .12, r: .004 });
+  k.box(.125, .024, .095, material(k, colors[(s + 2) % colors.length], 'paper'), g, .004, .066, -.002, { ry: -.15, r: .004 });
+  k.box(.055, .004, .055, material(k, C.yellow, 'paper'), g, .01, .08, .005, { ry: .25, r: 0 });
+});
+PROPS.desk_thermos = prop([.08, .08, .19], (k, g, o) => {
+  const tint = [C.teal, C.blue, C.red, C.dark, C.orange][(o.seed >>> 0) % 5];
+  k.cyl(.032, .033, .012, C.dark, g, 0, .006, 0);
+  k.cyl(.032, .032, .135, material(k, tint, 'metal', .28, .72), g, 0, .0795, 0);
+  k.cyl(.027, .032, .012, C.metal, g, 0, .153, 0);
+  k.cyl(.026, .027, .028, C.black, g, 0, .173, 0);
 });
 // Public metadata helps galleries and diagnostics without changing the interface.
 const roofNames = new Set(['ac_unit', 'water_tank', 'water_tower_wood', 'roof_vent', 'roof_hvac', 'solar_array', 'sat_dish', 'antenna_mast', 'roof_garden', 'helipad', 'laundry_line']);

@@ -153,7 +153,12 @@ namespace Liandan.Shell
         internal static VisualElement Box(VisualElement parent, string style)
         { var box = new VisualElement(); box.AddToClassList(style); parent.Add(box); return box; }
         internal static Label Label(VisualElement parent, string text, string style = "copy")
-        { var label = new Label(text) { enableRichText = false }; label.AddToClassList(style); parent.Add(label); return label; }
+        {
+            // Table rich-text markers [好:+10] [坏:-7] [中:...]: same rule as src/ui/rich.js, see docs/rich-text.md.
+            bool rich = RichMarks.Has(text);
+            var label = new Label(rich ? RichMarks.ToUnity(text) : text) { enableRichText = rich };
+            label.AddToClassList(style); parent.Add(label); return label;
+        }
         internal static ScrollView Scroll(VisualElement parent)
         {
             var scroll = new ScrollView(ScrollViewMode.Vertical);
@@ -324,6 +329,8 @@ namespace Liandan.Shell
                 var members=snapshot["staff"]!.AsArray();
                 var roles=members.Select(row=>row!["role"]!.ToString()).ToArray();
                 var ids=members.Select(row=>row!["uid"]!.ToString()).ToArray();
+                var since=members.Select(row=>row!["since"]==null?1:(int)Number(row!["since"]!)).ToArray();
+                var quirks=members.Select(row=>row!["quirk"]?.ToString()??"").ToArray();
                 float morale=(float)Number(snapshot["morale"]!);
                 var moods=ids.Select(id=>int.TryParse(id.AsSpan(1),out int n)?Mathf.Clamp(morale+n*7%21-10,0,100):morale).ToArray();
                 bool fullLoad=snapshot["over"]?["id"]?.ToString() is "agi_good" or "agi_bad";
@@ -337,7 +344,7 @@ namespace Liandan.Shell
                 office!.Show(State.Company.Region,level,district,State.Company.Track,shownFloor,racks,roles,own,
                     ids:ids,moods:moods,heat:heat,outfit:snapshot["founder"]?["outfit"]?.ToString()??"turtleneck",session:State,
                     animateRacks:ScreenId!="end" && !SuppressThemeFx && Pref("themefx",1)!=0,
-                    endingView:ScreenId=="end",month:month,nightPolicy:nightPolicy,alert:cashAlert);
+                    endingView:ScreenId=="end",month:month,nightPolicy:nightPolicy,alert:cashAlert,since:since,quirks:quirks);
                 if(officeRelease && own)office.PlayRelease();
             }
             officeRelease=false;

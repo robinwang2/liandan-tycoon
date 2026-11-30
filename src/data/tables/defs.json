@@ -711,7 +711,7 @@
   {"id":"t_rich","name":"解锁经历：家里有矿","cost":3,"trait":"rich"},
   {"id":"t_quant","name":"解锁经历：量化交易员","cost":4,"trait":"quant"},
   {"id":"t_gambler","name":"解锁怪癖：赌徒","cost":4,"trait":"gambler"},
-  {"id":"m_cash","name":"老妈的私房钱：开局资金 +{meta.cash}","cost":2},
+  {"id":"m_cash","name":"老妈的私房钱：开局资金 [好:+{meta.cash}]","cost":2},
   {"id":"m_gpu","name":"祖传矿卡：开局显卡配额 {meta.gpu:增}","cost":3},
   {"id":"m_point","name":"天赋异禀：开局属性点 +{meta.attrPoint}","cost":5},
   {"id":"m_point2","name":"天赋异禀 II：开局属性点再 +{meta.attrPoint}","cost":8,"need":"m_point"},

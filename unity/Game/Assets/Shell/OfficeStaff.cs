@@ -216,6 +216,9 @@ namespace Liandan.Shell
             public readonly string Id,Group;
             public readonly int Slot;
             public bool Tired;
+            public Vector3 HomePosition=>home;
+            public bool IsSeated=>seated;
+            public bool IsBoss=>boss;
             public readonly Transform Root;
             public readonly Chair? AssignedChair;
             public Transform? AssignedDesk => AssignedChair?.Desk;
