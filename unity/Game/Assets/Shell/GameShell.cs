@@ -190,7 +190,7 @@ namespace Liandan.Shell
             var button = new Button(Press) { name = id, text = rich ? RichMarks.ToUnity(text) : text, enableRichText = rich }; parent.Add(button); button.SetEnabled(enabled);
             if (enabled && (group is "option" or "act" or "tab" or "side" or "settings-tab" or "advance" || ScreenId=="title" || ScreenId=="local" && group=="confirm"))
                 button.RegisterCallback<PointerEnterEvent>(_=>Cue("hover"));
-            if (selected) button.AddToClassList("selected"); if (enabled) Controls.Add(id, Press);
+            if (selected) button.AddToClassList("selected"); if (enabled) Controls[id] = Press;  // a modal may repeat an id the HUD behind it already uses (e.g. "slots"); the topmost wins
             return button;
         }
         internal void IconButton(VisualElement parent,string id,string icon,string caption,Action click,bool selected=false)
@@ -287,7 +287,7 @@ namespace Liandan.Shell
             }
             anchor.RegisterCallback<PointerEnterEvent>(_=>{if(auditDriver==null) Show();}); anchor.RegisterCallback<PointerLeaveEvent>(_=>Hide());
             if(anchor is Button){anchor.RegisterCallback<FocusInEvent>(_=>Show());anchor.RegisterCallback<FocusOutEvent>(_=>Hide());}
-            if(id!=null) Controls.Add(id,Show);
+            if(id!=null) Controls[id]=Show;
         }
         internal void NewWizard() { Wizard = new Wizard(this); ScreenId = "wizard"; Draw(); }
         internal void Begin(JsonObject setup)
