@@ -41,7 +41,7 @@ namespace Liandan.Shell
                 string note=data["sprint"] is JsonNode sprint?Text("ui.w.dev",("功能",DisplayTables.Feature(sprint["id"]!.ToString())["name"]!),("进度",Fixed(100*Number(sprint["done"]!)/Number(sprint["need"]!),0))):Text(!idle?"ui.w.allDone":now?"ui.w.idle":"ui.w.idleLater");
                 Widget("product",track["icon"]!.ToString(),Text("ui.w.product",("赛道",track["name"]!),("体验",Fixed(Number(data["quality"]!),0))),
                     "",note,()=>{if(now)Act("sprint");else{Tab="rd";Draw();}},idle);}
-            var projects=data["projects"]!.AsArray();if(projects.Count>0){var project=projects[0]!;Button(line,"station:project",Text("ui.w.proj",("个数",projects.Count))+"\n"+project["name"]+" "+Fixed(100*Number(project["done"]!)/Number(project["need"]!),0)+"%",()=>{Side="chain";Draw();});}
+            var projects=data["projects"]!.AsArray();if(projects.Count>0){var project=projects[0]!;Widget("project","📌",Text("ui.w.proj",("个数",projects.Count)),"",project["name"]+" "+Fixed(100*Number(project["done"]!)/Number(project["need"]!),0)+"%",()=>{Side="chain";Draw();},true);}
             var headlines=new[]{ActionHeadline}.Where(text=>text.Length>0).Concat(data["log"]!.AsArray().Take(3).Select(row=>Language.HistoryDates(row!["msg"]!.ToString()))).Take(3).ToArray();
             var ticker=Label(footer,headlines.FirstOrDefault()??"","ticker");
             if(headlines.Length>1)
@@ -50,9 +50,30 @@ namespace Liandan.Shell
                 ticker.schedule.Execute(()=>ticker.text=headlines[++index%headlines.Length]).Every(5000).StartingIn(5000);
             }
             Hover(ticker,()=>string.Join("\n",headlines));
-            int office=(int)View.Company.Office;if(floorOffice!=office){floorOffice=office;floor=-1;}if(DisplayTables.Definition("FLOOR_PLANS")[office.ToString()] is JsonArray plan){line=Box(footer,"row");line.SendToBack();Picture(line,"icon-building",24,24);void Go(int target){MoveFloor(target,plan.Count);Draw();}Button(line,"floor:all",Text("ui.lift.all"),()=>Go(-1),true,floor<0);
+            int office=(int)View.Company.Office;if(floorOffice!=office){floorOffice=office;floor=-1;}if(DisplayTables.Definition("FLOOR_PLANS")[office.ToString()] is JsonArray plan){
+                var lift=Box(middle,"lift-panel");
+                var lcd=Box(lift,"lift-lcd");
+                Label(lcd,"●","lift-arr");
+                Label(lcd,floor<0||floor>=plan.Count?Text("ui.lift.lcd"):(floor+1)+"F","lift-lcd-num");
+                void Go(int target){MoveFloor(target,plan.Count);Draw();}
+                var allBtn=Button(lift,"floor:all",Text("ui.lift.all"),()=>Go(-1),true,floor<0);
+                allBtn.AddToClassList("lift-btn");
+                allBtn.AddToClassList("lift-all");
+                Picture(allBtn,"icon-building",15,15);
+                allBtn.tooltip=Text("ui.lift.all.tip");
                 var depts=DisplayTables.Definition("DEPTS");int[] counts=new int[plan.Count];foreach(var person in View.Staff){int index=Array.FindIndex(plan.ToArray(),row=>row!.AsArray().Any(role=>role!.ToString()==person.Role));counts[Math.Max(0,index)]++;}
-                int boss=Array.FindIndex(plan.ToArray(),row=>row!.AsArray().Any(role=>role!.ToString()=="ceo"));for(int index=plan.Count-1;index>=0;index--){int target=index;var roles=plan[index]!.AsArray();Button(line,"floor:"+index,(index+1)+"F "+string.Join("·",roles.Select(role=>depts[role!.ToString()]!["short"]))+(index==(boss<0?plan.Count-1:boss)?" ★":"")+"  "+counts[index],()=>Go(target),true,floor==index);}}
+                int boss=Array.FindIndex(plan.ToArray(),row=>row!.AsArray().Any(role=>role!.ToString()=="ceo"));
+                for(int index=plan.Count-1;index>=0;index--){
+                    int target=index;var roles=plan[index]!.AsArray();
+                    var fb=Button(lift,"floor:"+index,"",()=>Go(target),true,floor==index);
+                    fb.AddToClassList("lift-btn");
+                    Label(fb,(index+1)+"F","lift-f").pickingMode=PickingMode.Ignore;
+                    Label(fb,string.Join("·",roles.Select(role=>depts[role!.ToString()]!["short"])),"lift-depts").pickingMode=PickingMode.Ignore;
+                    string countText=(index==(boss<0?plan.Count-1:boss)?"👑":"")+(counts[index]>0?counts[index].ToString():"");
+                    Label(fb,countText,"lift-count").pickingMode=PickingMode.Ignore;
+                    fb.tooltip=Text("ui.lift.floor.tip",("部门",string.Join(Text("ui.sep"),roles.Select(role=>depts[role!.ToString()]!["name"]))));
+                }
+            }
         }
     }
 }

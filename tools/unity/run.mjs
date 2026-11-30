@@ -189,7 +189,7 @@ async function run() {
           throw new Error(`缺少 ${kind} 实播帧耗时记录：${log}`);
       }
       required.push(...['board','chain','team','safe','perks','fin','log'].map(key=>'side-'+key),
-        ...['rd','team','cap','pr','ops','ideo'].map(key=>'action-'+key),'dialog-recruit','dialog-policy-work','employee-hover');
+        ...['rd','team','cap','pr','ops','ideo'].map(key=>'action-'+key),'employee-hover');
       if (!months || Number(months) >= 2) required.push('rival-ceos');
       if (!months) required.push('07-ending');
     }

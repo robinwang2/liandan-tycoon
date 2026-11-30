@@ -250,14 +250,39 @@ namespace Liandan.Shell
             SetPref("language", english ? 1 : 0);
             Draw();
         }
-        private void DrawMenu(VisualElement panel){Label(panel,Text("ui.menu.title"),"heading");var slot=State==null?Store.Inspect(0):null;
-            Button(panel,"resume",Language.Tr("继续"),()=>{if(State!=null)Page("main");else LoadSlot(slot!);},State!=null || slot?.State!=null);
-            Button(panel,"new",Text("ui.title.new"),NewWizard); Button(panel,"meta",Text("ui.meta.shop"),()=>{metaReturn="menu";Page("meta");}); Button(panel,"ach",Text("ui.meta.ach"),()=>Page("ach"));Button(panel,"ends",Text("ui.meta.ends"),()=>Page("ends"));
-            Button(panel,"settings",Text("ui.set.h"),OpenSettings);Button(panel,"title",Text("ui.end.title"),Title);Button(panel,"quit",Language.Tr("退出游戏"),()=>Application.Quit());}
-        private void DrawCatalogue(VisualElement panel){var ends=ScreenId=="ends";var catalogue=DisplayTables.Definition(ends?"ENDINGS":"ACHIEVEMENTS").AsObject();var known=Meta[ScreenId]!.AsObject();Label(panel,Text("ui.meta."+ScreenId)+"   "+known.Count+" / "+catalogue.Count,"heading");var body=Scroll(panel);
-            foreach(var pair in catalogue){bool unlocked=known.ContainsKey(pair.Key);var row=pair.Value!;
-                Label(body,ends&&!unlocked?Text("ui.meta.unknown"):(unlocked?row["icon"]?.ToString():"🔒")+"  "+row["name"]+"   "+(ends?Text("ui.meta.endCount",("次数",known[pair.Key]!)):row["desc"]?.ToString()));}
-            Button(panel,"back",Text("ui.back"),OpenMenu);}
+        private void DrawMenu(VisualElement panel)
+        {
+            var slot = State == null ? Store.Inspect(0) : null;
+            bool muted = Pref("mute", 0) != 0;
+            Action close = () => Page(State == null ? "title" : "main");
+            var options = new List<(string id, string label, string? hint, Action click, bool enabled)>
+            {
+                ("resume", Language.Tr("继续"), null, () => { if (State != null) Page("main"); else LoadSlot(slot!); }, State != null || slot?.State != null),
+                ("new", Text("ui.title.new"), null, NewWizard, true),
+                ("slots", Text("slots.title"), null, OpenSlots, true),
+                ("settings", Text("ui.set.h"), null, OpenSettings, true),
+                ("mute", Text(muted ? "ui.menu.unmute" : "ui.menu.mute"), null, () => { SetPref("mute", muted ? 0 : 1); ApplyVolume(); Draw(); }, true),
+                ("meta", Text("ui.meta.shop"), null, () => { metaReturn = "menu"; Page("meta"); }, true),
+                ("ach", Text("ui.meta.ach"), null, () => Page("ach"), true),
+                ("ends", Text("ui.meta.ends"), null, () => Page("ends"), true),
+                ("title", Text("ui.end.title"), null, () => { if (State != null) Store.SaveGame(State); Title(); }, true),
+                ("quit", Language.Tr("退出游戏"), null, () => Application.Quit(), true),
+            };
+            DrawPdxLocal(panel, "sys", Text("ui.menu.icon") + " " + Text("ui.menu.title"), Text("ui.menu.text"), options, true, "close", close);
+        }
+        private void DrawCatalogue(VisualElement panel)
+        {
+            var ends = ScreenId == "ends";
+            var catalogue = DisplayTables.Definition(ends ? "ENDINGS" : "ACHIEVEMENTS").AsObject();
+            var known = Meta[ScreenId]!.AsObject();
+            var head = Box(panel, "catalogue-header");
+            Label(head, Text("ui.meta." + ScreenId), "heading");
+            Label(head, known.Count + " / " + catalogue.Count, "catalogue-count");
+            var body = Scroll(panel);
+            DrawGalPills(body, ScreenId, showAll: true);
+            var foot = Box(panel, "modal-footer");
+            Button(foot, "back", Text("ui.back"), OpenMenu).AddToClassList("modal-back-btn");
+        }
         private void DrawSettings(VisualElement panel)
         {
             gpuInfoLabel = null;

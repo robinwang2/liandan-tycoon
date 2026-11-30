@@ -110,7 +110,42 @@ namespace Liandan.Shell
         {
             if (ScreenId=="main" && ceoOwner==State && ceoTurn?.Capture()==true) Store.SaveGame(State);
         }
-        internal async void NextCeoMonth()
+        internal bool HasAutoplayDriver => Environment.GetCommandLineArgs().Contains("-autoplay");
+        internal void OpenNextConfirm()
+        {
+            double ap = Number(State.Snapshot["ap"]!);
+            int sugCount = (int)Tables.Parameter("ui.nextSug");
+            var options = new List<(string id, string label, string? hint, Action click, bool enabled)>();
+            if (Advice.Count > 0)
+            {
+                foreach (var row in Advice)
+                {
+                    if (options.Count >= sugCount) break;
+                    string? actId = row!["act"]?.ToString();
+                    if (string.IsNullOrEmpty(actId) || row["later"]?.GetValue<bool>() == true) continue;
+                    if (View.ActionState(actId!)["why"] != null) continue;
+                    string label = Text("ui.next.go", ("行动", View.ActName(actId!)));
+                    string? hint = row["title"]?.ToString();
+                    string chosen = actId!;
+                    options.Add(("next:act:" + chosen, label, hint, () => { ScreenId = "main"; Act(chosen); }, true));
+                }
+            }
+            string bodyText = Text("ui.next.text", ("行动点", ap)) + (options.Count > 0 ? Text("ui.next.sug") : "");
+            options.Add(("next:ok", Text("ui.next.ok"), null, () => { ScreenId = "main"; AdvanceMonthCore(); }, true));
+            options.Add(("back", Text("ui.next.no"), null, CloseLocal, true));
+            Local("next-confirm", parent => DrawPdxLocal(parent, "sys", Text("ui.next.icon") + " " + Text("ui.next.title"), bodyText, options, true, "back", CloseLocal), scroll: false, footerBack: false);
+        }
+        internal void NextCeoMonth()
+        {
+            if (ScreenId != "main") return;
+            if (!HasAutoplayDriver && Number(State.Snapshot["ap"]!) > 0 && Number(State.Snapshot["t"]!) > 1)
+            {
+                OpenNextConfirm();
+                return;
+            }
+            AdvanceMonthCore();
+        }
+        internal async void AdvanceMonthCore()
         {
             if (ScreenId!="main") return;
             EnsureCeoTurn();
@@ -119,7 +154,7 @@ namespace Liandan.Shell
             await session.Finish(TimeSpan.FromSeconds(WaitSeconds));
             if (ceoTurn!=session) return;
             live?.Settled(ceoMonth,session.Timeouts);
-            if (State.Snapshot["over"]==null) Cue("toast");
+            if (State.Snapshot["over"]==null) { Cue("toast"); TriggerMonthToast(); }
             bool viewingSlots = ScreenId=="slots" && slotReturn=="ceo-wait";
             Pump();
             if (viewingSlots) OpenSlots();
@@ -183,7 +218,9 @@ namespace Liandan.Shell
                     ceoTurn?.Bind(id,ProviderFor(k)); SaveAiSettings();
                 });
             }
-            Label(panel,aiStatus); Button(panel,"back",Text("ui.back"),()=>Page("settings"));
+            if(aiStatus != "") Label(panel,aiStatus,"slot-status");
+            var aiFoot=Box(panel,"modal-footer");
+            Button(aiFoot,"back",Text("ui.back"),()=>Page("settings")).AddToClassList("modal-back-btn");
         }
 
         async void TestCeo(string key)
