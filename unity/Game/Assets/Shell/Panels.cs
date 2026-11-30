@@ -295,7 +295,7 @@ namespace Liandan.Shell
             var statItems=new[]{
                 ("alive",game.Text("ui.end.months",("月数",months))),
                 ("val",game.View.Currency(Number(over["val"]!))),
-                ("equity",GameState.DisplayFixed(Number(data["equity"]!),0)+"%"),
+                ("equity",Liandan.Kernel.GameState.DisplayFixed(Number(data["equity"]!),0)+"%"),
                 ("users",game.View.UsersText(Number(statsData["maxUsers"]!))),
                 ("raised",game.View.Currency(Number(statsData["raised"]!))),
                 ("events",statsData["events"]!.ToString()),
