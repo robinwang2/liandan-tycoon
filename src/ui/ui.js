@@ -9,7 +9,7 @@ import { unmark } from '../game/save-slots.js';
 import { dialogView, restoreDialog } from './dialog-view.js';
 // 《大模型大亨》界面层：DOM 浮层，负责渲染、接收点击、调度引擎和 3D 场景。
 import * as G from '../game/engine.js';
-import { diplomaticMenu, diplomacyLines, executeDiplomacy, dipText, treatyDurations } from '../game/diplomacy.js';
+import { diplomaticMenu, diplomacyLines, executeDiplomacy, dipText, describe, treatyDurations, treatyOptions, diplomacyRule, diplomacyOverview, diplomacyGraph, diplomacyTargetState, diplomacyBottomData } from '../game/diplomacy.js';
 import { rivalCeoView, rivalLogText } from '../game/rival-ceo.js';
 import * as A from '../game/actions.js';
 import './monthly-focus.css';
@@ -270,14 +270,275 @@ function chainTab() {
   }).join('');
   return (proj || `<p class="empty">${uh('ui.proj.none')}</p>`) + (logs ? `<h4>${uh('ui.chain.log')}</h4>${logs}` : '');
 }
+function dipWhyText(code, st) {
+  switch (code) {
+    case 'over': return tr('对局已结束');
+    case 'notStarted': return fill(esc(tr('需至{日期}开启外交')), { 日期: G.dateStr(st.dipStart) });
+    case 'usedThisMonth': return tr('本月外交行动已用完');
+    case 'hostile': return tr('敌对时拒绝谈判');
+    case 'noConsent': return tr('对方好感或信任不足');
+    case 'brokenTrust': return tr('对方曾失信或信任已破产');
+    case 'playerLowOpinion': return tr('我方对其评价过低');
+    case 'alreadyInPact': return tr('我方已有生效盟约');
+    case 'targetInPact': return tr('对方已有盟约');
+    case 'notLeader': return tr('需向盟主发起申请');
+    case 'blockadingYou': return tr('对方正在封锁我方');
+    case 'pactFull': return tr('盟约成员已达上限');
+    case 'notApproved': return tr('尚未获盟约成员同意');
+    case 'alliesDisapprove': return tr('盟友尚未全部认可');
+    case 'needAlly': return tr('需要盟友 ≥ 1');
+    case 'isAlly': return tr('对方为当前盟友');
+    case 'noEmbargoClause': return tr('当前盟约未含共同封锁条款');
+    case 'alreadyBlockading': return tr('盟约已有封锁目标');
+    case 'allyTrustLow': return tr('与盟友信任尚未达标');
+    case 'insufficientVotes': return tr('盟约投票赞成票不足');
+    case 'notBlockading': return tr('对方当前未封锁我方');
+    case 'noCash': return tr('资金不足');
+    case 'noEquity': return tr('股权不足');
+    case 'guarded': return tr('已在防护期内');
+    case 'waitRival': return tr('等待对方回应报价');
+    case 'waitNextMonth': return tr('下月才可继续出价');
+    case 'maxRounds': return tr('已达最大出价轮次');
+    case 'noPact': return tr('当前未加入盟约');
+    case 'noBlockade': return tr('当前未发起封锁');
+    default: return '';
+  }
+}
+const richSigned = n => {
+  const v = Math.round(n);
+  const s = v > 0 ? `+${v}` : String(v);
+  return v > 0 ? `[好:${s}]` : v < 0 ? `[坏:${s}]` : `[中:${s}]`;
+};
+function dipOpinionSentence(detail) {
+  switch (detail.opinionCode) {
+    case 'hostile': return tr('关系敌对，拒绝一切善意接触。');
+    case 'allied': return tr('当前盟友，彼此保持合作互信。');
+    case 'brokenTrust': return tr('曾有失信记录，信任恢复前不会再签约。');
+    case 'open': return tr('态度开放，愿意商谈结盟或停火。');
+    default: return tr('对你仍有戒心，需提高好感或信任才愿签约。');
+  }
+}
+function dipEdgeColor(status) { return status === 'allied' ? '#5fd39a' : status === 'hostile' ? '#ff7a72' : '#7b879c'; }
+function dipEdgeWidth(trustVal) { return (1.6 + G.clamp((trustVal + 30) / 130, 0, 1) * 3.8).toFixed(2); }
+function dipStatusLabel(status) { return dipText(status === 'allied' ? 'allied' : status === 'hostile' ? 'hostile' : 'neutral'); }
+
+function diplomacyGraphHTML(graph, selectedId) {
+  const cx = 220, cy = 172, rx = 154, ry = 122;
+  const coords = { player: [cx, cy] };
+  const rivals = graph.nodes.filter(n => !n.isPlayer);
+  rivals.forEach((n, i) => {
+    const rad = (-90 + i * 60) * Math.PI / 180;
+    coords[n.id] = [Math.round(cx + rx * Math.cos(rad)), Math.round(cy + ry * Math.sin(rad))];
+  });
+  const lines = graph.edges.map(e => {
+    const [x1, y1] = coords[e.a], [x2, y2] = coords[e.b];
+    const col = dipEdgeColor(e.status), w = dipEdgeWidth(e.trust);
+    let dPath;
+    if (e.dashed) {
+      const mx = (x1 + x2) / 2, my = (y1 + y2) / 2;
+      const dx = x2 - x1, dy = y2 - y1, len = Math.hypot(dx, dy) || 1;
+      const distCenter = Math.abs((cx - x1) * dy - (cy - y1) * dx) / len;
+      if (distCenter < 44) {
+        const nx = -dy / len, ny = dx / len;
+        dPath = `M${x1} ${y1} Q${Math.round(mx + nx * 56)} ${Math.round(my + ny * 56)} ${x2} ${y2}`;
+      } else {
+        dPath = `M${x1} ${y1} L${x2} ${y2}`;
+      }
+    } else {
+      dPath = `M${x1} ${y1} L${x2} ${y2}`;
+    }
+    return `<path class="dip-edge" data-ea="${e.a}" data-eb="${e.b}" d="${dPath}" stroke="${col}" stroke-width="${w}" ${e.dashed ? 'stroke-dasharray="6 5"' : ''} fill="none" stroke-linecap="round"/>`;
+  }).join('');
+  const nodesHTML = graph.nodes.map(n => {
+    const [x, y] = coords[n.id];
+    const leftPct = (x / 440 * 100).toFixed(2), topPct = (y / 344 * 100).toFixed(2);
+    const active = selectedId === n.id;
+    const badge = n.isPlayer ? tr('我方') : dipStatusLabel(n.status);
+    const icons = `${n.hostile ? `<span class="dip-ni hostile" title="${esc(dipText('hostile'))}">⚔</span>` : ''}${n.blockaded ? `<span class="dip-ni block" title="${esc(tr('被封锁'))}">🚫</span>` : ''}${n.invited ? `<span class="dip-ni inv" title="${esc(tr('已邀约'))}">✉</span>` : ''}`;
+    return `<button class="dip-node ${n.isPlayer ? 'me' : n.status} ${active ? 'on' : ''}" data-a="dipSelect:${esc(n.id)}" data-node="${esc(n.id)}" style="left:${leftPct}%;top:${topPct}%"><b>${esc(n.name)}</b><span class="dip-node-meta"><i class="dip-pill ${n.isPlayer ? 'me' : n.status}">${esc(badge)}</i>${icons}</span></button>`;
+  }).join('');
+  return `<div class="dip-graph-pane"><div class="dip-graph-wrap"><svg class="dip-svg" viewBox="0 0 440 344" preserveAspectRatio="none" aria-hidden="true">${lines}</svg>${nodesHTML}</div>
+    <div class="dip-legend"><span><i class="lg-line solid good"></i>${esc(dipText('allied'))}</span><span><i class="lg-line solid mid"></i>${esc(dipText('neutral'))}</span><span><i class="lg-line solid bad"></i>${esc(dipText('hostile'))}</span><span><i class="lg-line dash mid"></i>${esc(tr('对手间关系'))}</span><span>${esc(tr('线宽＝信任'))}</span></div></div>`;
+}
+
+function dipActionCardHTML(title, sub, cost, actionId, whyText, extraHTML = '', danger = false) {
+  const off = !!whyText || !actionId;
+  const costTag = cost > 0 ? `<span class="dip-card-cost">${esc(G.money(S, cost))}</span>` : '';
+  return `<div class="dip-act-card ${off ? 'off' : ''} ${danger ? 'danger' : ''}">
+    <div class="dip-act-head"><b>${esc(title)}</b>${costTag}</div>
+    ${sub ? `<p class="dip-act-sub">${esc(sub)}</p>` : ''}
+    ${extraHTML}
+    ${off ? `<em class="dip-act-why">${esc(whyText)}</em>` : ''}
+    <button class="btn sm ${off ? '' : 'go'}" data-a="dipExec:${esc(actionId)}" ${off ? 'disabled' : ''}>${esc(off ? tr('暂不可用') : tr('执行'))}</button>
+  </div>`;
+}
+
+function diplomacyDetailHTML(st) {
+  if (!st) return '';
+  if (st.isPlayer) {
+    const p = st.pact;
+    const cards = [];
+    if (p) {
+      cards.push(dipActionCardHTML(tr('退出当前盟约'), p.targetName ? tr('封锁期间退出将构成背刺') : p.clausesText, 0, st.leaveId, dipWhyText(st.leaveWhy, st), '', !!p.targetName));
+      if (st.tradeId) cards.push(dipActionCardHTML(fill(esc(tr('私下与{目标}交易')), { 目标: p.targetName }), tr('出卖封锁盟约换取资金（构成背刺）'), 0, st.tradeId, dipWhyText(st.tradeWhy, st), '', true));
+    }
+    for (const g of st.guards) {
+      const sub = g.guardedUntil ? fill(esc(tr('防护至{日期}')), { 日期: G.dateStr(g.guardedUntil) }) : tr('可防挖角并终止针对此人的竞价');
+      cards.push(dipActionCardHTML(fill(esc(tr('培养留任 · {人选}')), { 人选: g.name }), sub, g.trainCost, g.trainId, dipWhyText(g.trainWhy, st)));
+      cards.push(dipActionCardHTML(fill(esc(tr('股权激励 · {人选}')), { 人选: g.name }), `${sub} · -${g.equityPct}%`, 0, g.equityId, dipWhyText(g.equityWhy, st)));
+    }
+    return `<div class="dip-detail-head"><div><h3>${esc(st.name)} <span class="dip-pill me">${esc(tr('我方'))}</span></h3>
+      <p class="dip-meta-line">${p ? fill(esc(tr('当前盟约：{成员} · 至{日期}')), { 成员: p.members.map(m => m.name).join(' / '), 日期: G.dateStr(p.until) }) : esc(tr('当前未加入任何盟约'))}</p>
+      <p class="dip-meta-line">${esc(dipText('res'))} +${st.talentRes} · ${esc(dipText('biz'))} +${st.talentBiz}</p></div></div>
+      <h4>${esc(tr('可用外交行动'))}</h4>
+      <div class="dip-actions-grid">${cards.length ? cards.join('') : `<p class="empty">${esc(tr('暂无可防守的关键人物'))}</p>`}</div>`;
+  }
+  const relPct = G.clamp((st.rel + 100) / 2, 0, 100), trPct = G.clamp((st.trust + 100) / 2, 0, 100);
+  const terms = treatyDurations(), chosenDur = V.dip.duration ?? terms.default, chosenTerm = V.dip.term || 'compact', chosenMethod = V.dip.blockMethod || 'gpu';
+  const months = Array.from({ length: terms.max - terms.min + 1 }, (_, i) => terms.min + i);
+  const treaties = treatyOptions();
+  const rival = G.rivalOf(S, st.id), ceoView = rival && rivalCeoView(rival, S);
+  const cards = [];
+
+  // 1. Pact / Alliance card
+  const pa = st.pactAction;
+  if (pa.kind === 'accept') {
+    cards.push(dipActionCardHTML(tr('接受盟约邀请'), tr('接受对方发来的盟约提案'), pa.cost, pa.id, dipWhyText(pa.why, st)));
+  } else if (pa.kind === 'leave') {
+    cards.push(dipActionCardHTML(tr('退出盟约'), pa.betrays ? tr('封锁期间退出将构成背刺') : tr('和平退出当前盟约'), pa.cost, pa.id, dipWhyText(pa.why, st), '', pa.betrays));
+  } else if (pa.kind === 'approve') {
+    cards.push(dipActionCardHTML(tr('同意接纳加入'), tr('同意对方加入我方所在盟约'), pa.cost, pa.id, dipWhyText(pa.why, st)));
+  } else if (pa.kind === 'join') {
+    cards.push(dipActionCardHTML(tr('申请加入盟约'), st.otherPact ? st.otherPact.clausesText : '', pa.cost, pa.id, dipWhyText(pa.why, st)));
+  } else {
+    const selHTML = `<div class="dip-inline-ctrls">
+      <select id="dip-term" aria-label="${esc(tr('盟约条款'))}">${treaties.map(t => `<option value="${esc(t.id)}" ${t.id === chosenTerm ? 'selected' : ''}>${esc(t.label)}</option>`).join('')}</select>
+      <select id="dip-duration" aria-label="${esc(dipText('duration'))}">${months.map(m => `<option value="${m}" ${m === chosenDur ? 'selected' : ''}>${m}${esc(tr('个月'))}</option>`).join('')}</select>
+    </div>`;
+    cards.push(dipActionCardHTML(tr('提议结盟'), tr('缔结双边盟约并建立长期互信'), pa.cost, pa.id, dipWhyText(pa.why, st), selHTML));
+  }
+
+  // 2. Blockade / Trade card
+  const ba = st.blockAction;
+  if (ba.kind === 'trade') {
+    cards.push(dipActionCardHTML(tr('私下交易'), tr('背刺盟友并向封锁目标换取收益'), ba.cost, ba.id, dipWhyText(ba.why, st), '', true));
+  } else {
+    const methods = [['gpu', tr('算力')], ['eco', tr('生态')], ['press', tr('舆论')]];
+    const segHTML = `<div class="dip-method-pills">${methods.map(([id, label]) => `<button class="dip-mpill ${chosenMethod === id ? 'on' : ''}" data-a="dipBlockMethod:${id}">${esc(label)}</button>`).join('')}</div>`;
+    cards.push(dipActionCardHTML(tr('发起封锁'), dipText(chosenMethod), ba.cost, ba.id, dipWhyText(ba.why, st), segHTML));
+  }
+
+  // 3. Negotiate relief card
+  const na = st.negotiateAction;
+  cards.push(dipActionCardHTML(tr('商谈解除封锁'), tr('与对方盟主沟通以平和解除封锁'), na.cost, na.id, dipWhyText(na.why, st)));
+
+  // 4. Report monopoly card
+  const ra = st.reportAction;
+  cards.push(dipActionCardHTML(tr('举报垄断'), tr('向监管举报对方封锁联盟并施压'), ra.cost, ra.id, dipWhyText(ra.why, st)));
+
+  // 5. Bribe card (when blockading player)
+  if (st.bribeAction) {
+    const bri = st.bribeAction;
+    cards.push(dipActionCardHTML(tr('出价策反'), tr('收买该成员脱离对我方的封锁'), bri.cost, bri.id, dipWhyText(bri.why, st)));
+  }
+
+  // 6. Poach / Bid cards
+  for (const po of st.poachActions) {
+    const title = po.kind === 'poach' ? fill(esc(tr('挖角 · {人选}')), { 人选: po.personName })
+      : po.kind === 'counter' ? fill(esc(tr('反报价 · {人选}')), { 人选: po.personName })
+        : fill(esc(tr('追加报价 · {人选}')), { 人选: po.personName });
+    const sub = po.kind === 'poach'
+      ? (po.willBetray ? tr('挖角当前盟友将立刻构成背刺') : tr('挖走核心高管可提升我方能力'))
+      : fill(esc(tr('第 {回合}/{上限} 轮竞价')), { 回合: po.round, 上限: po.maxRounds });
+    cards.push(dipActionCardHTML(title, sub, po.cost, po.id, dipWhyText(po.why, st), '', !!po.willBetray));
+  }
+
+  return `<div class="dip-detail-head">${personPicture(st.id, 'biz', 60)}<div class="dip-head-info">
+    <div class="dip-head-title"><h3>${esc(st.name)}</h3><span class="dip-pill ${st.status}">${esc(dipStatusLabel(st.status))}</span>${st.blockaded ? `<span class="dip-pill hostile">${esc(tr('被封锁'))}</span>` : ''}</div>
+    <p class="dip-meta-line">${esc(st.boss)} · ${esc(st.style)} · #${st.rank} (${st.bench.toFixed(1)})</p>
+    ${ceoView ? `<p class="dip-meta-line">${esc(ceoView.recent)}</p>` : ''}
+  </div></div>
+  <div class="dip-meters">
+    <div class="dip-meter-row"><span>${esc(tr('好感'))}</span><div class="bar"><i style="width:${relPct}%;background:${st.rel >= 0 ? 'var(--good)' : 'var(--bad)'}"></i></div><span class="dip-mv">${richSigned(st.rel)}</span></div>
+    <div class="dip-meter-row"><span>${esc(tr('信任'))}</span><div class="bar"><i style="width:${trPct}%;background:${st.trust >= 30 ? 'var(--good)' : st.trust < 0 ? 'var(--bad)' : 'var(--gold)'}"></i></div><span class="dip-mv">${richSigned(st.trust)}</span></div>
+  </div>
+  <div class="dip-opinion-box"><b>${esc(dipText('opinion'))}：</b><span>${esc(dipOpinionSentence(st))}</span>${st.invited ? ` <span class="dip-pill allied">${esc(tr('已向你发出盟约邀请'))}</span>` : ''}${st.otherPact ? `<br><small>${esc(fill(esc(tr('所属盟约：{成员} · 至{日期}')), { 成员: st.otherPact.members.join(' / '), 日期: G.dateStr(st.otherPact.until) }))}</small>` : ''}</div>
+  <h4>${esc(tr('可用外交行动'))}</h4>
+  <div class="dip-actions-grid">${cards.join('')}</div>`;
+}
+
+function diplomacyBottomHTML(bot, activeTab) {
+  const tabs = [
+    ['pacts', tr('盟约'), bot.pacts.length],
+    ['blockades', tr('封锁'), bot.blockades.length],
+    ['bids', tr('挖角报价'), bot.bids.length],
+  ];
+  let rows = '';
+  if (activeTab === 'pacts') {
+    rows = bot.pacts.length ? bot.pacts.map(p => `<div class="dip-brow">
+      <b>${esc(p.members.join(' / '))}</b>
+      <span>${esc(p.clausesText)}${p.votes != null ? ` · ${esc(dipText('ballot', { 同意: p.votes, 总数: p.voters }))}` : ''}${p.targetName ? ` · ${esc(p.methodName)} → ${esc(p.targetName)}` : ''}</span>
+      <span class="dip-bdate">${esc(fill(esc(tr('至 {日期}')), { 日期: G.dateStr(p.until) }))}</span>
+    </div>`).join('') : `<p class="empty">${esc(tr('暂无生效盟约'))}</p>`;
+  } else if (activeTab === 'blockades') {
+    rows = bot.blockades.length ? bot.blockades.map(b => `<div class="dip-brow">
+      <b>${esc(b.initiators.join(' / '))} → ${esc(b.targetName)}</b>
+      <span>${esc(b.methodName)} · ${esc(fill(esc(tr('强度 {强度}')), { 强度: b.power }))}</span>
+      <span class="dip-bdate">${esc(fill(esc(tr('每成员 {金额}/月')), { 金额: G.money(S, b.monthlyCost) }))}</span>
+    </div>`).join('') : `<p class="empty">${esc(tr('当前无进行中的封锁'))}</p>`;
+  } else {
+    rows = (bot.bids.length ? bot.bids.map(b => `<div class="dip-brow">
+      <b>${esc(b.personName)}（${esc(b.toName)}）</b>
+      <span>${esc(fill(esc(tr('第 {回合}/{上限} 轮 · 最高 {金额}（{公司}） · 待 {下家} 回应')), { 回合: b.round, 上限: b.maxRounds, 金额: G.money(S, b.price), 公司: b.highName, 下家: b.nextName }))}</span>
+      ${b.canRespond ? `<button class="btn sm go" data-a="dipExec:${esc(b.actionId)}">${esc(b.isCounter ? tr('反报价') : tr('追加报价'))} ${esc(G.money(S, b.nextAmount))}</button>` : ''}
+    </div>`).join('') : `<p class="empty">${esc(tr('当前无进行中的挖角竞价'))}</p>`)
+      + (bot.people.length ? `<div class="dip-people-note">${bot.people.map(p => `<span>${esc(p.personName)} → ${esc(p.ownerName)}</span>`).join(' · ')}</div>` : '');
+  }
+  return `<div class="dip-bottom"><div class="dip-btabs">${tabs.map(([id, label, count]) => `<button class="dip-btab ${activeTab === id ? 'on' : ''}" data-a="dipTab:${id}">${esc(label)} <i>${count}</i></button>`).join('')}</div><div class="dip-blist scroll" data-sc="dip-blist">${rows}</div></div>`;
+}
+
+function diplomacyModalHTML() {
+  if (!V.dip?.open || !S) return '';
+  const ov = diplomacyOverview(S);
+  const graph = diplomacyGraph(S);
+  const target = V.dip.target || S.rivals[0]?.id || 'openbi';
+  const detail = diplomacyTargetState(S, target, V.dip.duration, V.dip.term, V.dip.blockMethod);
+  const bottomData = diplomacyBottomData(S);
+  const quotaText = !ov.unlocked && S.t < ov.dipStart
+    ? fill(esc(tr('{日期}开启外交')), { 日期: G.dateStr(ov.dipStart) })
+    : `${tr('本月可用外交行动')} ${ov.actionLeft}/1`;
+  return `<div class="veil"><section class="dip-modal panel" role="dialog" aria-modal="true" aria-label="${esc(dipText('diplomacy'))}">
+    <header class="dip-head">
+      <h2 class="dip-title">${icon('board', 20)} ${esc(dipText('diplomacy'))}</h2>
+      <span class="dip-quota ${ov.actionLeft ? 'on' : 'off'}">${esc(quotaText)}</span>
+      <span class="dip-head-spacer"></span>
+      ${langButton()}
+      <button class="x dip-close" data-a="dipClose" aria-label="${uh('ui.back')}">✕</button>
+    </header>
+    <div class="dip-main">
+      ${diplomacyGraphHTML(graph, target)}
+      <div class="dip-detail-pane scroll" data-sc="dip-detail">${diplomacyDetailHTML(detail)}</div>
+    </div>
+    ${diplomacyBottomHTML(bottomData, V.dip.tab || 'pacts')}
+  </section></div>`;
+}
+
 function rightBody() {
   if (V.rtab === 'diplomacy') {
-    const terms=treatyDurations(), duration=V.pactDuration ?? terms.default;
-    const menu=diplomaticMenu(S,'player',duration);
-    const months=Array.from({length:terms.max-terms.min+1},(_,i)=>terms.min+i);
-    const termControl=menu.some(m=>m.id.startsWith('dip/ally/')) ? `<label>${esc(dipText('duration'))} <select id="dip-duration">${months.map(n=>`<option ${n===duration?'selected':''}>${n}</option>`).join('')}</select></label>` : '';
-    const controls=menu.length ? `<select id="dip-choice" aria-label="${esc(dipText('diplomacy'))}">${menu.map(m=>`<option value="${esc(m.id)}">${esc(m.cost?dipText('price',{行动:m.name,金额:G.money(S,m.cost)}):m.name)}</option>`).join('')}</select><button class="btn sm" data-a="diplomacy">${esc(dipText('submit'))}</button>` : '';
-    return termControl+controls+diplomacyLines(S).map(line=>`<p class="note">${esc(line)}</p>`).join('');
+    const ov = diplomacyOverview(S);
+    const quotaSub = !ov.unlocked && S.t < ov.dipStart
+      ? fill(esc(tr('{日期}开启')), { 日期: G.dateStr(ov.dipStart) })
+      : ov.actionLeft ? tr('本月可用') : tr('本月已用完');
+    return `<div class="dip-entry">
+      <div class="dip-entry-head"><b>${esc(dipText('diplomacy'))}</b><span class="dip-quota ${ov.actionLeft ? 'on' : 'off'}">${ov.actionLeft}/1</span></div>
+      <div class="dip-entry-grid">
+        <div class="dip-stat"><span>${esc(tr('同盟数'))}</span><b class="${ov.alliedCount ? 'good' : ''}">${ov.alliedCount}</b></div>
+        <div class="dip-stat"><span>${esc(tr('敌对数'))}</span><b class="${ov.hostileCount ? 'bad' : ''}">${ov.hostileCount}</b></div>
+        <div class="dip-stat"><span>${esc(tr('本月行动'))}</span><b>${ov.actionLeft}/1</b></div>
+      </div>
+      <p class="note">${esc(quotaSub)} · ${esc(fill(esc(tr('盟约 {盟约} · 封锁 {封锁} · 竞价 {竞价}')), { 盟约: ov.pactCount, 封锁: ov.blockadeCount, 竞价: ov.bidCount }))}</p>
+      <button class="btn go dip-open-btn" data-a="dipOpen">${esc(tr('打开外交'))}</button>
+    </div>`;
   }
   if (V.rtab === 'board') {
     const rows = G.board(S), max = Math.max(...rows.map(r => r.bench)), min = Math.min(...rows.map(r => r.bench)) - 6;
@@ -556,7 +817,7 @@ function render() {
   V.crisis = lv;
   ui.innerHTML = richMarks(V.screen === 'title' ? title() : V.screen === 'wizard' ? wizard() : V.screen === 'meta' ? metaScreen()
     : V.screen === 'settlementError' ? `<section class="endc panel"><h1>${esc(ENDINGS[S.over.id].name)}</h1><p>${esc(V.settlementError)}</p><button class="btn" data-a="retryEnding">${uh('ui.dlg.continue')}</button></section>`
-    : V.screen === 'play' ? topbar() + emblemHTML() + leftPanel() + rightPanel() + bottom() + liftHTML() + '<div class="focus-stack">' + tutorHTML() + alertsHTML() + '</div>' + toastHTML() + popHTML() + modal()
+    : V.screen === 'play' ? topbar() + emblemHTML() + leftPanel() + rightPanel() + bottom() + liftHTML() + '<div class="focus-stack">' + tutorHTML() + alertsHTML() + '</div>' + toastHTML() + popHTML() + modal() + diplomacyModalHTML()
       : topbar() + '<div class="dim"></div>' + (V.screen === 'prelude' ? endingPrelude() : endScreen()));
   if (V.autoProblem && V.screen === 'play') ui.insertAdjacentHTML('beforeend',`<small class="slot-warning">${uh('slots.protected')}</small>`);
   if (['play','end','prelude'].includes(V.screen) && !V.settings)
@@ -707,7 +968,7 @@ function nextMonth() {
   if (!S.over) toast({ text: ut('ui.month.toast', { 日期: G.dateStr(S.t - 1), 收入: G.money(S, S.last.rev), 支出: G.money(S, S.last.cost), 净: G.money(S, S.last.net, true) }) + (feat ? '\n' + ut('ui.month.feat', { 图标: feat.icon, 功能: feat.name }) : '') });
   pump();
 }
-const resetView = () => { V.actionLine = null; V.focusAction = null; sceneSession++; previewRacks = null; V.theme = undefined; V.crisis = 0; V.summary = null; V.toast = null; V.pop = null; V.tipKey = null; V.hintSeen = {}; V.floorLv = null; V.hintsReady = false; V.flash = null; };
+const resetView = () => { V.actionLine = null; V.focusAction = null; sceneSession++; previewRacks = null; V.theme = undefined; V.crisis = 0; V.summary = null; V.toast = null; V.pop = null; V.dip = null; V.tipKey = null; V.hintSeen = {}; V.floorLv = null; V.hintsReady = false; V.flash = null; };
 function saveAuto() { V.autoProblem = !G.saveGame(S); }
 function startGame(setup) { S = G.newGame(setup, meta); beginEndingJournal(S); saveAuto(); V.screen = 'play'; V.ltab = 'rd'; V.rtab = 'board'; resetView(); pump(); }
 
@@ -734,6 +995,31 @@ function resumeSlot(row) {
 
 const CMD = {
   diplomacy() { const id=document.getElementById('dip-choice')?.value; if (id && executeDiplomacy(S,'player',id,S.t)) {saveAuto(); render();} },
+  dipOpen(target) {
+    if (V.dlg || V.wait || !S) return;
+    V.pop = null;
+    V.dip = {
+      open: true,
+      target: target || V.dip?.target || S.rivals[0]?.id || 'openbi',
+      tab: V.dip?.tab || 'pacts',
+      term: V.dip?.term || 'compact',
+      duration: V.dip?.duration ?? treatyDurations().default,
+      blockMethod: V.dip?.blockMethod || 'gpu',
+    };
+    render();
+  },
+  dipClose() { if (V.dip) { V.dip.open = false; render(); } },
+  dipSelect(id) { if (!V.dip) V.dip = { open: true }; V.dip.target = id; render(); },
+  dipTab(tab) { if (!V.dip) V.dip = { open: true }; V.dip.tab = tab; render(); },
+  dipBlockMethod(method) { if (!V.dip) V.dip = { open: true }; V.dip.blockMethod = method; render(); },
+  dipExec(id) {
+    if (!id || !S) return;
+    if (executeDiplomacy(S, 'player', id, S.t)) {
+      saveAuto();
+      actionFeedback({ ok: true, text: describe(S, id) });
+      render();
+    }
+  },
   slots() {
     const current = V.screen === 'title' ? null : S;
     V.slots = slotMenu(ui, current,
@@ -937,7 +1223,10 @@ export function boot(root, scene) {
   });
   const fit = () => { document.documentElement.style.setProperty('--z', G.clamp(Math.min(innerWidth / 1280, innerHeight / 720), 0.5, 1.3).toFixed(3)); syncScene(); };
   addEventListener('resize', fit);
-  document.addEventListener('change',e=>{if(e.target.id==='dip-duration'){V.pactDuration=Number(e.target.value);render();}});
+  document.addEventListener('change',e=>{
+    if(e.target.id==='dip-duration'){if(V.dip)V.dip.duration=Number(e.target.value);else V.pactDuration=Number(e.target.value);render();}
+    else if(e.target.id==='dip-term'){if(V.dip)V.dip.term=e.target.value;render();}
+  });
   reducedMotion?.addEventListener('change', syncScene);
   if (import.meta.env.DEV && office?.debug?.room && new URLSearchParams(location.search).get('truck') === '1') {
     const room = office.debug.room, delay = 6000;
@@ -972,7 +1261,8 @@ export function boot(root, scene) {
   addEventListener('keydown', e => {
     if (V.slots) { if (e.key === 'Escape') V.slots.escape(); return; }
     if (V.settings) { if (e.key === 'Escape') CMD.settings('close'); return; }
-    if (e.target.tagName === 'INPUT' || V.screen !== 'play') return;
+    if (V.dip?.open) { if (e.key === 'Escape') CMD.dipClose(); return; }
+    if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT' || V.screen !== 'play') return;
     if (V.dlg) { if (V.res && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); CMD.res(); } else if (!V.res && /^[1-4]$/.test(e.key)) CMD.dlg(String(+e.key - 1)); else if (e.key === 'Escape') CMD.dlg('close'); }
     else if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); CMD.next(); }
     else if (plan() && ['ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Home'].includes(e.key)) {     // ↑↓ 换楼层，Home 看全楼
@@ -985,7 +1275,28 @@ export function boot(root, scene) {
   const unlock = () => audio.unlock();
   addEventListener('pointerdown', unlock, true); addEventListener('keydown', unlock, true);
   let hoverEl = null;
-  ui.addEventListener('pointerover', e => { const el = e.target.closest?.('.opt, .act, .tab, .pcard'); if (el !== hoverEl) { hoverEl = el; if (el && !el.disabled) sfx('hover'); } });
+  ui.addEventListener('pointerover', e => {
+    const el = e.target.closest?.('.opt, .act, .tab, .pcard, .dip-node, .dip-act-card .btn');
+    if (el !== hoverEl) { hoverEl = el; if (el && !el.disabled) sfx('hover'); }
+    const node = e.target.closest?.('.dip-node');
+    if (node) {
+      const wrap = node.closest('.dip-graph-wrap'), id = node.dataset.node;
+      if (wrap && id) {
+        wrap.classList.add('hovering');
+        for (const p of wrap.querySelectorAll('.dip-edge')) p.classList.toggle('hi', p.dataset.ea === id || p.dataset.eb === id);
+      }
+    }
+  });
+  ui.addEventListener('pointerout', e => {
+    const node = e.target.closest?.('.dip-node');
+    if (node && !node.contains(e.relatedTarget)) {
+      const wrap = node.closest('.dip-graph-wrap');
+      if (wrap) {
+        wrap.classList.remove('hovering');
+        for (const p of wrap.querySelectorAll('.dip-edge')) p.classList.remove('hi');
+      }
+    }
+  });
   try { V.fps = localStorage.getItem('ldt_fps') === '1'; V.hintsOff = localStorage.getItem('ldt_monthlyFocus') === '0'; V.themeFxOff = localStorage.getItem('ldt_themefx') === '0'; } catch { /* 读不到就用默认 */ }
   setInterval(() => {
     audio.setScene(sceneAudio());
@@ -994,18 +1305,29 @@ export function boot(root, scene) {
   }, 500);
   if (import.meta.env?.DEV) window.__game = { get S() { return S; }, G, A, pump, render, office, audio };   // 仅开发模式：调试用
   if (visualAudit) {
+    const mergePatch = (dst, src) => {
+      for (const [k, v] of Object.entries(src)) {
+        if (v && typeof v === 'object' && !Array.isArray(v) && dst[k] && typeof dst[k] === 'object' && !Array.isArray(dst[k])) {
+          mergePatch(dst[k], v);
+        } else {
+          dst[k] = structuredClone(v);
+        }
+      }
+    };
     window.loadVisualScene = (snapshot, scene, language) => {
       setLang(language);
+      clearTimeout(toastTimer);
+      V.slots = null; V.settings = false; V.wait = false;
       resetView();
-      if (scene.screen === 'title') {
+      if (scene.screen === 'title' || scene.screen === 'meta') {
         if (snapshot) G.saveGame(unmark(snapshot));
         S = null;
-        V.screen = 'title';
+        V.screen = scene.screen;
         V.dlg = V.res = V.dialogView = null;
         office.debug.stage.st.capture = scene.camera;
         office.debug.stage.st.lapse = 0;
         render();
-        office.debug.stage.setTime(16.4, 0, false);
+        office.debug.stage.setTime(scene.screen === 'meta' ? 10.2 : 16.4, 0, false);
         office.debug.stage.setWeather('clear');
         office.debug.stage.refreshSky();
         return 0;
@@ -1028,13 +1350,49 @@ export function boot(root, scene) {
         return 0;
       }
       S = unmark(snapshot);
-      V.screen = 'play'; V.ltab = 'rd'; V.rtab = 'board';
+      if (scene.patch) mergePatch(S, scene.patch);
+      V.screen = 'play';
+      V.ltab = scene.ltab || 'rd';
+      V.rtab = scene.rtab || 'board';
       V.dlg = V.res = V.dialogView = null;
       office.debug.stage.st.capture = scene.camera;
       office.debug.stage.st.lapse = 0;
+      if (scene.screen === 'prelude' || scene.screen === 'end') {
+        V.summary = G.finalize(S, meta);
+        V.screen = scene.screen;
+        V.toast = null;
+        render();
+        return S.rs;
+      }
+      if (scene.event) S.q.push({ type: 'event', id: scene.event, ctx: {} });
+      if (scene.draft) S.q.push({ type: 'draft' });
       pump();
       if (scene.action) CMD.act(scene.action);
-      if (S.t !== scene.month || !!V.dlg !== !!scene.action) throw Error('Unexpected capture state');
+      if (scene.choose != null && V.dlg && !V.res) CMD.dlg(String(scene.choose));
+      if (scene.who) document.querySelector(`[data-a="who:${scene.who}"]`)?.click();
+      if (scene.hook === 'toast-change') {
+        CMD.act('code');
+        clearTimeout(toastTimer);
+      } else if (scene.hook === 'toast-month') {
+        toast({ text: ut('ui.month.toast', { 日期: G.dateStr(S.t - 1), 收入: G.money(S, S.last.rev), 支出: G.money(S, S.last.cost), 净: G.money(S, S.last.net, true) }) });
+        clearTimeout(toastTimer);
+        render();
+      } else if (scene.hook === 'menu') {
+        CMD.menu();
+      } else if (scene.hook?.startsWith('fire:')) {
+        CMD.fire(scene.hook.slice(5));
+      } else if (scene.hook === 'focus-prompt') {
+        reminderPrompt();
+      } else if (scene.hook === 'next') {
+        CMD.next();
+      } else if (scene.hook === 'slots') {
+        CMD.slots();
+      } else if (scene.hook === 'settings') {
+        CMD.settings('open');
+      } else if (scene.hook === 'diplomacy') {
+        CMD.dipOpen(scene.target);
+      }
+      if (S.t !== scene.month || (scene.action && !V.dlg)) throw Error('Unexpected capture state');
       return S.rs;
     };
   }

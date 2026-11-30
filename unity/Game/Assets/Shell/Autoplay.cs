@@ -25,7 +25,7 @@ namespace Liandan.Shell
         private readonly int limit;
         private int currentMonth, attempts, selectedStep = -1;
         private static bool failed;
-        private bool employeeVisible, hiredVisible, hiring, inspectAction;
+        private bool employeeVisible, hiredVisible, inspectAction;
         private GameState? realState;
         private int fixture;
 #nullable enable
@@ -197,11 +197,14 @@ namespace Liandan.Shell
                         }
                         Shot("ceo-negotiation"); Click("back"); break;
                     }
+                    if(game.LocalId=="diplomacy"){Shot("ceo-diplomacy"); Click("close"); break;}
                     Shot("ceo-report"); Click("back"); break;
                 case "main":
                     int month=(int)GameShell.Number(game.State.Snapshot["t"]!);
                     if(month==1 && !captured.Contains("ceo-negotiation"))
                     { if(game.Side!="board") Click("side:board"); else Click("ceo:openbi"); break; }
+                    if(month==1 && !captured.Contains("ceo-diplomacy"))
+                    { if(game.Side!="diplomacy") Click("side:diplomacy"); else Click("diplomacy:open"); break; }
                     if(month>1 && !captured.Contains("ceo-report"))
                     { if(game.Side!="log") Click("side:log"); else Click("ceo-report"); break; }
                     if(month>limit) return true;
@@ -233,11 +236,6 @@ namespace Liandan.Shell
                     Click(options.Length>0?Pick(options):"close"); break;
                 case "local":
                     Shot("dialog-"+game.LocalId);
-                    if(game.LocalId=="recruit") {
-                        if(employeeVisible){Shot("employee-hover");employeeVisible=false;}
-                        if(!captured.Contains("employee-hover")){var who=game.Controls.Keys.FirstOrDefault(key=>key.StartsWith("who:"));if(who!=null){Click(who);employeeVisible=true;break;}}
-                        if(hiring){hiring=false;var candidate=game.State.Snapshot["cands"]!.AsArray().Where(person=>game.Controls.ContainsKey("hire:"+person!["uid"])).OrderByDescending(person=>GameShell.Number(person!["skill"]!)).FirstOrDefault();if(candidate!=null){Click("hire:"+candidate["uid"]);break;}}
-                    }
                     Click("back");break;
                 case "result": Shot("05-result"); Click("advance"); break;
                 case "prelude": Shot("06-ending-prelude"); Click("advance"); break;
@@ -253,15 +251,17 @@ namespace Liandan.Shell
                         if(game.Side!="board"){Click("side:board");break;}
                         Shot("rival-ceos");
                     }
-                    if(hiredVisible){Shot("staff-hover");hiredVisible=false;}
+                    if(employeeVisible){Shot("employee-hover");employeeVisible=false;game.ActivePersonUid="";game.Draw();break;}
+                    if(hiredVisible){Shot("staff-hover");hiredVisible=false;game.ActivePersonUid="";game.Draw();break;}
                     if(game.Controls.Keys.Any(key=>key.StartsWith("hint:")))Shot("advice");
                     Shot("side-"+game.Side);Shot("action-"+game.Tab);
                     if(game.Tab=="ideo" && state.Snapshot["ideo"] is JsonObject)Shot("ideology-active");
                     var missing=game.Controls.Keys.FirstOrDefault(key=>key.StartsWith("side:")&&!captured.Contains("side-"+key.Substring(5)) || key.StartsWith("tab:")&&!captured.Contains("action-"+key.Substring(4)));
                     if(missing!=null){Click(missing);break;}
-                    if(!captured.Contains("dialog-recruit")){Click("tab:team");Click("recruit");break;}
-                    if(!captured.Contains("dialog-policy-work")){Click("tab:ops");Click("policy:work");break;}
-                    if(!captured.Contains("dialog-gpu") && (bool)state.Snapshot["ownModel"]!){Click("tab:ops");Click("gpu");break;}
+                    if(!captured.Contains("employee-hover") && state.Snapshot["cands"]!.AsArray().Any()){
+                        if(game.Tab!="team"){Click("tab:team");break;}
+                        Click("who:"+state.Snapshot["cands"]![0]!["uid"]);employeeVisible=true;break;
+                    }
                     if(!captured.Contains("staff-hover") && state.Staff.Any()){
                         if(game.Side!="team"){Click("side:team");break;}
                         Click("who:"+state.Staff.First().Uid);hiredVisible=true;break;
@@ -277,7 +277,7 @@ namespace Liandan.Shell
                     {
                         // 先保现金流，再尝试发布和上市，其余从界面可用行动抽取。
                         var best=state.Snapshot["cands"]!.AsArray().Where(person=>state.HireReason(person!)==null).OrderByDescending(person=>GameShell.Number(person!["skill"]!)).FirstOrDefault();
-                        if(state.ReadBotValue("runway")>7 && best!=null && game.Controls.ContainsKey("tab:team")) { if(game.Tab!="team")Click("tab:team"); hiring=true; Click("recruit"); break; }
+                        if(state.ReadBotValue("runway")>7 && best!=null && game.Controls.ContainsKey("tab:team")) { if(game.Tab!="team")Click("tab:team"); Click("hire:"+best["uid"]); break; }
                         string act=state.ReadBotValue("runway")<9 && allowed.Contains("raise")?"raise":allowed.Contains("release")?"release":allowed.Contains("ipo")?"ipo":Pick(allowed);
                         var tab=game.Rows[act]["tab"]!.ToString(); if(game.Tab!=tab) Click("tab:"+tab); Click("act:"+act);
                     }

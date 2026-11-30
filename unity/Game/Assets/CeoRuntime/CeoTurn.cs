@@ -60,6 +60,8 @@ namespace Liandan.Ceo
         readonly bool replay;
         bool closing,disposed;
         public int Timeouts { get; private set; }
+        public bool HasProvider(string id) => !replay && !closing && !disposed && providers.ContainsKey(id);
+        public bool IsSpeaking(string id) => speaking.Contains(id);
         public bool CanTalk(string id) => !replay && !closing && !disposed && providers.ContainsKey(id) && !speaking.Contains(id);
         public CeoTurn(GameState state,Dictionary<string,ICeoProvider> providers,bool restored=false)
         {

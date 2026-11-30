@@ -162,7 +162,7 @@ namespace Liandan.Shell
         internal static ScrollView Scroll(VisualElement parent)
         {
             var scroll = new ScrollView(ScrollViewMode.Vertical);
-            bool fit=parent.ClassListContains("left") || parent.ClassListContains("content-panel") && !parent.ClassListContains("sprint-panel");
+            bool fit=parent.ClassListContains("left") || parent.ClassListContains("content-panel") && !parent.ClassListContains("sprint-panel") && !parent.ClassListContains("pdx-wide");
             scroll.style.flexGrow=fit?0:1;
             if(fit)
             {
@@ -186,7 +186,8 @@ namespace Liandan.Shell
                     "back" when ScreenId=="local"=>"close","confirm" when ScreenId=="local"=>"choose",_=>"click" });
                 click();
             }
-            var button = new Button(Press) { name = id, text = text, enableRichText = false }; parent.Add(button); button.SetEnabled(enabled);
+            bool rich = RichMarks.Has(text);
+            var button = new Button(Press) { name = id, text = rich ? RichMarks.ToUnity(text) : text, enableRichText = rich }; parent.Add(button); button.SetEnabled(enabled);
             if (enabled && (group is "option" or "act" or "tab" or "side" or "settings-tab" or "advance" || ScreenId=="title" || ScreenId=="local" && group=="confirm"))
                 button.RegisterCallback<PointerEnterEvent>(_=>Cue("hover"));
             if (selected) button.AddToClassList("selected"); if (enabled) Controls.Add(id, Press);
@@ -200,11 +201,65 @@ namespace Liandan.Shell
             button.tooltip=caption;
             Hover(button,()=>caption);
         }
-        internal string LocalId = "", ActionId = "";
+        internal string LocalId = "", ActionId = "", ActivePersonUid = "";
         private Action<VisualElement>? localBody;
-        private bool scrollLocal;
-        internal void Local(string id, Action<VisualElement> body,bool scroll=true) { LocalId=id; localBody=body; scrollLocal=scroll; ScreenId="local"; Draw(); }
-        internal void CloseLocal() { ScreenId="main"; Draw(); }
+        private bool scrollLocal, localFooterBack = true;
+        private string activePersonSide = "left";
+        private float activePersonTop = 96f;
+        internal void Local(string id, Action<VisualElement> body, bool scroll = true, bool footerBack = true) { LocalId=id; localBody=body; scrollLocal=scroll; localFooterBack=footerBack; ScreenId="local"; Draw(); }
+        internal void CloseLocal() { if (dipDemoRestore != null) { State = dipDemoRestore; dipDemoRestore = null; DipLlmDemoMode = false; } ScreenId="main"; Draw(); }
+        internal void TogglePersonPopup(string uid, VisualElement? anchor, bool inLeft)
+        {
+            if (ActivePersonUid == uid) { ActivePersonUid = ""; Draw(); return; }
+            ActivePersonUid = uid;
+            activePersonSide = inLeft ? "left" : "right";
+            if (anchor != null && Root != null)
+            {
+                float top = anchor.worldBound.yMin - Root.worldBound.yMin - 30f;
+                float maxTop = Mathf.Max(92f, Root.worldBound.height - 300f);
+                activePersonTop = Mathf.Clamp(top, 92f, maxTop);
+            }
+            else activePersonTop = 96f;
+            Draw();
+        }
+        internal void DrawPersonPopup()
+        {
+            if (string.IsNullOrEmpty(ActivePersonUid) || State == null) return;
+            var person = State.Snapshot["staff"]!.AsArray().FirstOrDefault(p => p!["uid"]?.ToString() == ActivePersonUid)
+                ?? State.Snapshot["cands"]!.AsArray().FirstOrDefault(p => p!["uid"]?.ToString() == ActivePersonUid);
+            if (person == null) { ActivePersonUid = ""; return; }
+            bool hired = State.Snapshot["staff"]!.AsArray().Any(p => p!["uid"]?.ToString() == ActivePersonUid);
+            string roleId = person["role"]!.ToString();
+            var role = DisplayTables.Definition("ROLES")[roleId]!;
+            int skill = (int)Number(person["skill"]!);
+            string salary = View.Currency(View.MonthlySalary(person));
+            var pop = Box(Root, "pop-card");
+            pop.style.top = activePersonTop;
+            if (activePersonSide == "left") pop.style.left = 328f;
+            else pop.style.right = 346f;
+            var head = Box(pop, "pop-head");
+            Avatar(head, Look.Of(ActivePersonUid, roleId), 76);
+            var info = Box(head, "pop-head-info");
+            Label(info, person["name"]!.ToString(), "pop-name");
+            Label(info, Text("ui.pop.role", ("图标", role["icon"]!), ("岗位", role["name"]!), ("能力", skill)), "pop-role");
+            var dots = Box(info, "pop-dots");
+            for (int i = 0; i < 10; i++) Box(dots, i < skill ? "pop-dot-on" : "pop-dot");
+            Label(pop, Text(hired ? "ui.pop.now" : "ui.pop.would"), "pop-section");
+            var impactText = View.StaffImpact(person);
+            string? quirk = person["quirk"]?.ToString();
+            var lines = impactText.Split('\n').Where(l => !string.IsNullOrEmpty(l)).ToList();
+            string? quirkLine = null;
+            if (!string.IsNullOrEmpty(quirk) && lines.Count > 0)
+            {
+                quirkLine = lines[lines.Count - 1];
+                lines.RemoveAt(lines.Count - 1);
+            }
+            foreach (var line in lines) Label(pop, "▲ " + line, "pop-impact");
+            if (quirkLine != null) Label(pop, quirkLine, "pop-quirk");
+            Label(pop, hired
+                ? Text("ui.pop.pay.hired", ("月薪", salary), ("日期", View.DateText(Number(person["since"]!))))
+                : Text("ui.pop.pay.cand", ("月薪", salary)), "pop-pay");
+        }
         private VisualElement? bubble;
         internal void Hover(VisualElement anchor, Func<string> message, string? id=null, Action<VisualElement>? header=null)
         {
@@ -237,7 +292,7 @@ namespace Liandan.Shell
         internal void NewWizard() { Wizard = new Wizard(this); ScreenId = "wizard"; Draw(); }
         internal void Begin(JsonObject setup)
         {
-            restoredTurn = false;
+            restoredTurn = false; ActivePersonUid = ""; monthToastText = "";
             State = GameState.NewGame(Tables, setup, Meta, RandomValue); Tab = "rd"; Side = "board"; Summary = null!;
             heardHints=null; crisis=0; quietTheme=true; lastTip=null; floorOffice=-1; State.BeginEndingJournal(); Store.SaveGame(State); Pump();
         }
@@ -247,7 +302,7 @@ namespace Liandan.Shell
             Result = null!;
             if (State.Snapshot["over"] != null)
             {
-                Dialog = null; turn = null;
+                Dialog = null; turn = null; ActivePersonUid = "";
                 if (Summary == null) { Summary = Store.SettleOnce(State, Meta); Cue(GoodEnding?"good":"bad"); }
                 ScreenId = State.EndingPhase; Draw(); return;
             }
@@ -255,15 +310,59 @@ namespace Liandan.Shell
             if (next == null) turn = new TurnView(State, Tables, s => (s.NextDialog(), null));
             Dialog = next ?? turn!.Original.dialog;
             ConsumeFx();
-            if (Dialog != null) { ScreenId = "event"; Cue(Dialog.View["kind"]?.ToString()=="cards"?"card":"open"); }
+            if (Dialog != null) { ScreenId = "event"; ActivePersonUid = ""; Cue(Dialog.View["kind"]?.ToString()=="cards"?"card":"open"); }
             else { ScreenId = "main"; PrepareTutorial(); Store.SaveGame(State); }
             Draw();
         }
         private GameState? feedbackOwner;
         private double feedbackMonth;
-        private string actionLine="", changeLine="";
-        private float changeUntil;
+        private string actionLine="", changeLine="", monthToastText="";
+        private JsonArray? changeChips;
+        private float changeUntil, monthToastUntil;
         private string ActionHeadline => feedbackOwner==State && feedbackMonth==Number(State.Snapshot["t"]!) ? actionLine : "";
+        internal void ClearVisualTransient()
+        {
+            if (dipDemoRestore != null) { State = dipDemoRestore; dipDemoRestore = null; }
+            DipLlmDemoMode = false;
+            DipHoveredNode = "";
+            DipTalkDraft = "";
+            ActivePersonUid = "";
+            monthToastText = "";
+            changeLine = "";
+            changeChips = null;
+            changeUntil = 0;
+            monthToastUntil = 0;
+        }
+        internal void OpenFireDialog(string uid)
+        {
+            var person = View.Snapshot["staff"]!.AsArray().FirstOrDefault(x => x!["uid"]!.ToString() == uid);
+            if (person == null) return;
+            Local("fire", parent => DrawPdxLocal(parent, "team",
+                Text("ui.fire.title", ("名字", person["name"]!)),
+                Text("ui.fire.text", ("月数", Tables.Parameter("fire.payMonths")), ("金额", View.Currency(View.Severance(person)))),
+                new[] {
+                    ("confirm", Text("ui.fire.ok"), (string?)null, (Action)(() => { Cue("fire"); ActionFeedback(LocalResult(s => s.Fire(uid))!); }), true),
+                    ("back", Text("ui.fire.no"), (string?)null, (Action)CloseLocal, true),
+                }, true, "back", CloseLocal), scroll: false, footerBack: false);
+        }
+        internal void TriggerMonthToast()
+        {
+            if (State == null || State.Snapshot["over"] != null || State.Snapshot["last"] is not JsonObject last) return;
+            double endedMonth = Math.Max(1, Number(State.Snapshot["t"]!) - 1);
+            var view = Language.View(State);
+            string msg = Text("ui.month.toast",
+                ("日期", view.DateText(endedMonth)),
+                ("收入", view.Currency(Number(last["rev"]!))),
+                ("支出", view.Currency(Number(last["cost"]!))),
+                ("净", view.Currency(Number(last["net"]!), true)));
+            if (State.Snapshot["featDone"] is JsonObject feat && Math.Abs(Number(feat["t"]!) - endedMonth) < 0.1)
+            {
+                var row = DisplayTables.Feature(feat["id"]!.ToString());
+                msg += "\n" + Text("ui.month.feat", ("图标", row["icon"]!), ("功能", row["name"]!));
+            }
+            monthToastText = msg;
+            monthToastUntil = Time.unscaledTime + 5.2f;
+        }
         internal void Act(string id)
         {
             double ap = Number(State.Snapshot["ap"]!);
@@ -281,8 +380,9 @@ namespace Liandan.Shell
             var display=ResultView!;
             feedbackOwner=State; feedbackMonth=Number(State.Snapshot["t"]!);
             actionLine=(display["text"]??display["err"])?.ToString()??"";
-            changeLine=display["chips"] is JsonArray changes
-                ? string.Join("   ",changes.Select(c=>c!["name"]+" "+c["v"])) : "";
+            changeChips=display["chips"] as JsonArray;
+            changeLine=changeChips!=null
+                ? string.Join("   ",changeChips.Select(c=>c!["name"]+" "+c["v"])) : "";
             changeUntil=Time.unscaledTime+2.5f;
             Cue(result["ok"]==null?"toast":(bool)result["ok"]!?"good":"bad");
             if(result["chips"] is JsonArray chips && chips.Any(c=>c!["k"]?.ToString()=="cash" && (bool?)c["good"]==false))Cue("spend");
@@ -310,7 +410,7 @@ namespace Liandan.Shell
             if (result["chips"] is JsonArray chips && chips.Any(c=>c!["k"]?.ToString()=="cash" && (bool?)c["good"]==false)) Cue("spend");
             Result = result; ScreenId = "result"; Draw();
         }
-        internal void Title() { ceoTurn?.Dispose(); ceoTurn=null; ceoOwner=null; ScreenId = "title"; State = null!; Summary = null!; Dialog = null; turn = null; Draw(); }
+        internal void Title() { ceoTurn?.Dispose(); ceoTurn=null; ceoOwner=null; dipDemoRestore=null; DipLlmDemoMode=false; DipHoveredNode=""; DipTalkDraft=""; ActivePersonUid=""; monthToastText=""; ScreenId = "title"; State = null!; Summary = null!; Dialog = null; turn = null; Draw(); }
         private void SyncOffice()
         {
             if(!office)return;
@@ -556,6 +656,8 @@ namespace Liandan.Shell
             Advice=VisibleAdvice();
             TrackSoundHints();
             var surface=Box(Root,"scene-input");
+            if (!string.IsNullOrEmpty(ActivePersonUid))
+                surface.RegisterCallback<PointerDownEvent>(_ => { ActivePersonUid = ""; Draw(); });
             TopBar.Draw(this);
             var body = Box(Root,"body");
             body.pickingMode=PickingMode.Ignore;
@@ -567,17 +669,219 @@ namespace Liandan.Shell
             if(ScreenId=="main") DrawBriefing(middle);
             if(Open("team")) SidePanel.Draw(this,Box(body,"right"));
             if(ScreenId=="main") Button(Root,"slots",Text("slots.title"),OpenSlots).AddToClassList("save-corner");
-            if(ActionHeadline!="" && changeLine!="" && changeUntil>Time.unscaledTime)
+            if(ScreenId=="main") DrawPersonPopup();
+            if(ActionHeadline!="" && (changeChips?.Count>0 || changeLine!="") && changeUntil>Time.unscaledTime)
             {
-                var notice=Label(Root,changeLine,"change-notice");
-                notice.pickingMode=PickingMode.Ignore;
-                notice.schedule.Execute(()=>notice.RemoveFromHierarchy()).StartingIn((long)((changeUntil-Time.unscaledTime)*1000));
+                long ms = Math.Max(100, (long)((changeUntil - Time.unscaledTime) * 1000));
+                if (changeChips != null && changeChips.Count > 0)
+                {
+                    var notice = Box(Root, "change-notice");
+                    notice.AddToClassList("change-notice-row");
+                    notice.pickingMode = PickingMode.Ignore;
+                    foreach (var chip in changeChips)
+                    {
+                        var pill = Label(notice, chip!["name"] + " " + chip["v"], "chg");
+                        pill.pickingMode = PickingMode.Ignore;
+                        if (chip["good"] != null) pill.AddToClassList((bool)chip["good"]! ? "chg-good" : "chg-bad");
+                    }
+                    notice.schedule.Execute(() => notice.RemoveFromHierarchy()).StartingIn(ms);
+                }
+                else
+                {
+                    var notice = Label(Root, changeLine, "change-notice");
+                    notice.pickingMode = PickingMode.Ignore;
+                    notice.schedule.Execute(() => notice.RemoveFromHierarchy()).StartingIn(ms);
+                }
+            }
+            if(ScreenId=="main" && monthToastText!="" && monthToastUntil>Time.unscaledTime)
+            {
+                long ms = Math.Max(100, (long)((monthToastUntil - Time.unscaledTime) * 1000));
+                var toastBtn = Button(Root, "toast:dismiss", "", () => { monthToastText = ""; Draw(); });
+                toastBtn.AddToClassList("toast-card");
+                Label(toastBtn, monthToastText, "toast-copy").pickingMode = PickingMode.Ignore;
+                toastBtn.schedule.Execute(() => { if (toastBtn.panel != null) { monthToastText = ""; toastBtn.RemoveFromHierarchy(); } }).StartingIn(ms);
             }
             if(office)
             {
                 stage.RegisterCallback<GeometryChangedEvent>(_=>FrameStage(stage));
                 BindSceneInput(surface);
             }
+        }
+
+        internal VisualElement PdxHeader(VisualElement panel, string categoryId, string? chainId, bool closable, string closeId, Action onClose)
+        {
+            var bar = Box(panel, "pdx-bar");
+            var langBtn = Button(bar, "modal-language", Language.English ? "中文" : "EN", () => SetLanguage(!Language.English));
+            langBtn.AddToClassList("pdx-lang");
+            var categories = DisplayTables.Definition("CAT");
+            var cat = (categories[categoryId] ?? categories["sys"])!;
+            var tag = Label(bar, cat["name"]!.ToString(), "pdx-tag");
+            if (cat["color"] != null && ColorUtility.TryParseHtmlString(cat["color"]!.ToString(), out var c))
+                tag.style.borderLeftColor = tag.style.borderRightColor = tag.style.borderTopColor = tag.style.borderBottomColor = c;
+            if (!string.IsNullOrEmpty(chainId))
+            {
+                var info = new Dashboard(this, bar).Chain(chainId!);
+                if (info != null) Label(bar, Text("ui.dlg.chain", ("图标", info["icon"]!), ("链", info["title"]!)), "pdx-tag-chain");
+            }
+            var spacer = Box(bar, "pdx-bar-spacer");
+            spacer.pickingMode = PickingMode.Ignore;
+            if (closable)
+            {
+                var x = Button(bar, closeId, "✕", onClose);
+                x.AddToClassList("pdx-close");
+                x.tooltip = Text("ui.back");
+            }
+            return bar;
+        }
+
+        internal Button PdxOption(VisualElement parent, string id, string title, string? sub, string? badge, string? side, Action click, bool enabled = true, bool primary = false)
+        {
+            var btn = Button(parent, id, "", click, enabled);
+            btn.AddToClassList("pdx-opt");
+            if (primary) btn.AddToClassList("pdx-opt-go");
+            var left = Box(btn, "pdx-opt-left");
+            left.pickingMode = PickingMode.Ignore;
+            var titleRow = Box(left, "pdx-opt-title-row");
+            titleRow.pickingMode = PickingMode.Ignore;
+            if (!string.IsNullOrEmpty(side))
+            {
+                var sideTag = Label(titleRow, View.SideTag(side!), "pdx-side");
+                sideTag.AddToClassList("pdx-side-" + side);
+                sideTag.pickingMode = PickingMode.Ignore;
+            }
+            Label(titleRow, title, "pdx-opt-label").pickingMode = PickingMode.Ignore;
+            if (!string.IsNullOrEmpty(sub))
+                Label(left, sub!, "pdx-opt-desc").pickingMode = PickingMode.Ignore;
+            if (!string.IsNullOrEmpty(badge))
+                Label(btn, badge!, "pdx-opt-chk").pickingMode = PickingMode.Ignore;
+            return btn;
+        }
+
+        internal void DrawPdxLocal(VisualElement panel, string catId, string title, string text, IEnumerable<(string id, string label, string? hint, Action click, bool enabled)> options, bool closable, string closeId, Action onClose)
+        {
+            PdxHeader(panel, catId, null, closable, closeId, onClose);
+            var body = Scroll(panel);
+            body.AddToClassList("pdx-scroll");
+            var ttl = Label(body, title, "heading");
+            ttl.AddToClassList("pdx-title");
+            if (!string.IsNullOrEmpty(text)) Label(body, text, "pdx-copy");
+            var opts = Box(panel, "pdx-opts");
+            foreach (var opt in options)
+                PdxOption(opts, opt.id, opt.label, opt.hint, null, null, opt.click, opt.enabled);
+        }
+
+        internal void DrawGalPills(VisualElement parent, string groupKey, bool showAll)
+        {
+            var catalogue = DisplayTables.Definition(groupKey == "ends" ? "ENDINGS" : "ACHIEVEMENTS").AsObject();
+            var known = Meta[groupKey]!.AsObject();
+            var wrap = Box(parent, "gal-wrap");
+            foreach (var pair in catalogue)
+            {
+                bool unlocked = known.ContainsKey(pair.Key);
+                if (!showAll && !unlocked) continue;
+                var row = pair.Value!;
+                string caption = groupKey == "ends"
+                    ? (unlocked ? row["icon"] + " " + row["name"] : Text("ui.meta.unknown"))
+                    : ((unlocked ? row["icon"]?.ToString() : "🔒") + " " + row["name"]);
+                var pill = Label(wrap, caption, "gal-pill");
+                if (unlocked) pill.AddToClassList("got");
+                if (groupKey == "ends" && unlocked)
+                {
+                    string tip = Text("ui.meta.endCount", ("次数", known[pair.Key]!));
+                    pill.tooltip = tip;
+                    Hover(pill, () => tip);
+                }
+                else if (groupKey == "ach")
+                {
+                    string tip = row["desc"]?.ToString() ?? "";
+                    pill.tooltip = tip;
+                    Hover(pill, () => tip);
+                }
+            }
+        }
+
+        private void DrawMeta()
+        {
+            if (State == null)
+            {
+                var surface = Box(Root, "scene-input");
+                BindSceneInput(surface);
+            }
+            else
+            {
+                DrawHud();
+                Root.Query<VisualElement>().ForEach(e => { e.focusable = false; e.tabIndex = -1; });
+                Controls.Clear();
+            }
+            var layer = Box(Root, State == null ? "wizard-layer" : "veil");
+            if (State != null)
+            {
+                layer.style.position = Position.Absolute;
+                layer.style.top = layer.style.bottom = layer.style.left = layer.style.right = 0;
+            }
+            else layer.pickingMode = PickingMode.Ignore;
+            var panel = Box(layer, "panel");
+            panel.AddToClassList("wizard-panel");
+            panel.AddToClassList("meta-panel");
+            if (State == null && office) panel.RegisterCallback<GeometryChangedEvent>(_ => FrameTitle(panel));
+
+            var steps = Box(panel, "wizard-steps");
+            var step = Box(steps, "wizard-step");
+            step.AddToClassList("on");
+            Box(step, "wizard-step-dot");
+            Label(step, Text("ui.meta.h"), "wizard-step-label");
+            var spacer = Box(steps, "pdx-bar-spacer");
+            spacer.pickingMode = PickingMode.Ignore;
+            Label(steps, Text("ui.points", ("点数", Meta["points"]!)), "meta-points");
+
+            var body = Scroll(panel);
+            body.AddToClassList("wizard-options");
+
+            void MetaHead(string title, string sub, bool first = false)
+            {
+                var row = Box(body, "wizard-h2-row");
+                if (first) row.AddToClassList("wizard-h2-first");
+                Label(row, title, "wizard-h2");
+                Label(row, sub, "wizard-h2-sub");
+            }
+
+            MetaHead(Text("ui.meta.shop"), Text("ui.meta.shop.tip"), first: true);
+            var items = DisplayTables.Definition("META_SHOP").AsArray();
+            for (int i = 0; i < items.Count; i += 2)
+            {
+                var row = Box(body, "wizard-grid-row");
+                for (int j = 0; j < 2; j++)
+                {
+                    if (i + j >= items.Count) { Box(row, "wizard-grid-spacer").AddToClassList("wizard-grid-gap"); continue; }
+                    var item = items[i + j]!;
+                    var id = item["id"]!.ToString();
+                    bool owned = Meta["own"]![id] != null;
+                    bool locked = item["need"] != null && Meta["own"]![item["need"]!.ToString()] == null;
+                    bool canBuy = !owned && !locked && Number(Meta["points"]!) >= Number(item["cost"]!);
+                    var btn = Button(row, "buy:" + id, "", () => { Store.Buy(Meta, item); Draw(); }, canBuy, owned);
+                    btn.AddToClassList("wizard-pick");
+                    btn.AddToClassList("wizard-pick-sm");
+                    if (j > 0) btn.AddToClassList("wizard-grid-gap");
+                    if (owned) btn.AddToClassList("meta-owned");
+                    Label(btn, item["name"]!.ToString(), "wizard-pick-title").pickingMode = PickingMode.Ignore;
+                    string sub = owned ? Text("ui.meta.owned") : locked ? Text("ui.meta.needPrev") : Text("ui.meta.cost", ("点数", item["cost"]!));
+                    Label(btn, sub, "wizard-card-desc").pickingMode = PickingMode.Ignore;
+                }
+            }
+
+            foreach (var group in new[] { ("ends", "ENDINGS", "ui.meta.ends"), ("ach", "ACHIEVEMENTS", "ui.meta.ach") })
+            {
+                var catalogue = DisplayTables.Definition(group.Item2).AsObject();
+                var known = Meta[group.Item1]!.AsObject();
+                MetaHead(Text(group.Item3), known.Count + "/" + catalogue.Count);
+                DrawGalPills(body, group.Item1, showAll: true);
+            }
+
+            var foot = Box(panel, "wizard-foot");
+            var langBtn = Button(foot, "language", Language.English ? "中" : "EN", () => SetLanguage(!Language.English));
+            langBtn.AddToClassList("wizard-lang-btn");
+            var backBtn = Button(foot, "back", Text("ui.back"), () => Page(metaReturn));
+            backBtn.AddToClassList("wizard-ghost-btn");
         }
 
         private void DrawPage()
@@ -603,6 +907,11 @@ namespace Liandan.Shell
                 DrawWizard();
                 return;
             }
+            if (ScreenId == "meta")
+            {
+                DrawMeta();
+                return;
+            }
             if (ScreenId == "endingMovie")
             {
                 DrawMovieControl();
@@ -610,7 +919,7 @@ namespace Liandan.Shell
                 slots.style.position = Position.Absolute; slots.style.left=24; slots.style.bottom=24;
                 return;
             }
-            bool overHud=ScreenId is "event" or "result";
+            bool overHud=State!=null && State.Snapshot["over"]==null && ScreenId is "event" or "result" or "menu" or "focus-prompt" or "local" or "settings";
             if(overHud)
             {
                 DrawHud();
@@ -627,11 +936,22 @@ namespace Liandan.Shell
             }
             var panel = Box(overlay, "panel");
             if(overHud) overlay.AddToClassList("hud-veil");
+            bool isDiplomacy = ScreenId == "local" && LocalId == "diplomacy";
+            bool cardsDialog = ScreenId == "event" && Dialog?.View["kind"]?.ToString() == "cards";
+            bool sprint = ScreenId == "event" && ActionId == "sprint";
+            bool pdxLocal = !isDiplomacy && (ScreenId is "menu" or "focus-prompt" || (ScreenId == "local" && !localFooterBack));
+            if (isDiplomacy) panel.AddToClassList("dip-modal");
             if (ScreenId is "result" or "event" or "prelude" or "end" or "settings" || ScreenId=="local" && scrollLocal) panel.AddToClassList("content-panel");
-            else panel.AddToClassList("scroll-panel");
-            if(ScreenId=="event" && ActionId=="sprint") panel.AddToClassList("sprint-panel");
+            else if (!isDiplomacy) panel.AddToClassList("scroll-panel");
+            if(sprint) panel.AddToClassList("sprint-panel");
+            if((ScreenId is "event" or "result") && !sprint || pdxLocal) panel.AddToClassList("pdx-panel");
+            if(pdxLocal) panel.AddToClassList("pdx-compact");
+            if(cardsDialog && !sprint) panel.AddToClassList("pdx-wide");
+            if(ScreenId is "prelude" or "end") panel.AddToClassList("endc-panel");
+            if(ScreenId=="slots") panel.AddToClassList("slots-panel");
+            if(ScreenId is "ach" or "ends") panel.AddToClassList("catalogue-panel");
             bool settings=ScreenId is "event" or "result" or "end";
-            bool saves=ScreenId is "event" or "result" or "local" or "prelude" or "end" or "focus-prompt" or "ceo-wait";
+            bool saves=ScreenId is "event" or "result" or "local" or "menu" or "prelude" or "end" or "focus-prompt" or "ceo-wait";
             if(settings || saves)
             {
                 var tools=Box(overlay,"corner-tools");
@@ -639,7 +959,6 @@ namespace Liandan.Shell
                 if(saves && overHud) Button(overlay,"slots",Text("slots.title"),OpenSlots).AddToClassList("save-corner");
                 else if(saves) IconButton(tools,"slots","safe",Text("slots.title"),OpenSlots);
             }
-            if(ScreenId=="menu") Button(panel,"slots",Text("slots.title"),OpenSlots);
             switch (ScreenId)
             {
                 case "focus-prompt": DrawFocusPrompt(panel); break;
@@ -653,27 +972,15 @@ namespace Liandan.Shell
                 case "wizard": Wizard.Draw(panel); break;
                 case "local":
                     localBody!(scrollLocal?Scroll(panel):panel);
-                    Button(panel,"back",Text("ui.back"),CloseLocal);
+                    if (localFooterBack)
+                    {
+                        var localFoot = Box(panel, "modal-footer");
+                        Button(localFoot, "back", Text("ui.back"), CloseLocal).AddToClassList("modal-back-btn");
+                    }
                     break;
                 case "event": case "result": EventPanel.Draw(this, panel); break;
                 case "prelude": DrawEndingPrelude(panel); break;
                 case "end": EndingPanel.Draw(this, panel); break;
-                case "meta":
-                    Label(panel, Text("ui.meta.shop") + " · " + Text("ui.points", ("点数", Meta["points"]!)), "heading");
-                    var shop = Scroll(panel);
-                    foreach (var item in DisplayTables.Definition("META_SHOP").AsArray())
-                    {
-                        var row = item!; var id = row["id"]!.ToString(); bool owned = Meta["own"]![id] != null;
-                        bool locked = row["need"] != null && Meta["own"]![row["need"]!.ToString()] == null;
-                        Button(shop, "buy:" + id, row["name"] + " · " + (owned ? Text("ui.meta.owned") : locked ? Text("ui.meta.needPrev") : Text("ui.meta.cost", ("点数", row["cost"]!))), () => { Store.Buy(Meta, row); Draw(); }, !owned && !locked && Number(Meta["points"]!) >= Number(row["cost"]!));
-                    }
-                    foreach (var group in new[]{("ends","ENDINGS"),("ach","ACHIEVEMENTS")})
-                    {
-                        var catalogue = DisplayTables.Definition(group.Item2).AsObject(); var known = Meta[group.Item1]!.AsObject();
-                        Label(shop, Text("ui.meta."+group.Item1)+"   "+known.Count+" / "+catalogue.Count,"heading");
-                        foreach (var entry in catalogue.Where(pair=>known.ContainsKey(pair.Key))) Label(shop,entry.Value!["name"]+"   "+(group.Item1=="ends"?Text("ui.meta.endCount",("次数",known[entry.Key]!)):entry.Value["desc"]?.ToString()));
-                    }
-                    Button(panel, "back", Text("ui.back"), ()=>Page(metaReturn)); break;
                 default:
                     Root.Clear(); DrawTitle(); break;
             }

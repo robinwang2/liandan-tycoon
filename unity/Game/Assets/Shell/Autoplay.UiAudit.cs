@@ -377,16 +377,25 @@ namespace Liandan.Shell
             Click("focus:expand"); yield return null;
             Click("focus:expand"); yield return null;
             AuditShot("monthly-focus","main");
-            foreach(var side in new[]{"board","chain","team","safe","perks","fin","log"})
+            foreach(var side in new[]{"board","diplomacy","chain","team","safe","perks","fin","log"})
             {
                 Click(side=="fin"?"tab:ideo":"tab:rd");
                 Click("side:"+side);
                 yield return null;
                 AuditShot("side-"+side,"main");
             }
+            Click("side:diplomacy"); Click("diplomacy:open"); yield return null;
+            AuditShot("diplomacy","local");
+            Click("close"); yield return null;
+            game.OpenDiplomacyLlmDemo("openbi"); yield return null;
+            AuditShot("diplomacy-llm","local");
+            Click("close"); yield return null;
 
-            Click("tab:team"); Click("recruit"); yield return null;
-            AuditShot("candidates","local"); Click("back");
+            Click("tab:team"); yield return null;
+            var candWho = game.Controls.Keys.FirstOrDefault(k => k.StartsWith("who:"));
+            if (candWho != null) { Click(candWho); yield return null; }
+            AuditShot("candidates","main");
+            if (candWho != null) Click(candWho);
 
             // Start-of-tutorial fixture uses a detached snapshot so its unlocks stay local.
             var original=game.State;
