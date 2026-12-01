@@ -183,9 +183,11 @@ namespace Liandan.Shell
             var bar=root.Q(className:"bar");
             var hud=root.Q(className:"body");
             var sprint=root.Q(className:"sprint-panel");
+            var title=root.Q(className:"title-screen");
+            var wizard=root.Q(className:"wizard-panel");
             foreach(var text in root.Query<TextElement>().ToList())
             {
-                bool compact=bar?.Contains(text)==true || hud?.Contains(text)==true || sprint?.Contains(text)==true || text.ClassListContains("save-corner");
+                bool compact=bar?.Contains(text)==true || hud?.Contains(text)==true || sprint?.Contains(text)==true || title?.Contains(text)==true || wizard?.Contains(text)==true || text.ClassListContains("save-corner");
                 if(text.worldBound.width>0 && text.worldBound.height>0 && !string.IsNullOrWhiteSpace(text.text) && text.resolvedStyle.fontSize<(compact?10:13))
                     throw new InvalidOperationException($"{name}: font below the layout minimum for {text.text}");
             }
@@ -220,6 +222,62 @@ namespace Liandan.Shell
                 if (Mathf.Abs(form.worldBound.yMin-preview.yMin)>1 || Mathf.Abs(form.worldBound.yMax-preview.yMax)>1 ||
                     Mathf.Abs(form.contentContainer[0].worldBound.yMin-form.contentViewport.worldBound.yMin)>8)
                     throw new InvalidOperationException($"{name}: wizard columns or first field misaligned");
+                var steps = root.Q(className:"wizard-steps");
+                var stepItems = steps?.Query(className:"wizard-step").ToList();
+                if (steps == null || stepItems == null || stepItems.Count != 5)
+                    throw new InvalidOperationException($"{name}: wizard steps header missing");
+                float stepY = stepItems[0].worldBound.yMin;
+                Rect previousStep = Rect.zero;
+                foreach (var item in stepItems)
+                {
+                    Inside(item.worldBound, steps.worldBound, "wizard-step");
+                    if (Mathf.Abs(item.worldBound.yMin - stepY) > 1 || (previousStep.width > 0 && previousStep.xMax > item.worldBound.xMin + 1))
+                        throw new InvalidOperationException($"{name}: wizard step wrapped or overlapped");
+                    previousStep = item.worldBound;
+                }
+                var previewImage = root.Q<Image>(className:"wizard-avatar-image");
+                if (previewImage == null || previewImage.image == null || previewImage.worldBound.width <= 0 || previewImage.worldBound.height <= 0)
+                    throw new InvalidOperationException($"{name}: wizard 3D founder preview missing");
+                foreach (var field in form.contentContainer.Query<VisualElement>(className:"unity-base-field").ToList())
+                    if (field.worldBound.width > 0) Inside(field.worldBound, form.contentViewport.worldBound, string.IsNullOrEmpty(field.name) ? field.GetType().Name : field.name, scrollsVertically: true);
+                var foot = root.Q(className:"wizard-foot");
+                if (foot == null) throw new InvalidOperationException($"{name}: wizard footer missing");
+                var footBtns = foot.Query<Button>().ToList();
+                Rect previousFoot = Rect.zero;
+                foreach (var btn in footBtns)
+                {
+                    Inside(btn.worldBound, foot.worldBound, btn.name);
+                    if (previousFoot.width > 0 && previousFoot.xMax > btn.worldBound.xMin + 1)
+                        throw new InvalidOperationException($"{name}: wizard footer button overlapped: {btn.name}");
+                    previousFoot = btn.worldBound;
+                }
+            }
+            if (screen=="settings")
+            {
+                var tabs = root.Q(className:"settings-tabs");
+                if (tabs == null || tabs.childCount != 3)
+                    throw new InvalidOperationException($"{name}: settings tabs missing");
+                float tabY = tabs[0].worldBound.yMin;
+                Rect previousTab = Rect.zero;
+                foreach (var tab in tabs.Children())
+                {
+                    Inside(tab.worldBound, tabs.worldBound, tab.name);
+                    if (Mathf.Abs(tab.worldBound.yMin - tabY) > 1 || (previousTab.width > 0 && previousTab.xMax > tab.worldBound.xMin + 1))
+                        throw new InvalidOperationException($"{name}: settings tab wrapped or overlapped: {tab.name}");
+                    previousTab = tab.worldBound;
+                }
+                if (panel == null || panel.worldBound.height > root.worldBound.height * 0.90f)
+                    throw new InvalidOperationException($"{name}: settings panel height {panel?.worldBound.height} exceeds 90% of {root.worldBound.height}");
+                var scroll = panel.Q<ScrollView>();
+                foreach (var field in scroll.contentContainer.Query<VisualElement>(className:"unity-base-field").ToList())
+                    if (field.worldBound.width > 0) Inside(field.worldBound, scroll.contentViewport.worldBound, string.IsNullOrEmpty(field.name) ? field.GetType().Name : field.name, scrollsVertically: true);
+                if (name == "settings-game" && (root.Q<Button>("lang:zh") == null || root.Q<Button>("lang:en") == null))
+                    throw new InvalidOperationException($"{name}: missing language controls");
+                if (name == "settings-graphics" && (root.Q<Button>("display:0") == null || root.Q<Button>("display:1") == null ||
+                    root.Q<Button>("display:2") == null || root.Q<DropdownField>("resolution") == null))
+                    throw new InvalidOperationException($"{name}: missing display mode or resolution controls");
+                if (name == "settings-audio" && root.Query<SliderInt>().ToList().Count < 4)
+                    throw new InvalidOperationException($"{name}: missing audio sliders");
             }
             if(name=="report" && root.Query<Label>().ToList().Any(l=>l.text.Contains("month-1/openbi/")))
                 throw new InvalidOperationException("Monthly report exposed a ledger identifier");
@@ -287,7 +345,14 @@ namespace Liandan.Shell
             yield return null;
             AuditShot("title","title"); Click("menu"); Click("settings");
             yield return null;
-            AuditShot("settings","settings"); Click("back"); Click("new");
+            AuditShot("settings-game","settings");
+            Click("settings-tab:graphics");
+            yield return null;
+            AuditShot("settings-graphics","settings");
+            Click("settings-tab:audio");
+            yield return null;
+            AuditShot("settings-audio","settings");
+            Click("back"); Click("new");
             Click("region:sz");
             for(int step=1;step<=5;step++)
             {
@@ -312,16 +377,25 @@ namespace Liandan.Shell
             Click("focus:expand"); yield return null;
             Click("focus:expand"); yield return null;
             AuditShot("monthly-focus","main");
-            foreach(var side in new[]{"board","chain","team","safe","perks","fin","log"})
+            foreach(var side in new[]{"board","diplomacy","chain","team","safe","perks","fin","log"})
             {
                 Click(side=="fin"?"tab:ideo":"tab:rd");
                 Click("side:"+side);
                 yield return null;
                 AuditShot("side-"+side,"main");
             }
+            Click("side:diplomacy"); Click("diplomacy:open"); yield return null;
+            AuditShot("diplomacy","local");
+            Click("close"); yield return null;
+            game.OpenDiplomacyLlmDemo("openbi"); yield return null;
+            AuditShot("diplomacy-llm","local");
+            Click("close"); yield return null;
 
-            Click("tab:team"); Click("recruit"); yield return null;
-            AuditShot("candidates","local"); Click("back");
+            Click("tab:team"); yield return null;
+            var candWho = game.Controls.Keys.FirstOrDefault(k => k.StartsWith("who:"));
+            if (candWho != null) { Click(candWho); yield return null; }
+            AuditShot("candidates","main");
+            if (candWho != null) Click(candWho);
 
             // Start-of-tutorial fixture uses a detached snapshot so its unlocks stay local.
             var original=game.State;

@@ -388,6 +388,401 @@ namespace Liandan.Kernel
             int loss = DipList("losses").Count(x => x.Str("id") == id && x.Str("role") == role && x.N("until") > t);
             return CeoRule("talentPower") * (gains - loss);
         }
+        public double DiplomacyRule(string key) => CeoRule(key);
+        public string CompanyDisplayName(string id) => CompanyLabel(id);
+        public string DescribeDiplomacy(string id) => Describe(id);
+        public JsonArray TreatyOptions() => new JsonArray(tables.RivalCeo["TREATIES"]!.AsObject()
+            .Select(p => (JsonNode)Obj(("id", p.Key), ("label", TermsName(p.Key)))).ToArray());
+
+        private bool PactBlockedTarget(string id) =>
+            Snapshot["diplomacy"] != null && DipList("pacts").Any(p => p!.N("until") > t && p.Str("target") == id);
+
+        public JsonObject DiplomacyOverview()
+        {
+            bool hasDip = Snapshot["diplomacy"] != null;
+            double start = CeoRule("dipStart");
+            bool unlocked = hasDip && !Snapshot.On("over") && t >= start;
+            int actionLeft = unlocked && Dip.N("playerMonth") != t ? 1 : 0;
+            int alliedCount = 0, hostileCount = 0;
+            foreach (var r in Rows("rivals"))
+            {
+                string id = r.Str("id");
+                if (hasDip && Hostile("player", id)) hostileCount++;
+                else if (hasDip && Allied("player", id)) alliedCount++;
+            }
+            var activePacts = hasDip ? DipList("pacts").Where(p => p!.N("until") > t).ToArray() : Array.Empty<JsonNode?>();
+            return Obj(
+                ("unlocked", unlocked),
+                ("usedThisMonth", hasDip && Dip.N("playerMonth") == t),
+                ("dipStart", start),
+                ("actionLeft", actionLeft),
+                ("alliedCount", alliedCount),
+                ("hostileCount", hostileCount),
+                ("pactCount", activePacts.Length),
+                ("blockadeCount", activePacts.Count(p => p!.On("target"))),
+                ("bidCount", hasDip ? DipList("bids").Count : 0)
+            );
+        }
+
+        public JsonObject DiplomacyGraph()
+        {
+            bool hasDip = Snapshot["diplomacy"] != null;
+            var nodes = new JsonArray();
+            var edges = new JsonArray();
+            nodes.Add(Obj(
+                ("id", "player"),
+                ("name", CompanyLabel("player")),
+                ("isPlayer", true),
+                ("status", "player"),
+                ("hostile", false),
+                ("allied", false),
+                ("blockaded", PactBlockedTarget("player")),
+                ("invited", false),
+                ("inPact", hasDip && PactOf("player") != null)
+            ));
+            var rivals = Rows("rivals").ToArray();
+            foreach (var r in rivals)
+            {
+                string id = r!.Str("id");
+                var e = Edge("player", id);
+                double rel = e.N("rel"), tr = EdgeTrust(e);
+                bool isHostile = hasDip ? Hostile("player", id) : rel <= CeoRule("hostileRel");
+                bool isAllied = hasDip && Allied("player", id);
+                string status = isHostile ? "hostile" : isAllied ? "allied" : "neutral";
+                nodes.Add(Obj(
+                    ("id", id),
+                    ("name", CompanyLabel(id)),
+                    ("isPlayer", false),
+                    ("status", status),
+                    ("hostile", isHostile),
+                    ("allied", isAllied),
+                    ("blockaded", PactBlockedTarget(id)),
+                    ("invited", hasDip && Dip["invites"]![id].N("until") > t),
+                    ("inPact", hasDip && PactOf(id) != null),
+                    ("rel", rel),
+                    ("trust", tr)
+                ));
+                edges.Add(Obj(("a", "player"), ("b", id), ("status", status), ("rel", rel), ("trust", tr), ("dashed", false)));
+            }
+            if (hasDip)
+            {
+                for (int i = 0; i < rivals.Length; i++)
+                {
+                    for (int j = i + 1; j < rivals.Length; j++)
+                    {
+                        string a = rivals[i]!.Str("id"), b = rivals[j]!.Str("id");
+                        string? status = Hostile(a, b) ? "hostile" : Allied(a, b) ? "allied" : null;
+                        if (status == null) continue;
+                        var e = Edge(a, b);
+                        edges.Add(Obj(("a", a), ("b", b), ("status", status), ("rel", e.N("rel")), ("trust", EdgeTrust(e)), ("dashed", true)));
+                    }
+                }
+            }
+            return Obj(("nodes", nodes), ("edges", edges));
+        }
+
+        public JsonObject? DiplomacyTargetState(string targetId, int? duration = null, string? term = null, string? blockMethod = null)
+        {
+            bool hasDip = Snapshot["diplomacy"] != null;
+            var companies = Companies();
+            double funds = Funds("player");
+            string? globalBlock = Snapshot.On("over") ? "over" : !hasDip || t < CeoRule("dipStart") ? "notStarted" : Dip.N("playerMonth") == t ? "usedThisMonth" : null;
+            var pact = hasDip ? PactOf("player") : null;
+            JsonObject? pactInfo = null;
+            if (pact != null)
+            {
+                var membersArr = new JsonArray(Members(pact).Select(m => (JsonNode)Obj(("id", m), ("name", CompanyLabel(m)))).ToArray());
+                pactInfo = Obj(
+                    ("leader", Members(pact)[0]),
+                    ("members", membersArr),
+                    ("clausesText", TermsName(pact.Str("term"))),
+                    ("until", pact.N("until") - 1),
+                    ("target", pact.On("target") ? pact.Str("target") : null),
+                    ("targetName", pact.On("target") ? CompanyLabel(pact.Str("target")) : null),
+                    ("method", pact.On("method") ? pact.Str("method") : null),
+                    ("methodName", pact.On("method") ? DiplomacyText(pact.Str("method")) : null)
+                );
+            }
+
+            if (targetId == "player")
+            {
+                var guards = new JsonArray();
+                if (hasDip)
+                {
+                    foreach (string origin in companies) foreach (string role in TalentRoles)
+                    {
+                        string person = origin + "." + role;
+                        if (origin == "player" && Chief(role) == null) continue;
+                        if (Owner(person) != "player") continue;
+                        double gUntil = Dip["guards"].N(person);
+                        bool guarded = gUntil > t;
+                        guards.Add(Obj(
+                            ("person", person),
+                            ("name", PersonName(person)),
+                            ("guardedUntil", guarded ? JsonValue.Create(gUntil - 1) : null),
+                            ("trainId", "dip/train/" + person),
+                            ("trainCost", CeoRule("trainingCost")),
+                            ("trainWhy", guarded ? "guarded" : globalBlock ?? (funds < CeoRule("trainingCost") ? "noCash" : null)),
+                            ("equityId", "dip/equity/" + person),
+                            ("equityPct", CeoRule("equityCost")),
+                            ("equityWhy", guarded ? "guarded" : globalBlock ?? (equity < CeoRule("equityCost") ? "noEquity" : null))
+                        ));
+                    }
+                }
+                return Obj(
+                    ("isPlayer", true),
+                    ("id", "player"),
+                    ("name", CompanyLabel("player")),
+                    ("globalBlock", globalBlock),
+                    ("dipStart", CeoRule("dipStart")),
+                    ("pact", pactInfo),
+                    ("talentRes", TalentBonus("player", "res")),
+                    ("talentBiz", TalentBonus("player", "biz")),
+                    ("leaveId", pact != null ? "dip/leave/" + Members(pact)[0] : null),
+                    ("leaveWhy", pact != null ? globalBlock : "noPact"),
+                    ("leaveBetrays", pact != null && pact.On("target")),
+                    ("tradeId", pact != null && pact.On("target") ? "dip/trade/" + pact.Str("target") : null),
+                    ("tradeWhy", pact != null && pact.On("target") ? globalBlock : "noBlockade"),
+                    ("guards", guards)
+                );
+            }
+
+            var r = RivalById(targetId);
+            if (r == null) return null;
+            string b = targetId;
+            var e = Edge("player", b);
+            double trVal = EdgeTrust(e);
+            bool isHostile = hasDip ? Hostile("player", b) : e.N("rel") <= CeoRule("hostileRel");
+            bool isAllied = hasDip && Allied("player", b);
+            string status = isHostile ? "hostile" : isAllied ? "allied" : "neutral";
+            var other = hasDip ? PactOf(b) : null;
+            bool consentsToPlayer = hasDip && Consents(b, "player");
+            bool playerConsents = hasDip && Consents("player", b);
+            string opinionCode = isHostile ? "hostile" : isAllied ? "allied" : (e.On("signed") && trVal < CeoRule("allyTrust")) ? "brokenTrust" : consentsToPlayer ? "open" : "guarded";
+            bool invited = hasDip && Dip["invites"]![b].N("until") > t;
+
+            bool Approved(JsonNode p, string member) => p["approved"] is JsonArray yes && yes.Any(x => x!.ToString() == member);
+            JsonObject pactAction;
+            if (invited && pact == null && other == null)
+            {
+                string? why = globalBlock ?? (!consentsToPlayer ? "noConsent" : null);
+                pactAction = Obj(("kind", "accept"), ("id", "dip/accept/" + b), ("cost", 0), ("why", why));
+            }
+            else if (pact != null && Members(pact).Contains(b))
+            {
+                pactAction = Obj(("kind", "leave"), ("id", "dip/leave/" + Members(pact)[0]), ("cost", 0), ("why", globalBlock), ("betrays", pact.On("target")));
+            }
+            else if (pact != null && other == null && pact.Str("target") != b && !Approved(pact, b))
+            {
+                string? why = Members(pact).Length >= CeoRule("pactMax") ? "pactFull"
+                    : !Members(pact).All(m => Consents(m, b)) ? "alliesDisapprove" : globalBlock;
+                pactAction = Obj(("kind", "approve"), ("id", "dip/approve/" + b), ("cost", 0), ("why", why));
+            }
+            else if (pact == null && other != null)
+            {
+                string? why = null;
+                if (Members(other)[0] != b) why = "notLeader";
+                else if (other.Str("target") == "player") why = "blockadingYou";
+                else if (Members(other).Length >= CeoRule("pactMax")) why = "pactFull";
+                else if (Members(other).Contains("player") && !Approved(other, "player")) why = "notApproved";
+                else if (!Members(other).All(m => Consents(m, "player") && Consents("player", m))) why = isHostile ? "hostile" : "noConsent";
+                else why = globalBlock;
+                pactAction = Obj(("kind", "join"), ("id", "dip/join/" + b), ("cost", 0), ("why", why), ("leaderName", CompanyLabel(Members(other)[0])));
+            }
+            else
+            {
+                int dur = (int)Js.Clamp(duration ?? (int)CeoRule("pactTerm"), CeoRule("pactShort"), CeoRule("pactLong"));
+                string chosenTerm = !string.IsNullOrEmpty(term) && tables.RivalCeo["TREATIES"]![term!] != null ? term! : "compact";
+                string? why = null;
+                if (pact != null) why = "alreadyInPact";
+                else if (other != null) why = "targetInPact";
+                else if (isHostile || (hasDip && Hostile(b, "player"))) why = "hostile";
+                else if (!consentsToPlayer) why = (e.On("signed") && trVal < CeoRule("allyTrust")) ? "brokenTrust" : "noConsent";
+                else if (!playerConsents) why = "playerLowOpinion";
+                else why = globalBlock;
+                pactAction = Obj(("kind", "ally"), ("id", $"dip/ally/{b}/{chosenTerm}/{dur}"), ("cost", 0), ("why", why), ("term", chosenTerm), ("duration", dur));
+            }
+
+            JsonObject blockAction;
+            if (pact != null && pact.Str("target") == b)
+            {
+                blockAction = Obj(("kind", "trade"), ("id", "dip/trade/" + b), ("cost", 0), ("why", globalBlock));
+            }
+            else
+            {
+                string method = blockMethod is "gpu" or "eco" or "press" ? blockMethod : "gpu";
+                string? why = null;
+                if (pact == null) why = "needAlly";
+                else if (Members(pact).Contains(b)) why = "isAlly";
+                else if (!Clauses(pact.Str("term")).Contains("embargo")) why = "noEmbargoClause";
+                else if (pact.On("target")) why = "alreadyBlockading";
+                else if (!Members(pact).All(m => m == "player" || Allied(m, "player"))) why = "allyTrustLow";
+                else if (Clauses(pact.Str("term")).Contains("vote") && Votes(pact, "player", b).Length <= Members(pact).Length / 2) why = "insufficientVotes";
+                else if (globalBlock != null) why = globalBlock;
+                else if (funds < CeoRule("monthlyFee")) why = "noCash";
+                blockAction = Obj(("kind", "block"), ("id", $"dip/block/{b}/{method}"), ("cost", CeoRule("monthlyFee")), ("why", why), ("method", method));
+            }
+
+            bool blockadingUs = other != null && other.Str("target") == "player";
+            string? negotiateWhy = null;
+            if (isHostile || (hasDip && Hostile(b, "player"))) negotiateWhy = "hostile";
+            else if (!blockadingUs) negotiateWhy = "notBlockading";
+            else if (b != Members(other!)[0]) negotiateWhy = "notLeader";
+            else if (!consentsToPlayer) negotiateWhy = "noConsent";
+            else if (globalBlock != null) negotiateWhy = globalBlock;
+            else if (funds < CeoRule("monthlyFee")) negotiateWhy = "noCash";
+            var negotiateAction = Obj(("kind", "negotiate"), ("id", "dip/negotiate/" + b), ("cost", CeoRule("monthlyFee")), ("why", negotiateWhy));
+
+            string? reportWhy = null;
+            if (!blockadingUs) reportWhy = "notBlockading";
+            else if (b != Members(other!)[0]) reportWhy = "notLeader";
+            else if (globalBlock != null) reportWhy = globalBlock;
+            var reportAction = Obj(("kind", "report"), ("id", "dip/report/" + b), ("cost", 0), ("why", reportWhy));
+
+            JsonObject? bribeAction = blockadingUs ? Obj(("kind", "bribe"), ("id", "dip/bribe/" + b), ("cost", CeoRule("defectionPrice")), ("why", globalBlock ?? (funds < CeoRule("defectionPrice") ? "noCash" : null))) : null;
+
+            var poachActions = new JsonArray();
+            if (hasDip)
+            {
+                foreach (string origin in companies) foreach (string role in TalentRoles)
+                {
+                    string person = origin + "." + role;
+                    if (Owner(person) != b) continue;
+                    var bid = DipList("bids").FirstOrDefault(x => x.Str("person") == person);
+                    if (bid != null)
+                    {
+                        double amount = bid.N("price") + CeoRule("bidStep");
+                        bool isCounter = bid.Str("from") != "player";
+                        string? why = null;
+                        if (bid.Str("next") != "player") why = "waitRival";
+                        else if (bid.N("at") >= t) why = "waitNextMonth";
+                        else if (bid.N("round") >= CeoRule("bidRounds")) why = "maxRounds";
+                        else if (globalBlock != null) why = globalBlock;
+                        else if (funds < amount) why = "noCash";
+                        poachActions.Add(Obj(
+                            ("kind", isCounter ? "counter" : "raise"),
+                            ("person", person),
+                            ("personName", PersonName(person)),
+                            ("id", $"dip/{(isCounter ? "counter" : "raise")}/{person}/{Fixed(amount, 0)}"),
+                            ("cost", amount),
+                            ("round", bid.N("round")),
+                            ("maxRounds", CeoRule("bidRounds")),
+                            ("why", why)
+                        ));
+                    }
+                    else
+                    {
+                        double price = CeoRule("openingBid") + (Dip["guards"].N(person) > t ? CeoRule("guardPremium") : 0);
+                        string? why = globalBlock ?? (funds < price ? "noCash" : null);
+                        poachActions.Add(Obj(
+                            ("kind", "poach"),
+                            ("person", person),
+                            ("personName", PersonName(person)),
+                            ("id", $"dip/poach/{b}/{person}"),
+                            ("cost", price),
+                            ("willBetray", Allied("player", b)),
+                            ("why", why)
+                        ));
+                    }
+                }
+            }
+
+            int rank = 1 + Rows("rivals").Count(x => x!.N("bench") > r.N("bench")) + (Model != null && Model.N("bench") > r.N("bench") ? 1 : 0);
+            string style = D("RIVALS").AsArray().FirstOrDefault(row => row.Str("id") == b)?.Str("style") ?? "";
+
+            return Obj(
+                ("isPlayer", false),
+                ("id", b),
+                ("name", CompanyLabel(b)),
+                ("boss", r.Str("boss")),
+                ("style", style),
+                ("rank", rank),
+                ("bench", r.N("bench")),
+                ("rel", e.N("rel")),
+                ("trust", trVal),
+                ("status", status),
+                ("opinionCode", opinionCode),
+                ("invited", invited),
+                ("blockaded", PactBlockedTarget(b)),
+                ("otherPact", other == null ? null : Obj(
+                    ("leader", Members(other)[0]),
+                    ("leaderName", CompanyLabel(Members(other)[0])),
+                    ("members", new JsonArray(Members(other).Select(m => (JsonNode)CompanyLabel(m)).ToArray())),
+                    ("clausesText", TermsName(other.Str("term"))),
+                    ("until", other.N("until") - 1),
+                    ("target", other.On("target") ? other.Str("target") : null),
+                    ("targetName", other.On("target") ? CompanyLabel(other.Str("target")) : null),
+                    ("methodName", other.On("method") ? DiplomacyText(other.Str("method")) : null)
+                )),
+                ("globalBlock", globalBlock),
+                ("dipStart", CeoRule("dipStart")),
+                ("pactAction", pactAction),
+                ("blockAction", blockAction),
+                ("negotiateAction", negotiateAction),
+                ("reportAction", reportAction),
+                ("bribeAction", bribeAction),
+                ("poachActions", poachActions)
+            );
+        }
+
+        public JsonObject DiplomacyBottomData()
+        {
+            if (Snapshot["diplomacy"] == null)
+                return Obj(("pacts", new JsonArray()), ("blockades", new JsonArray()), ("bids", new JsonArray()), ("people", new JsonArray()));
+            var activePacts = DipList("pacts").Where(p => p!.N("until") > t).ToArray();
+            var pacts = new JsonArray(activePacts.Select(p => (JsonNode)Obj(
+                ("members", new JsonArray(Members(p!).Select(m => (JsonNode)CompanyLabel(m)).ToArray())),
+                ("clausesText", TermsName(p!.Str("term"))),
+                ("votes", p["votes"] is JsonArray v ? JsonValue.Create(v.Count) : null),
+                ("voters", p["votes"] != null ? JsonValue.Create(p.N("voters")) : null),
+                ("targetName", p.On("target") ? CompanyLabel(p.Str("target")) : null),
+                ("methodName", p.On("method") ? DiplomacyText(p.Str("method")) : null),
+                ("until", p.N("until") - 1)
+            )).ToArray());
+            var blockades = new JsonArray(activePacts.Where(p => p!.On("target")).Select(p =>
+            {
+                var activeMembers = Participating(p!);
+                var list = activeMembers.Length >= CeoRule("pactMin") ? activeMembers : Members(p!);
+                return (JsonNode)Obj(
+                    ("initiators", new JsonArray(list.Select(m => (JsonNode)CompanyLabel(m)).ToArray())),
+                    ("targetName", CompanyLabel(p!.Str("target"))),
+                    ("method", p.Str("method")),
+                    ("methodName", DiplomacyText(p.Str("method"))),
+                    ("power", BlockPower(list)),
+                    ("monthlyCost", CeoRule("monthlyFee")),
+                    ("active", activeMembers.Length >= CeoRule("pactMin"))
+                );
+            }).ToArray());
+            double funds = Funds("player");
+            var bids = new JsonArray(DipList("bids").Select(bid =>
+            {
+                double amount = bid!.N("price") + CeoRule("bidStep");
+                bool canRespond = !Snapshot.On("over") && t >= CeoRule("dipStart") && Dip.N("playerMonth") != t &&
+                    bid.Str("next") == "player" && bid.N("at") < t && bid.N("round") < CeoRule("bidRounds") && funds >= amount;
+                bool isCounter = bid.Str("from") != "player";
+                return (JsonNode)Obj(
+                    ("person", bid.Str("person")),
+                    ("personName", PersonName(bid.Str("person"))),
+                    ("fromName", CompanyLabel(bid.Str("from"))),
+                    ("toName", CompanyLabel(bid.Str("to"))),
+                    ("highName", CompanyLabel(bid.Str("high"))),
+                    ("nextName", CompanyLabel(bid.Str("next"))),
+                    ("round", bid.N("round")),
+                    ("maxRounds", CeoRule("bidRounds")),
+                    ("price", bid.N("price")),
+                    ("nextAmount", amount),
+                    ("canRespond", canRespond),
+                    ("isCounter", isCounter),
+                    ("actionId", $"dip/{(isCounter ? "counter" : "raise")}/{bid.Str("person")}/{Fixed(amount, 0)}")
+                );
+            }).ToArray());
+            var people = new JsonArray(Dip["people"]!.AsObject().Select(entry => (JsonNode)Obj(
+                ("personName", PersonName(entry.Key)),
+                ("ownerName", CompanyLabel(entry.Value!.ToString()))
+            )).ToArray());
+            return Obj(("pacts", pacts), ("blockades", blockades), ("bids", bids), ("people", people));
+        }
+
         public IEnumerable<string> DiplomacyLines()
         {
             var companies = Companies();

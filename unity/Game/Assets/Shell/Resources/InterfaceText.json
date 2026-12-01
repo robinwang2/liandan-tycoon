@@ -12,5 +12,6 @@
   "auditLater": { "zh": "下月再聊？", "en": "Catch up next month?" },
   "auditChatReply": { "zh": "等发布会结束再聊。", "en": "Let's catch up after the launch." },
   "auditSummary": { "zh": "本月会议结束。", "en": "This month's talks have concluded." },
-  "auditMemory": { "zh": "记下了本月会谈。", "en": "Recorded this month's talks." }
+  "auditMemory": { "zh": "记下了本月会谈。", "en": "Recorded this month's talks." },
+  "displayConfirm": { "zh": "是否保留当前显示设置？将在 {0} 秒后自动还原。", "en": "Keep these display settings? Reverting in {0}s." }
 }

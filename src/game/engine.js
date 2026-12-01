@@ -547,20 +547,22 @@ const TEMP_INV = ['costMult', 'salaryMult', 'gpuPriceMult', 'exposeMult', 'apiCo
 export function fxLines(S, fx) {
   const out = [];
   if (!fx) return out;
-  const sg = v => (v > 0 ? '+' : '') + Math.round(v * 10) / 10, g = (name, v, pol = 1) => out.push([tx(S, 'fx.gauge', { 名称: name, 值: sg(v) }), pol === 0 ? null : v * pol > 0]);
+  // 好坏按 平衡参数.xlsx 的 fx.pol.<指标>：1 越高越好，-1 越低越好，0 中性
+  const pol = (k, d = 1) => P['fx.pol.' + k] ?? d, good = (k, v) => pol(k) === 0 ? null : v * pol(k) > 0;
+  const sg = v => (v > 0 ? '+' : '') + Math.round(v * 10) / 10, g = (name, v, key) => out.push([tx(S, 'fx.gauge', { 名称: name, 值: sg(v) }), good(key, v)]);
   const line = (key, vars, good) => out.push([tx(S, key, vars), good]);
   for (const [k, v] of Object.entries(fx)) {
-    if (k === 'cash') line('fx.cash', { 值: money(S, v * unit(S), true) }, v > 0);
-    else if (k === 'cashAbs') line('fx.cash', { 值: money(S, v, true) }, v > 0);
-    else if (k === 'hype') g(chip('hype'), v); else if (k === 'rep') g(chip('rep'), v); else if (k === 'morale') g(chip('morale'), v);
-    else if (k === 'reg') g(chip('reg'), v, -1); else if (k === 'bubble') g(chip('bubble'), v, 0); else if (k === 'quality') g(chip('quality'), v);
-    else if (k === 'usersPct') line('fx.users', { 值: sg(v) }, v > 0);
-    else if (k === 'tech') g(chip('tech'), v);
-    else if (k === 'bench') line('fx.bench', { 值: sg(v) }, null);
-    else if (k === 'quota') line('fx.quota', { 值: sg(v) }, v > 0);
-    else if (k === 'equity') line('fx.equity', { 值: sg(v) }, v > 0);
-    else if (k === 'ap') line('fx.ap', { 值: sg(v) }, v > 0);
-    else if (k === 'attr') for (const a in v) line('fx.attr', { 属性: ATTR_NAME[a], 值: sg(v[a]) }, v[a] > 0);
+    if (k === 'cash') line('fx.cash', { 值: money(S, v * unit(S), true) }, good('cash', v));
+    else if (k === 'cashAbs') line('fx.cash', { 值: money(S, v, true) }, good('cash', v));
+    else if (k === 'hype') g(chip('hype'), v, k); else if (k === 'rep') g(chip('rep'), v, k); else if (k === 'morale') g(chip('morale'), v, k);
+    else if (k === 'reg') g(chip('reg'), v, k); else if (k === 'bubble') g(chip('bubble'), v, k); else if (k === 'quality') g(chip('quality'), v, k);
+    else if (k === 'usersPct') line('fx.users', { 值: sg(v) }, good('users', v));
+    else if (k === 'tech') g(chip('tech'), v, k);
+    else if (k === 'bench') line('fx.bench', { 值: sg(v) }, good('bench', v));
+    else if (k === 'quota') line('fx.quota', { 值: sg(v) }, good('quota', v));
+    else if (k === 'equity') line('fx.equity', { 值: sg(v) }, good('equity', v));
+    else if (k === 'ap') line('fx.ap', { 值: sg(v) }, good('ap', v));
+    else if (k === 'attr') for (const a in v) line('fx.attr', { 属性: ATTR_NAME[a], 值: sg(v[a]) }, good('attr', v[a]));
     else if (k === 'dirt') { const type = typeof v === 'string' ? v : v.type; line('fx.dirt', { 黑料: (typeof v === 'object' && v.name) || DIRT[type]?.name || type }, false); }
     else if (k === 'cleanDirt') line('fx.cleanDirt', null, true);
     else if (k === 'expose') line('fx.expose', null, false);
@@ -570,7 +572,7 @@ export function fxLines(S, fx) {
     else if (k === 'project') line('fx.project', { 项目: v.name }, null);
     else if (k === 'end') line('fx.end', null, null);
     else if (k === 'ideo') { if (v.red) out.push([tx(S, 'fx.gauge', { 名称: ideoChip('red')(S), 值: sg(v.red) }), null]); if (v.cap) out.push([tx(S, 'fx.gauge', { 名称: ideoChip('capb')(S), 值: sg(v.cap) }), null]); }
-    else if (k === 'heat') out.push([tx(S, 'fx.gauge', { 名称: chip('heat'), 值: sg(v) }), v < 0]);
+    else if (k === 'heat') out.push([tx(S, 'fx.gauge', { 名称: chip('heat'), 值: sg(v) }), good('heat', v)]);
   }
   return out;
 }

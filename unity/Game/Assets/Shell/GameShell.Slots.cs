@@ -47,7 +47,7 @@ namespace Liandan.Shell
             foreach (var texture in slotImages) Destroy(texture);
             slotImages.Clear();
         }
-        void OpenSlots()
+        internal void OpenSlots()
         {
             slotReturn = ScreenId;
             if (slotReturn == "endingMovie") office!.StopEnding();
@@ -73,70 +73,76 @@ namespace Liandan.Shell
         }
         void DrawSlots(VisualElement panel)
         {
-            Label(panel, Text("slots.title"), "heading");
             if (slotConfirmation is Action confirm)
             {
-                Label(panel,confirmText);
-                Button(panel,"confirm",Text("slots.ok"),()=>SlotAction(confirm));
+                panel.AddToClassList("pdx-panel");
+                panel.AddToClassList("pdx-compact");
+                DrawPdxLocal(panel, "sys", Text("slots.title"), confirmText, new[] {
+                    ("confirm", Text("slots.ok"), (string?)null, (Action)(() => SlotAction(confirm)), true),
+                    ("back", Text("ui.back"), (string?)null, (Action)CloseSlots, true),
+                }, true, "back", CloseSlots);
+                return;
             }
-            else
-            {
-                if (slotMessage != "") Label(panel,slotMessage);
-                if (Store.AutoPaused) Label(panel, Text("slots.protected"));
-                var path = new TextField(Text("slots.path")) { value = exchangePath };
-                path.RegisterValueChangedCallback(change => exchangePath = change.newValue.Trim());
-                panel.Add(path);
-                var list = Scroll(panel);
-                var grid=Box(list,"slot-grid");
-                for (int index = 0; index <= Store.ManualSlots; index++) DrawSlot(grid,index);
-            }
-            Button(panel,"back",Text("ui.back"),CloseSlots);
+            var header = Box(panel, "settings-header");
+            Label(header, Text("slots.title"), "heading");
+            if (slotMessage != "") Label(panel, slotMessage, "slot-status");
+            if (Store.AutoPaused) Label(panel, Text("slots.protected"), "slot-status bad");
+            var path = new TextField(Text("slots.path")) { value = exchangePath };
+            path.AddToClassList("slot-path-field");
+            path.RegisterValueChangedCallback(change => exchangePath = change.newValue.Trim());
+            panel.Add(path);
+            var list = Scroll(panel);
+            list.AddToClassList("slot-list");
+            for (int index = 0; index <= Store.ManualSlots; index++) DrawSlot(list, index);
+            var footer = Box(panel, "modal-footer");
+            Button(footer, "back", Text("ui.back"), CloseSlots).AddToClassList("modal-back-btn");
         }
-        void DrawSlot(VisualElement grid,int id)
+        void DrawSlot(VisualElement list, int id)
         {
             var slot = Store.Inspect(id);
-            var card=Box(grid,"slot-card");
-            var header=Box(card,"slot-header");
-            var thumbnail=Box(header,"slot-photo");
-            var list=Box(header,"slot-info");
-            Label(list,SlotLabel(id),"section");
+            var card = Box(list, "slot-entry-card");
+            Label(card, SlotLabel(id), "slot-title");
+            var header = Box(card, "slot-header");
+            var thumbnail = Box(header, "slot-photo");
+            var info = Box(header, "slot-info");
             bool valid = slot.State != null;
             if (slot.State is GameState save)
             {
                 try
                 {
-                    if (slot.Info["savedAt"] == null) Label(list,Text("slots.legacy"));
+                    if (slot.Info["savedAt"] == null) Label(info, Text("slots.legacy"), "slot-meta");
                     var view = Language.View(save);
-                    Label(list,Language.CompanyName(save) + " · " + view.MonthHeading());
-                    Label(list,Text("slots.details",("现金",view.Currency(Number(save.Snapshot["cash"]!))),
-                        ("估值",view.Currency(view.Valuation())),("档",save.Company.Office)));
-                    Label(list,DateTimeOffset.TryParse(slot.Info["savedAt"]?.ToString(),out var date)
-                        ? date.LocalDateTime.ToString("g", CultureInfo.GetCultureInfo(Language.English?"en-US":"zh-CN")) : Text("slots.unknown"));
+                    Label(info, Language.CompanyName(save), "slot-co");
+                    Label(info, view.MonthHeading(), "slot-meta");
+                    Label(info, Text("slots.details", ("现金", view.Currency(Number(save.Snapshot["cash"]!))),
+                        ("估值", view.Currency(view.Valuation())), ("档", save.Company.Office)), "slot-meta");
+                    Label(info, DateTimeOffset.TryParse(slot.Info["savedAt"]?.ToString(), out var date)
+                        ? date.LocalDateTime.ToString("g", CultureInfo.GetCultureInfo(Language.English ? "en-US" : "zh-CN")) : Text("slots.unknown"), "slot-meta");
                     if (slot.Info["thumbnail"]?.ToString() is string jpeg && jpeg.Length <= 65536)
                     {
                         var bytes = Convert.FromBase64String(jpeg);
-                        if (bytes.Length > 3 && bytes[0]==255 && bytes[1]==216)
+                        if (bytes.Length > 3 && bytes[0] == 255 && bytes[1] == 216)
                         {
-                            var texture = new Texture2D(2,2); slotImages.Add(texture);
-                            if (texture.LoadImage(bytes)) thumbnail.Add(new Image { image=texture, scaleMode=ScaleMode.ScaleToFit, style={ width=112,height=63 } });
+                            var texture = new Texture2D(2, 2); slotImages.Add(texture);
+                            if (texture.LoadImage(bytes)) thumbnail.Add(new Image { image = texture, scaleMode = ScaleMode.ScaleToFit, style = { width = 96, height = 54 } });
                         }
                     }
                     else
                     {
                         var co = save.Snapshot["co"]!;
                         string mark = co["logo"]?.ToString() ?? BrandData[save.Company.Region]![0]!["id"]!.ToString();
-                        Picture(thumbnail,"logo-"+mark+"-"+(co["brand"]?.ToString() ?? "#ff6b4a").TrimStart('#'),48,48);
+                        Picture(thumbnail, "logo-" + mark + "-" + (co["brand"]?.ToString() ?? "#ff6b4a").TrimStart('#'), 48, 48);
                     }
                 }
-                catch (Exception) { valid = false; Label(list,Text("slots.corrupt")); }
+                catch (Exception) { valid = false; Label(info, Text("slots.corrupt"), "slot-meta"); }
             }
             else
             {
-                Label(list,Text("slots."+slot.Status));
-                Picture(thumbnail,"icon-safe",24,24);
+                Label(info, Text("slots." + slot.Status), "slot-meta");
+                Picture(thumbnail, "icon-safe", 24, 24);
             }
-            var row = Box(card,"row");
-            if (valid) Button(row,"load:"+id,Text("slots.load"),()=>LoadSlot(slot));
+            var row = Box(card, "row");
+            if (valid) Button(row, "load:" + id, Text("slots.load"), () => LoadSlot(slot)).AddToClassList("btn-sm");
             if (id > 0 && State != null && (valid || slot.Status == "empty"))
             {
                 void Save()
@@ -147,25 +153,25 @@ namespace Liandan.Shell
                         checkpoint = turn.Checkpoint(ActionId);
                         checkpoint["phase"] = slotReturn;
                     }
-                    Store.WriteSlot(id,State,slot,checkpoint,slotReturn=="result" && checkpoint==null ? Result : null); slotMessage = Text("slots.saved");
+                    Store.WriteSlot(id, State, slot, checkpoint, slotReturn == "result" && checkpoint == null ? Result : null); slotMessage = Text("slots.saved");
                 }
-                Button(row,"save:"+id,Text("slots.save"),()=>{ if (valid) ConfirmSlot(id,"slots.overwrite",Save); else SlotAction(Save); });
+                Button(row, "save:" + id, Text("slots.save"), () => { if (valid) ConfirmSlot(id, "slots.overwrite", Save); else SlotAction(Save); }).AddToClassList("btn-sm");
             }
-            if (valid) Button(row,"export:"+id,Text("slots.export"),()=>SlotAction(()=>{
-                using var stream = new FileStream(exchangePath,FileMode.CreateNew,FileAccess.Write);
-                using var writer = new StreamWriter(stream,new UTF8Encoding(false));
+            if (valid) Button(row, "export:" + id, Text("slots.export"), () => SlotAction(() => {
+                using var stream = new FileStream(exchangePath, FileMode.CreateNew, FileAccess.Write);
+                using var writer = new StreamWriter(stream, new UTF8Encoding(false));
                 writer.Write(slot.Raw);
                 slotMessage = Text("slots.saved");
-            }));
+            })).AddToClassList("btn-sm");
             if (id > 0 && (valid || slot.Status == "empty"))
-                Button(row,"import:"+id,Text("slots.import"),()=>SlotAction(()=>{
+                Button(row, "import:" + id, Text("slots.import"), () => SlotAction(() => {
                     var imported = Store.Decode(File.ReadAllText(exchangePath));
-                    if (imported.State == null) { slotMessage = Text("slots."+imported.Status); return; }
-                    void Import() { Store.ImportSlot(id,imported,slot); slotMessage=Text("slots.saved"); }
-                    if (valid) ConfirmSlot(id,"slots.overwrite",Import); else Import();
-                }));
+                    if (imported.State == null) { slotMessage = Text("slots." + imported.Status); return; }
+                    void Import() { Store.ImportSlot(id, imported, slot); slotMessage = Text("slots.saved"); }
+                    if (valid) ConfirmSlot(id, "slots.overwrite", Import); else Import();
+                })).AddToClassList("btn-sm");
             if (slot.Raw != null)
-                Button(row,"delete:"+id,Text("slots.delete"),()=>ConfirmSlot(id,"slots.remove",()=>Store.DeleteSlot(id,slot)));
+                Button(row, "delete:" + id, Text("slots.delete"), () => ConfirmSlot(id, "slots.remove", () => Store.DeleteSlot(id, slot))).AddToClassList("btn-sm");
         }
         void LoadSlot(SaveSlot slot)
         {

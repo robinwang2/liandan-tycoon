@@ -46,8 +46,29 @@ namespace Liandan.Kernel
 
         private string Translate(string value) => catalog.Str(value, value);
         public string Tr(string value) => English ? Translate(value) : value;
+        // Era calendar: year 1 is 元年 / Year 1; the kernel still counts months, this is display only.
         internal static string Date(int year, int month) =>
-            (month >= 1 && month <= 12 ? Invariant.DateTimeFormat.GetAbbreviatedMonthName(month) : "undefined") + " " + year;
+            (month >= 1 && month <= 12 ? Invariant.DateTimeFormat.GetAbbreviatedMonthName(month) : "undefined") + ", Year " + year;
+        static readonly string[] EraDigits = { "", "一", "二", "三", "四", "五", "六", "七", "八", "九" };
+        internal static string EraYear(int year)
+        {
+            if (year <= 1) return "元年";
+            int tens = year / 10, ones = year % 10;
+            string t = tens == 0 ? "" : tens == 1 ? "十" : EraDigits[tens] + "十";
+            return t + EraDigits[ones] + "年";
+        }
+        internal static int EraYearNumber(string label)
+        {
+            string s = label.EndsWith("年") ? label.Substring(0, label.Length - 1) : label;
+            if (s == "元") return 1;
+            if (int.TryParse(s, out int n)) return n;
+            int D(char c) => Array.IndexOf(EraDigits, c.ToString());
+            if (s == "十") return 10;
+            if (s.StartsWith("十")) return 10 + D(s[1]);
+            int ten = s.IndexOf('十');
+            if (ten > 0) return D(s[0]) * 10 + (ten + 1 < s.Length ? D(s[ten + 1]) : 0);
+            return s.Length == 1 ? D(s[0]) : -1;
+        }
 
         internal static string Compact(double value)
         {
@@ -113,9 +134,35 @@ namespace Liandan.Kernel
 
         // A saved plan announcement contains its deadline as prose. Replace only
         // the date argument, since company names can also contain calendar text.
+        // Parse any stored date (old Gregorian 2023年10月, 大模型历N年, Mon YYYY, Mon, MY N, or the era form 二年3月)
+        // into an era year (1 = 元年) and month.
+        internal static bool TryEraDate(string value, int startYear, out int year, out int month)
+        {
+            year = month = 0;
+            var era = Regex.Match(value, @"^((?:元|[一二三四五六七八九十]+)年)(\d{1,2})月$");
+            if (era.Success) { year = EraYearNumber(era.Groups[1].Value); month = int.Parse(era.Groups[2].Value); }
+            else
+            {
+                var zh = Regex.Match(value, @"^(大模型历)?(\d+)年(\d{1,2})月$");
+                var en = Regex.Match(value, @"^([A-Z][a-z]{2})(, MY |, Year | )(\d+)$");
+                if (zh.Success) { int y = int.Parse(zh.Groups[2].Value); year = zh.Groups[1].Success ? y : y - startYear + 1; month = int.Parse(zh.Groups[3].Value); }
+                else if (en.Success)
+                {
+                    int y = int.Parse(en.Groups[3].Value);
+                    year = en.Groups[2].Value == " " ? y - startYear + 1 : y;
+                    month = Array.IndexOf(new[]{"Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"}, en.Groups[1].Value) + 1;
+                }
+                else return false;
+            }
+            return year > 0 && month >= 1 && month <= 12;
+        }
+
+        // A saved plan announcement contains its deadline as prose. Replace only
+        // the date argument, since company names can also contain calendar text.
         public string HistoryDates(string raw)
         {
-            if (!raw.Contains("大模型历") && !raw.Contains(", MY ")) return raw;
+            if (!(raw.Contains("年") && raw.Contains("月")) && !raw.Contains(", MY ") && !raw.Contains(", Year ")) return raw;
+            int first = (int)Source.Parameter("START_YEAR");
             foreach (var template in datedHistory)
             {
                 if (!raw.StartsWith(template.Prefix, StringComparison.Ordinal)) continue;
@@ -123,13 +170,8 @@ namespace Liandan.Kernel
                 try { sentence = template.Pattern.Match(raw); } catch (RegexMatchTimeoutException) { continue; }
                 if (!sentence.Success) continue;
                 var slot = sentence.Groups[Array.IndexOf(template.Keys, "日期") + 1];
-                var zh = Regex.Match(slot.Value, @"^大模型历(\d{1,2})年(\d{1,2})月$");
-                var en = Regex.Match(slot.Value, @"^([A-Z][a-z]{2}), MY (\d{1,2})$");
-                int first = (int)Source.Parameter("START_YEAR");
-                string date;
-                if (zh.Success) date = (first - 1 + int.Parse(zh.Groups[1].Value)) + "年" + zh.Groups[2].Value + "月";
-                else if (en.Success) date = en.Groups[1].Value + " " + (first - 1 + int.Parse(en.Groups[2].Value));
-                else continue;
+                if (!TryEraDate(slot.Value, first, out int year, out int month)) continue;
+                string date = EraYear(year) + month + "月";
                 return raw.Substring(0, slot.Index) + date + raw.Substring(slot.Index + slot.Length);
             }
             return raw;
@@ -181,8 +223,7 @@ namespace Liandan.Kernel
                         };
                     });
                 }
-                var date = Regex.Match(raw, @"^(\d{4})年(\d{1,2})月$");
-                if (date.Success) return Date(int.Parse(date.Groups[1].Value), int.Parse(date.Groups[2].Value));
+                if (TryEraDate(raw, (int)Source.Parameter("START_YEAR"), out int eraYear, out int eraMonth)) return Date(eraYear, eraMonth);
                 return Units(raw);
             }
             void Field(JsonNode? row, string key, Func<string,string> format)

@@ -65,12 +65,18 @@ namespace Liandan.Shell
         {
             public readonly Transform root;
             readonly Bounds local;
+            readonly float minY,maxY;
             public VehicleBounds(GameObject obj)
             {
                 root=obj.transform;
                 bool first=true;
+                float lo=float.PositiveInfinity,hi=float.NegativeInfinity;
                 foreach(var r in obj.GetComponentsInChildren<Renderer>())
                 {
+                    if(!r || !r.enabled || !r.gameObject.activeInHierarchy)continue;
+                    if(r.GetComponent<TextMesh>()!=null)continue;
+                    string n=r.gameObject.name;
+                    if(n.StartsWith("FxGlow",StringComparison.Ordinal) || n.StartsWith("MonitorGlow",StringComparison.Ordinal))continue;
                     var matrix=root.worldToLocalMatrix*r.localToWorldMatrix;
                     var b=r.localBounds;
                     for(int i=0;i<8;i++)
@@ -79,14 +85,18 @@ namespace Liandan.Shell
                         if(first){local=new Bounds(p,Vector3.zero);first=false;}
                         else local.Encapsulate(p);
                     }
+                    if(r.bounds.min.y<lo)lo=r.bounds.min.y;
+                    if(r.bounds.max.y>hi)hi=r.bounds.max.y;
                 }
+                minY=lo; maxY=hi;
             }
             float Extent(Vector3 axis)=>Mathf.Abs(Vector3.Dot(root.TransformVector(Vector3.right*local.extents.x),axis))
                 +Mathf.Abs(Vector3.Dot(root.TransformVector(Vector3.forward*local.extents.z),axis));
-            public bool Hits(VehicleBounds other)
+            public bool Hits(VehicleBounds other,float tolerance=0f)
             {
+                if(minY>=other.maxY || maxY<=other.minY)return false;
                 var delta=root.TransformPoint(local.center)-other.root.TransformPoint(other.local.center);
-                bool Apart(Vector3 axis)=>Mathf.Abs(Vector3.Dot(delta,axis))>=Extent(axis)+other.Extent(axis);
+                bool Apart(Vector3 axis)=>Mathf.Abs(Vector3.Dot(delta,axis))+tolerance>=Extent(axis)+other.Extent(axis);
                 return !Apart(root.right) && !Apart(root.forward) && !Apart(other.root.right) && !Apart(other.root.forward);
             }
         }
@@ -140,7 +150,76 @@ namespace Liandan.Shell
             foreach(var tree in street.grove??Array.Empty<Footprint>())
                 foreach(var b in blocks)if(tree.Rect.Overlaps(b.rect))pairs.Add($"{tree.id}@{tree.x},{tree.z} / {b.id}");
 
+            AuditWorkstations(pairs);
             return pairs;
+        }
+
+        void AuditWorkstations(List<string> pairs)
+        {
+            var ignored=endingFilm?.IgnoredSceneProps;
+            var moved=endingFilm?.MovedSceneProps;
+            bool Skip(Transform tr)=>(ignored!=null && ignored.Contains(tr)) || (moved!=null && moved.Contains(tr));
+            var chairBoxes=new List<VehicleBounds>();
+            var deskBoxes=new List<VehicleBounds>();
+            foreach(var obj in props)
+            {
+                if(!obj || !obj.activeInHierarchy || Skip(obj.transform))continue;
+                if(obj.name=="office_chair")chairBoxes.Add(new VehicleBounds(obj));
+                else if(obj.name=="desk_set")deskBoxes.Add(new VehicleBounds(obj));
+            }
+            for(int i=0;i<chairBoxes.Count;i++)
+            {
+                for(int j=0;j<deskBoxes.Count;j++)
+                    if(chairBoxes[i].Hits(deskBoxes[j],.015f))
+                        pairs.Add(Id(chairBoxes[i].root.gameObject)+" / "+Id(deskBoxes[j].root.gameObject));
+                for(int j=i+1;j<chairBoxes.Count;j++)
+                    if(chairBoxes[i].Hits(chairBoxes[j],.015f))
+                        pairs.Add(Id(chairBoxes[i].root.gameObject)+" / "+Id(chairBoxes[j].root.gameObject));
+            }
+            if(endingFilm!=null || !team || !team.activeInHierarchy)return;
+            foreach(var w in workers)
+            {
+                if(!w.IsSeatedNow || w.AssignedChair==null || w.AssignedDesk==null)continue;
+                var chair=w.AssignedChair;
+                var desk=w.AssignedDesk;
+                if(!chair.Root || !chair.Root.gameObject.activeInHierarchy || !desk.gameObject.activeInHierarchy)continue;
+                if(NeedsChairFlip(chair.Root.gameObject,fallbackWhenUnreadable:false))
+                    pairs.Add($"chair-backwards:{w.Id}");
+                var toDesk=desk.position-w.Root.position; toDesk.y=0f;
+                var workerFace=-w.Root.forward; workerFace.y=0f;
+                if(toDesk.sqrMagnitude>1e-4f && workerFace.sqrMagnitude>1e-4f &&
+                   Vector3.Dot(workerFace.normalized,toDesk.normalized)<.95f)
+                    pairs.Add($"workstation-facing:{w.Id}");
+                if(chair.Open<.05f)
+                {
+                    var chairToDesk=desk.position-chair.Root.position; chairToDesk.y=0f;
+                    var chairFace=-chair.Root.forward; chairFace.y=0f;
+                    if(chairToDesk.sqrMagnitude>1e-4f && chairFace.sqrMagnitude>1e-4f &&
+                       Vector3.Dot(chairFace.normalized,chairToDesk.normalized)<.95f)
+                        pairs.Add($"chair-facing:{w.Id}");
+                }
+                if(TrySolidBounds(w.Root.gameObject,out var wb) && TrySolidBounds(chair.Root.gameObject,out var cb))
+                {
+                    // Seated staff are allowed to rest on their assigned chair's seat surface.
+                    float seatY=cb.min.y+cb.size.y*.43f;
+                    bool overChair=wb.center.x>=cb.min.x-.18f && wb.center.x<=cb.max.x+.18f &&
+                                   wb.center.z>=cb.min.z-.18f && wb.center.z<=cb.max.z+.18f;
+                    if(!overChair || Mathf.Abs(wb.min.y-seatY)>.14f)
+                        pairs.Add($"seated-support:{w.Id}@y={wb.min.y:F2}");
+                }
+                var torso=w.Root.Find("rig/torso");
+                if(torso && TrySolidBounds(torso.gameObject,out var tb))
+                {
+                    if(TrySolidBounds(desk.gameObject,out var db) && Overlaps3D(tb,db,.02f))
+                        pairs.Add($"seated-desk:{w.Id} / desk_set");
+                    if(chair.Open<.05f)
+                    {
+                        float centerZ=chair.Root.InverseTransformPoint(tb.center).z;
+                        if(centerZ>.08f || centerZ<-.16f)
+                            pairs.Add($"seated-chair:{w.Id}@z={centerZ:F2}");
+                    }
+                }
+            }
         }
 
         static bool Overlaps3D(Bounds a,Bounds b,float margin=.03f) =>
@@ -375,7 +454,7 @@ namespace Liandan.Shell
                 {
                     inactive++;
                     bool storedRack=racks.Any(r=>r.obj==obj && r.index>=(tripTime>=0?firstRack:desiredRacks));
-                    if(!storedRack && !excludedTrees.Contains(obj))errors.Add(Id(obj)+" unexpectedly inactive");
+                    if(!storedRack && !excludedTrees.Contains(obj) && !cutawayProps.Contains(obj))errors.Add(Id(obj)+" unexpectedly inactive");
                     continue;
                 }
                 var rs=obj.GetComponentsInChildren<Renderer>();
@@ -416,6 +495,179 @@ namespace Liandan.Shell
             Debug.Log($"Office audit {label}: visible={visible} outside={outside} inactive={inactive} LODGroups={groups} missing={errors.Count} intersections={pairs.Count} "+string.Join(", ",errors.Concat(pairs)));
             errors.AddRange(pairs);
             return errors;
+        }
+
+        // Measures the fraction [0, 1] of opaque office focus pixels occluded by
+        // opaque non-office geometry (surrounding buildings, roof props, street trees, etc.).
+        public float MeasureFocusOcclusion()
+        {
+            if(!view || !room)return 0f;
+            static bool Under(Transform node,GameObject? ancestor) => ancestor!=null && node.IsChildOf(ancestor.transform);
+            bool IsOccluder(Renderer r)
+            {
+                var tr=r.transform;
+                if(Under(tr,streetBaseRoot) || Under(tr,streetPropsRoot) || Under(tr,streetCutawaysRoot) ||
+                   Under(tr,streetTrafficRoot) || Under(tr,dropsRoot))return true;
+                for(var cur=tr;cur!=null && cur!=room.transform;cur=cur.parent)
+                    if(Tree(cur.name))return true;
+                return false;
+            }
+            static bool IsOpaque(Renderer r)
+            {
+                if(!r || !r.enabled || !r.gameObject.activeInHierarchy)return false;
+                if(r.GetComponent<TextMesh>()!=null)return false;
+                string n=r.gameObject.name;
+                if(n.StartsWith("FxGlow",StringComparison.Ordinal) || n.StartsWith("MonitorGlow",StringComparison.Ordinal))return false;
+                var mats=r.sharedMaterials;
+                if(mats==null || mats.Length==0)return false;
+                for(int i=0;i<mats.Length;i++)
+                {
+                    var mat=mats[i];
+                    if(!mat)continue;
+                    if(mat.renderQueue>=3000)continue;
+                    if(mat.HasProperty("_Surface") && mat.GetFloat("_Surface")>.5f)continue;
+                    return true;
+                }
+                return false;
+            }
+
+            var focus=new List<(Renderer r,Material[] orig,MaterialPropertyBlock?[] blocks)>();
+            var occluders=new List<(Renderer r,Material[] orig,MaterialPropertyBlock?[] blocks)>();
+            static MaterialPropertyBlock?[] CaptureBlocks(Renderer r,int count)
+            {
+                var blocks=new MaterialPropertyBlock?[count];
+                if(!r.HasPropertyBlock())return blocks;
+                for(int i=0;i<count;i++)
+                {
+                    var b=new MaterialPropertyBlock();
+                    r.GetPropertyBlock(b,i);
+                    if(!b.isEmpty)blocks[i]=b;
+                }
+                return blocks;
+            }
+            foreach(var r in room.GetComponentsInChildren<Renderer>(false))
+            {
+                if(Under(r.transform,rainRoot))continue;
+                if(!IsOpaque(r))continue;
+                var orig=r.sharedMaterials;
+                var blocks=CaptureBlocks(r,orig.Length);
+                if(IsOccluder(r))occluders.Add((r,orig,blocks));
+                else focus.Add((r,orig,blocks));
+            }
+            if(focus.Count==0)return 0f;
+
+            var baseMat=GameShell.Required<Material>("Whitebox");
+            Material MakeMask(Color col)
+            {
+                var m=new Material(baseMat);
+                m.SetColor("_BaseColor",Color.black);
+                m.SetFloat("_Metallic",0f);
+                m.SetFloat("_Smoothness",0f);
+                m.EnableKeyword("_EMISSION");
+                m.SetColor("_EmissionColor",col*2f);
+                return m;
+            }
+            var greenMat=MakeMask(Color.green);
+            var redMat=MakeMask(Color.red);
+
+            const int W=256,H=144;
+            var prevTarget=view.targetTexture;
+            var prevFlags=view.clearFlags;
+            var prevBg=view.backgroundColor;
+            bool prevHdr=view.allowHDR;
+            bool prevFog=RenderSettings.fog;
+            var prevActive=RenderTexture.active;
+#if UNITY_6000_0_OR_NEWER || LIANDAN_URP
+            var camData=view.GetComponent<UnityEngine.Rendering.Universal.UniversalAdditionalCameraData>();
+            bool prevPost=camData!=null && camData.renderPostProcessing;
+#endif
+            var rt=RenderTexture.GetTemporary(W,H,24,RenderTextureFormat.ARGB32);
+            var tex=new Texture2D(W,H,TextureFormat.RGB24,false);
+            try
+            {
+                RenderSettings.fog=false;
+                view.allowHDR=false;
+#if UNITY_6000_0_OR_NEWER || LIANDAN_URP
+                if(camData!=null)camData.renderPostProcessing=false;
+#endif
+                view.targetTexture=rt;
+                view.clearFlags=CameraClearFlags.SolidColor;
+                view.backgroundColor=Color.black;
+
+                static void ApplyMask(List<(Renderer r,Material[] orig,MaterialPropertyBlock?[] blocks)> list,Material mask,bool enabled)
+                {
+                    for(int i=0;i<list.Count;i++)
+                    {
+                        var (r,orig,blocks)=list[i];
+                        r.enabled=enabled;
+                        if(enabled)
+                        {
+                            var arr=new Material[orig.Length];
+                            for(int j=0;j<arr.Length;j++)
+                            {
+                                arr[j]=mask;
+                                if(blocks[j]!=null)r.SetPropertyBlock(null,j);
+                            }
+                            r.sharedMaterials=arr;
+                        }
+                    }
+                }
+
+                // Pass 1: focus only (green)
+                ApplyMask(focus,greenMat,true);
+                ApplyMask(occluders,redMat,false);
+                view.Render();
+                RenderTexture.active=rt;
+                tex.ReadPixels(new Rect(0,0,W,H),0,0,false);
+                var p1=tex.GetPixels32();
+
+                // Pass 2: focus (green) + opaque occluders (red)
+                ApplyMask(occluders,redMat,true);
+                view.Render();
+                RenderTexture.active=rt;
+                tex.ReadPixels(new Rect(0,0,W,H),0,0,false);
+                var p2=tex.GetPixels32();
+
+                int focusPixels=0,occludedPixels=0;
+                for(int i=0;i<p1.Length;i++)
+                {
+                    if(p1[i].g>128 && p1[i].r<64)
+                    {
+                        focusPixels++;
+                        if(p2[i].r>128 && p2[i].g<64)occludedPixels++;
+                    }
+                }
+                return focusPixels>0?(float)occludedPixels/focusPixels:0f;
+            }
+            finally
+            {
+                static void Restore(List<(Renderer r,Material[] orig,MaterialPropertyBlock?[] blocks)> list)
+                {
+                    for(int i=0;i<list.Count;i++)
+                    {
+                        var (r,orig,blocks)=list[i];
+                        r.sharedMaterials=orig;
+                        for(int j=0;j<blocks.Length;j++)
+                            if(blocks[j]!=null)r.SetPropertyBlock(blocks[j],j);
+                        r.enabled=true;
+                    }
+                }
+                Restore(focus);
+                Restore(occluders);
+                view.targetTexture=prevTarget;
+                view.clearFlags=prevFlags;
+                view.backgroundColor=prevBg;
+                view.allowHDR=prevHdr;
+#if UNITY_6000_0_OR_NEWER || LIANDAN_URP
+                if(camData!=null)camData.renderPostProcessing=prevPost;
+#endif
+                RenderSettings.fog=prevFog;
+                RenderTexture.active=prevActive;
+                RenderTexture.ReleaseTemporary(rt);
+                Release(tex);
+                Release(greenMat);
+                Release(redMat);
+            }
         }
     }
 }

@@ -1,4 +1,5 @@
 import book from '../data/tables/rival_ceo.json' with { type: 'json' };
+import { RIVALS } from '../data/defs.js';
 import { fill } from '../data/text.js';
 import { playerName } from '../data/player-names.js';
 import { addDirt, clamp, news, rivalName, rivalOf } from './engine.js';
@@ -349,6 +350,367 @@ export function talentBonus(S,id,role) {
   return rule('talentPower')*(Object.entries(d.people).filter(([p,o])=>o===id && !p.startsWith(id+'.') && roleOf(p)===role).length -
     d.losses.filter(x=>x.id===id && x.role===role && x.until>S.t).length);
 }
+export const diplomacyRule = k => rule(k);
+export const treatyOptions = () => treaties.map(id => ({ id, label: termsName(id) }));
+
+function pactBlockedTarget(S, id) {
+  return S.diplomacy?.pacts.some(p => p.until > S.t && p.target === id) ?? false;
+}
+
+export function diplomacyOverview(S) {
+  const d = S.diplomacy;
+  const start = rule('dipStart');
+  const unlocked = !!d && !S.over && S.t >= start;
+  const actionLeft = unlocked && d.playerMonth !== S.t ? 1 : 0;
+  let alliedCount = 0, hostileCount = 0;
+  for (const r of S.rivals) {
+    if (d && hostile(S, 'player', r.id)) hostileCount++;
+    else if (d && allied(S, 'player', r.id)) alliedCount++;
+  }
+  const activePacts = d ? d.pacts.filter(p => p.until > S.t) : [];
+  return {
+    unlocked,
+    usedThisMonth: !!d && d.playerMonth === S.t,
+    dipStart: start,
+    actionLeft,
+    alliedCount,
+    hostileCount,
+    pactCount: activePacts.length,
+    blockadeCount: activePacts.filter(p => !!p.target).length,
+    bidCount: d?.bids.length ?? 0,
+  };
+}
+
+export function diplomacyGraph(S) {
+  const d = S.diplomacy;
+  const nodes = [{
+    id: 'player',
+    name: company(S, 'player'),
+    isPlayer: true,
+    status: 'player',
+    hostile: false,
+    allied: false,
+    blockaded: pactBlockedTarget(S, 'player'),
+    invited: false,
+    inPact: !!(d && pactOf(S, 'player')),
+  }];
+  const edges = [];
+  for (const r of S.rivals) {
+    const e = edge(S, 'player', r.id);
+    const isHostile = d ? hostile(S, 'player', r.id) : e.rel <= rule('hostileRel');
+    const isAllied = d ? allied(S, 'player', r.id) : false;
+    const status = isHostile ? 'hostile' : isAllied ? 'allied' : 'neutral';
+    nodes.push({
+      id: r.id,
+      name: company(S, r.id),
+      isPlayer: false,
+      status,
+      hostile: isHostile,
+      allied: isAllied,
+      blockaded: pactBlockedTarget(S, r.id),
+      invited: !!(d?.invites?.[r.id]?.until > S.t),
+      inPact: !!(d && pactOf(S, r.id)),
+      rel: e.rel,
+      trust: trust(e),
+    });
+    edges.push({ a: 'player', b: r.id, status, rel: e.rel, trust: trust(e), dashed: false });
+  }
+  if (d) {
+    for (let i = 0; i < S.rivals.length; i++) {
+      for (let j = i + 1; j < S.rivals.length; j++) {
+        const a = S.rivals[i].id, b = S.rivals[j].id;
+        const status = hostile(S, a, b) ? 'hostile' : allied(S, a, b) ? 'allied' : null;
+        if (!status) continue;
+        const e = edge(S, a, b);
+        edges.push({ a, b, status, rel: e.rel, trust: trust(e), dashed: true });
+      }
+    }
+  }
+  return { nodes, edges };
+}
+
+export function diplomacyTargetState(S, targetId, duration = rule('pactTerm'), term = treeTreaties[0] || 'compact', blockMethod = 'gpu') {
+  const d = S.diplomacy;
+  const members = ids(S);
+  const funds = money(S, 'player');
+  const globalBlock = S.over ? 'over' : !d || S.t < rule('dipStart') ? 'notStarted' : d.playerMonth === S.t ? 'usedThisMonth' : null;
+  const pact = d ? pactOf(S, 'player') : null;
+  const pactInfo = pact ? {
+    leader: pact.members[0],
+    members: pact.members.map(m => ({ id: m, name: company(S, m) })),
+    clausesText: termsName(pact.term),
+    until: pact.until - 1,
+    target: pact.target || null,
+    targetName: pact.target ? company(S, pact.target) : null,
+    method: pact.method || null,
+    methodName: pact.method ? dipText(pact.method) : null,
+  } : null;
+
+  if (targetId === 'player') {
+    const guards = [];
+    if (d) {
+      for (const origin of members) for (const role of roles) {
+        const person = origin + '.' + role;
+        if (origin === 'player' && !chief(S, role)) continue;
+        if (owner(S, person) !== 'player') continue;
+        const guardedUntil = d.guards[person] ?? 0;
+        const guarded = guardedUntil > S.t;
+        const trainId = 'dip/train/' + person;
+        const equityId = 'dip/equity/' + person;
+        guards.push({
+          person,
+          name: personName(S, person),
+          guardedUntil: guarded ? guardedUntil - 1 : null,
+          trainId,
+          trainCost: rule('trainingCost'),
+          trainWhy: guarded ? 'guarded' : globalBlock || (funds < rule('trainingCost') ? 'noCash' : null),
+          equityId,
+          equityPct: rule('equityCost'),
+          equityWhy: guarded ? 'guarded' : globalBlock || (S.equity < rule('equityCost') ? 'noEquity' : null),
+        });
+      }
+    }
+    return {
+      isPlayer: true,
+      id: 'player',
+      name: company(S, 'player'),
+      globalBlock,
+      dipStart: rule('dipStart'),
+      pact: pactInfo,
+      talentRes: talentBonus(S, 'player', 'res'),
+      talentBiz: talentBonus(S, 'player', 'biz'),
+      leaveId: pact ? 'dip/leave/' + pact.members[0] : null,
+      leaveWhy: pact ? globalBlock : 'noPact',
+      leaveBetrays: !!(pact && pact.target),
+      tradeId: pact?.target ? 'dip/trade/' + pact.target : null,
+      tradeWhy: pact?.target ? globalBlock : 'noBlockade',
+      guards,
+    };
+  }
+
+  const b = targetId;
+  const r = rivalOf(S, b);
+  if (!r) return null;
+  const e = edge(S, 'player', b);
+  const trVal = trust(e);
+  const isHostile = d ? hostile(S, 'player', b) : e.rel <= rule('hostileRel');
+  const isAllied = d ? allied(S, 'player', b) : false;
+  const status = isHostile ? 'hostile' : isAllied ? 'allied' : 'neutral';
+  const other = d ? pactOf(S, b) : null;
+  const consentsToPlayer = d ? accepts(S, b, 'player') : false;
+  const playerConsents = d ? accepts(S, 'player', b) : false;
+  const opinionCode = isHostile ? 'hostile' : isAllied ? 'allied' : (e.signed && trVal < rule('allyTrust')) ? 'brokenTrust' : consentsToPlayer ? 'open' : 'guarded';
+  const invited = !!(d?.invites?.[b]?.until > S.t);
+
+  // Alliance / Pact action
+  let pactAction = null;
+  if (invited && !pact && !other) {
+    const why = globalBlock || (!consentsToPlayer ? 'noConsent' : null);
+    pactAction = { kind: 'accept', id: 'dip/accept/' + b, cost: 0, why };
+  } else if (pact && pact.members.includes(b)) {
+    pactAction = { kind: 'leave', id: 'dip/leave/' + pact.members[0], cost: 0, why: globalBlock, betrays: !!pact.target };
+  } else if (pact && !other && pact.target !== b && !pact.approved?.includes(b)) {
+    const why = pact.members.length >= rule('pactMax') ? 'pactFull'
+      : !pact.members.every(m => accepts(S, m, b)) ? 'alliesDisapprove' : globalBlock;
+    pactAction = { kind: 'approve', id: 'dip/approve/' + b, cost: 0, why };
+  } else if (!pact && other) {
+    let why = null;
+    if (other.members[0] !== b) why = 'notLeader';
+    else if (other.target === 'player') why = 'blockadingYou';
+    else if (other.members.length >= rule('pactMax')) why = 'pactFull';
+    else if (other.members.includes('player') && !other.approved?.includes('player')) why = 'notApproved';
+    else if (!other.members.every(m => accepts(S, m, 'player') && accepts(S, 'player', m))) why = isHostile ? 'hostile' : 'noConsent';
+    else why = globalBlock;
+    pactAction = { kind: 'join', id: 'dip/join/' + b, cost: 0, why, leaderName: company(S, other.members[0]) };
+  } else {
+    const dur = clamp(Math.round(Number(duration) || rule('pactTerm')), rule('pactShort'), rule('pactLong'));
+    const chosenTerm = book.TREATIES[term] ? term : 'compact';
+    let why = null;
+    if (pact) why = 'alreadyInPact';
+    else if (other) why = 'targetInPact';
+    else if (isHostile || hostile(S, b, 'player')) why = 'hostile';
+    else if (!consentsToPlayer) why = (e.signed && trVal < rule('allyTrust')) ? 'brokenTrust' : 'noConsent';
+    else if (!playerConsents) why = 'playerLowOpinion';
+    else why = globalBlock;
+    pactAction = { kind: 'ally', id: `dip/ally/${b}/${chosenTerm}/${dur}`, cost: 0, why, term: chosenTerm, duration: dur };
+  }
+
+  // Blockade or Secret Trade action
+  let blockAction;
+  if (pact?.target === b) {
+    blockAction = { kind: 'trade', id: 'dip/trade/' + b, cost: 0, why: globalBlock };
+  } else {
+    const method = ['gpu', 'eco', 'press'].includes(blockMethod) ? blockMethod : 'gpu';
+    let why = null;
+    if (!pact) why = 'needAlly';
+    else if (pact.members.includes(b)) why = 'isAlly';
+    else if (!clauses(pact.term).includes('embargo')) why = 'noEmbargoClause';
+    else if (pact.target) why = 'alreadyBlockading';
+    else if (!pact.members.every(m => m === 'player' || allied(S, m, 'player'))) why = 'allyTrustLow';
+    else if (clauses(pact.term).includes('vote') && votes(S, pact, 'player', b).length <= pact.members.length / 2) why = 'insufficientVotes';
+    else if (globalBlock) why = globalBlock;
+    else if (funds < rule('monthlyFee')) why = 'noCash';
+    blockAction = { kind: 'block', id: `dip/block/${b}/${method}`, cost: rule('monthlyFee'), why, method };
+  }
+
+  // Negotiate relief & Report monopoly (counter-blockade)
+  const blockadingUs = other?.target === 'player';
+  let negotiateWhy = null;
+  if (isHostile || (d && hostile(S, b, 'player'))) negotiateWhy = 'hostile';
+  else if (!blockadingUs) negotiateWhy = 'notBlockading';
+  else if (b !== other.members[0]) negotiateWhy = 'notLeader';
+  else if (!consentsToPlayer) negotiateWhy = 'noConsent';
+  else if (globalBlock) negotiateWhy = globalBlock;
+  else if (funds < rule('monthlyFee')) negotiateWhy = 'noCash';
+  const negotiateAction = { kind: 'negotiate', id: 'dip/negotiate/' + b, cost: rule('monthlyFee'), why: negotiateWhy };
+
+  let reportWhy = null;
+  if (!blockadingUs) reportWhy = 'notBlockading';
+  else if (b !== other.members[0]) reportWhy = 'notLeader';
+  else if (globalBlock) reportWhy = globalBlock;
+  const reportAction = { kind: 'report', id: 'dip/report/' + b, cost: 0, why: reportWhy };
+
+  const bribeAction = blockadingUs ? {
+    kind: 'bribe',
+    id: 'dip/bribe/' + b,
+    cost: rule('defectionPrice'),
+    why: globalBlock || (funds < rule('defectionPrice') ? 'noCash' : null),
+  } : null;
+
+  // Poaching & active bids for people owned by b (or bids involving b)
+  const poachActions = [];
+  if (d) {
+    for (const origin of members) for (const role of roles) {
+      const person = origin + '.' + role;
+      if (origin === 'player' && b === 'player') continue;
+      if (owner(S, person) !== b) continue;
+      const bid = d.bids.find(x => x.person === person);
+      if (bid) {
+        const amount = bid.price + rule('bidStep');
+        const isCounter = bid.from !== 'player';
+        let why = null;
+        if (bid.next !== 'player') why = 'waitRival';
+        else if (bid.at >= S.t) why = 'waitNextMonth';
+        else if (bid.round >= rule('bidRounds')) why = 'maxRounds';
+        else if (globalBlock) why = globalBlock;
+        else if (funds < amount) why = 'noCash';
+        poachActions.push({
+          kind: isCounter ? 'counter' : 'raise',
+          person,
+          personName: personName(S, person),
+          id: `dip/${isCounter ? 'counter' : 'raise'}/${person}/${amount}`,
+          cost: amount,
+          round: bid.round,
+          maxRounds: rule('bidRounds'),
+          why,
+        });
+      } else {
+        const price = rule('openingBid') + ((d.guards[person] ?? 0) > S.t ? rule('guardPremium') : 0);
+        const why = globalBlock || (funds < price ? 'noCash' : null);
+        poachActions.push({
+          kind: 'poach',
+          person,
+          personName: personName(S, person),
+          id: `dip/poach/${b}/${person}`,
+          cost: price,
+          willBetray: allied(S, 'player', b),
+          why,
+        });
+      }
+    }
+  }
+
+  const rank = 1 + S.rivals.filter(x => x.bench > r.bench).length + (S.model && S.model.bench > r.bench ? 1 : 0);
+  const style = RIVALS.find(row => row.id === b)?.style ?? '';
+  return {
+    isPlayer: false,
+    id: b,
+    name: company(S, b),
+    boss: rivalName(r, 'boss'),
+    style,
+    rank,
+    bench: r.bench,
+    rel: e.rel,
+    trust: trVal,
+    status,
+    opinionCode,
+    invited,
+    blockaded: pactBlockedTarget(S, b),
+    otherPact: other ? {
+      leader: other.members[0],
+      leaderName: company(S, other.members[0]),
+      members: other.members.map(m => company(S, m)),
+      clausesText: termsName(other.term),
+      until: other.until - 1,
+      target: other.target || null,
+      targetName: other.target ? company(S, other.target) : null,
+      methodName: other.method ? dipText(other.method) : null,
+    } : null,
+    globalBlock,
+    dipStart: rule('dipStart'),
+    pactAction,
+    blockAction,
+    negotiateAction,
+    reportAction,
+    bribeAction,
+    poachActions,
+  };
+}
+
+export function diplomacyBottomData(S) {
+  const d = S.diplomacy;
+  if (!d) return { pacts: [], blockades: [], bids: [], people: [] };
+  const activePacts = d.pacts.filter(p => p.until > S.t);
+  const pacts = activePacts.map(p => ({
+    members: p.members.map(m => company(S, m)),
+    clausesText: termsName(p.term),
+    votes: p.votes ? p.votes.length : null,
+    voters: p.voters ?? null,
+    targetName: p.target ? company(S, p.target) : null,
+    methodName: p.method ? dipText(p.method) : null,
+    until: p.until - 1,
+  }));
+  const blockades = activePacts.filter(p => !!p.target).map(p => {
+    const activeMembers = participating(S, p);
+    const list = activeMembers.length >= rule('pactMin') ? activeMembers : p.members;
+    return {
+      initiators: list.map(m => company(S, m)),
+      targetName: company(S, p.target),
+      method: p.method,
+      methodName: dipText(p.method),
+      power: blockPower(S, list),
+      monthlyCost: rule('monthlyFee'),
+      active: activeMembers.length >= rule('pactMin'),
+    };
+  });
+  const funds = money(S, 'player');
+  const bids = d.bids.map(b => {
+    const amount = b.price + rule('bidStep');
+    const canRespond = !S.over && S.t >= rule('dipStart') && d.playerMonth !== S.t && b.next === 'player' && b.at < S.t && b.round < rule('bidRounds') && funds >= amount;
+    const isCounter = b.from !== 'player';
+    return {
+      person: b.person,
+      personName: personName(S, b.person),
+      fromName: company(S, b.from),
+      toName: company(S, b.to),
+      highName: company(S, b.high),
+      nextName: company(S, b.next),
+      round: b.round,
+      maxRounds: rule('bidRounds'),
+      price: b.price,
+      nextAmount: amount,
+      canRespond,
+      isCounter,
+      actionId: `dip/${isCounter ? 'counter' : 'raise'}/${b.person}/${amount}`,
+    };
+  });
+  const people = Object.entries(d.people).map(([person, ownerId]) => ({
+    personName: personName(S, person),
+    ownerName: company(S, ownerId),
+  }));
+  return { pacts, blockades, bids, people };
+}
+
 export function diplomacyLines(S) {
   const all=ids(S), lines=S.diplomacy.pacts.filter(p=>p.until>S.t).map(p=>dipText('pact',{成员:p.members.map(m=>company(S,m)).join(' / '),条款:termsName(p.term)+(p.votes?' · '+dipText('ballot',{同意:p.votes.length,总数:p.voters}):'')+(p.target?' · '+describe(S,'dip/block/'+p.target+'/'+p.method):''),月份:p.until-1}));
   for (const b of S.diplomacy.bids) lines.push(dipText('pendingBid',{人选:personName(S,b.person),回合:b.round,金额:b.price,公司:company(S,b.high)}));

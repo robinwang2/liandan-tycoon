@@ -64,6 +64,168 @@
       }
     },
     {
+      "id": "garage-orbit-0",
+      "save": "garage-january.json",
+      "month": 1,
+      "action": "",
+      "camera": {
+        "projection": "perspective",
+        "target": [
+          0,
+          0.9,
+          0
+        ],
+        "position": [
+          0,
+          41.554258,
+          59.424165
+        ],
+        "zoom": 1,
+        "fov": 22,
+        "near": 14.4,
+        "far": 2400,
+        "center": [
+          0.5,
+          0.5
+        ]
+      }
+    },
+    {
+      "id": "garage-orbit-90",
+      "save": "garage-january.json",
+      "month": 1,
+      "action": "",
+      "camera": {
+        "projection": "perspective",
+        "target": [
+          0,
+          0.9,
+          0
+        ],
+        "position": [
+          59.424165,
+          41.554258,
+          0
+        ],
+        "zoom": 1,
+        "fov": 22,
+        "near": 14.4,
+        "far": 2400,
+        "center": [
+          0.5,
+          0.5
+        ]
+      }
+    },
+    {
+      "id": "garage-orbit-180",
+      "save": "garage-january.json",
+      "month": 1,
+      "action": "",
+      "camera": {
+        "projection": "perspective",
+        "target": [
+          0,
+          0.9,
+          0
+        ],
+        "position": [
+          0,
+          41.554258,
+          -59.424165
+        ],
+        "zoom": 1,
+        "fov": 22,
+        "near": 14.4,
+        "far": 2400,
+        "center": [
+          0.5,
+          0.5
+        ]
+      }
+    },
+    {
+      "id": "garage-orbit-270",
+      "save": "garage-january.json",
+      "month": 1,
+      "action": "",
+      "camera": {
+        "projection": "perspective",
+        "target": [
+          0,
+          0.9,
+          0
+        ],
+        "position": [
+          -59.424165,
+          41.554258,
+          0
+        ],
+        "zoom": 1,
+        "fov": 22,
+        "near": 14.4,
+        "far": 2400,
+        "center": [
+          0.5,
+          0.5
+        ]
+      }
+    },
+    {
+      "id": "garage-zoom-min",
+      "save": "garage-january.json",
+      "month": 1,
+      "action": "",
+      "camera": {
+        "projection": "perspective",
+        "target": [
+          0,
+          0.9,
+          0
+        ],
+        "position": [
+          42.01923,
+          41.554258,
+          42.01923
+        ],
+        "zoom": 0.5,
+        "fov": 22,
+        "near": 28.8,
+        "far": 2400,
+        "center": [
+          0.5,
+          0.5
+        ]
+      }
+    },
+    {
+      "id": "garage-zoom-max",
+      "save": "garage-january.json",
+      "month": 1,
+      "action": "",
+      "camera": {
+        "projection": "perspective",
+        "target": [
+          0,
+          0.9,
+          0
+        ],
+        "position": [
+          42.01923,
+          41.554258,
+          42.01923
+        ],
+        "zoom": 2.2,
+        "fov": 22,
+        "near": 8,
+        "far": 2400,
+        "center": [
+          0.5,
+          0.5
+        ]
+      }
+    },
+    {
       "id": "sprint",
       "save": "garage-january.json",
       "month": 1,
@@ -88,6 +250,1051 @@
           0.5,
           0.5
         ]
+      }
+    },
+    {
+      "id": "title",
+      "screen": "title",
+      "save": "garage-january.json",
+      "month": 0,
+      "action": "",
+      "camera": {
+        "projection": "perspective",
+        "target": [
+          0,
+          6.08,
+          0
+        ],
+        "position": [
+          50.846542,
+          31.516481,
+          50.846542
+        ],
+        "zoom": 1,
+        "fov": 28,
+        "near": 15.254852,
+        "far": 2400,
+        "center": [
+          0.696,
+          0.5
+        ]
+      }
+    },
+    {
+      "id": "wizard-1",
+      "screen": "wizard",
+      "step": 1,
+      "save": "",
+      "month": 0,
+      "action": "",
+      "camera": {
+        "projection": "perspective",
+        "target": [
+          0,
+          0.9,
+          0
+        ],
+        "position": [
+          45.462213,
+          36.023073,
+          45.462213
+        ],
+        "zoom": 1,
+        "fov": 24,
+        "near": 14.652212,
+        "far": 2400,
+        "center": [
+          0.768125,
+          0.5
+        ]
+      }
+    },
+    {
+      "id": "wizard-2",
+      "screen": "wizard",
+      "step": 2,
+      "save": "",
+      "month": 0,
+      "action": "",
+      "camera": {
+        "projection": "perspective",
+        "target": [
+          0,
+          0.9,
+          0
+        ],
+        "position": [
+          45.462213,
+          36.023073,
+          45.462213
+        ],
+        "zoom": 1,
+        "fov": 24,
+        "near": 14.652212,
+        "far": 2400,
+        "center": [
+          0.768125,
+          0.5
+        ]
+      }
+    },
+    {
+      "id": "wizard-3",
+      "screen": "wizard",
+      "step": 3,
+      "save": "",
+      "month": 0,
+      "action": "",
+      "camera": {
+        "projection": "perspective",
+        "target": [
+          0,
+          0.9,
+          0
+        ],
+        "position": [
+          45.462213,
+          36.023073,
+          45.462213
+        ],
+        "zoom": 1,
+        "fov": 24,
+        "near": 14.652212,
+        "far": 2400,
+        "center": [
+          0.768125,
+          0.5
+        ]
+      }
+    },
+    {
+      "id": "wizard-4",
+      "screen": "wizard",
+      "step": 4,
+      "save": "",
+      "month": 0,
+      "action": "",
+      "camera": {
+        "projection": "perspective",
+        "target": [
+          0,
+          0.9,
+          0
+        ],
+        "position": [
+          45.462213,
+          36.023073,
+          45.462213
+        ],
+        "zoom": 1,
+        "fov": 24,
+        "near": 14.652212,
+        "far": 2400,
+        "center": [
+          0.768125,
+          0.5
+        ]
+      }
+    },
+    {
+      "id": "wizard-5",
+      "screen": "wizard",
+      "step": 5,
+      "save": "",
+      "month": 0,
+      "action": "",
+      "camera": {
+        "projection": "perspective",
+        "target": [
+          0,
+          0.9,
+          0
+        ],
+        "position": [
+          45.462213,
+          36.023073,
+          45.462213
+        ],
+        "zoom": 1,
+        "fov": 24,
+        "near": 14.652212,
+        "far": 2400,
+        "center": [
+          0.768125,
+          0.5
+        ]
+      }
+    },
+    {
+      "id": "meta",
+      "screen": "meta",
+      "save": "",
+      "month": 0,
+      "action": "",
+      "camera": {
+        "projection": "perspective",
+        "target": [0, 0.9, 0],
+        "position": [45.462213, 36.023073, 45.462213],
+        "zoom": 1,
+        "fov": 24,
+        "near": 14.652212,
+        "far": 2400,
+        "center": [0.768125, 0.5]
+      }
+    },
+    {
+      "id": "ops-policies",
+      "save": "garage-january.json",
+      "month": 1,
+      "ltab": "ops",
+      "action": "",
+      "camera": {
+        "projection": "perspective",
+        "target": [0, 0.9, 0],
+        "position": [42.01923, 41.554258, 42.01923],
+        "zoom": 1,
+        "fov": 22,
+        "near": 14.4,
+        "far": 2400,
+        "center": [0.5, 0.5]
+      }
+    },
+    {
+      "id": "team-cands",
+      "save": "garage-january.json",
+      "month": 1,
+      "ltab": "team",
+      "action": "",
+      "camera": {
+        "projection": "perspective",
+        "target": [0, 0.9, 0],
+        "position": [42.01923, 41.554258, 42.01923],
+        "zoom": 1,
+        "fov": 22,
+        "near": 14.4,
+        "far": 2400,
+        "center": [0.5, 0.5]
+      }
+    },
+    {
+      "id": "staff-pop",
+      "save": "garage-january.json",
+      "month": 1,
+      "ltab": "team",
+      "who": "e3",
+      "action": "",
+      "camera": {
+        "projection": "perspective",
+        "target": [0, 0.9, 0],
+        "position": [42.01923, 41.554258, 42.01923],
+        "zoom": 1,
+        "fov": 22,
+        "near": 14.4,
+        "far": 2400,
+        "center": [0.5, 0.5]
+      }
+    },
+    {
+      "id": "ideo-panel",
+      "save": "garage-january.json",
+      "month": 12,
+      "ltab": "ideo",
+      "action": "",
+      "patch": {
+        "t": 12,
+        "stage": 1,
+        "ideo": {
+          "v": "us",
+          "on": 1,
+          "n": 1,
+          "red": 25,
+          "cap": 34,
+          "heat": 18,
+          "picks": [],
+          "used": {},
+          "shown": {},
+          "t0": 11,
+          "result": null,
+          "goal": null,
+          "full": null,
+          "fired": 0
+        }
+      },
+      "camera": {
+        "projection": "perspective",
+        "target": [0, 0.9, 0],
+        "position": [42.01923, 41.554258, 42.01923],
+        "zoom": 1,
+        "fov": 22,
+        "near": 14.4,
+        "far": 2400,
+        "center": [0.5, 0.5]
+      }
+    },
+    {
+      "id": "side-diplomacy",
+      "save": "garage-january.json",
+      "month": 12,
+      "rtab": "diplomacy",
+      "action": "",
+      "patch": {
+        "t": 12,
+        "diplomacy": {
+          "edges": {
+            "misan/openbi": { "rel": 0, "trust": 0 },
+            "goggle/openbi": { "rel": 0, "trust": 0 },
+            "openbi/xai": { "rel": 0, "trust": 0 },
+            "deepsleep/openbi": { "rel": 0, "trust": 0 },
+            "bytejump/openbi": { "rel": 0, "trust": 0 },
+            "goggle/misan": { "rel": 0, "trust": 0 },
+            "misan/xai": { "rel": 0, "trust": 0 },
+            "deepsleep/misan": { "rel": 0, "trust": 0 },
+            "bytejump/misan": { "rel": 0, "trust": 0 },
+            "goggle/xai": { "rel": 0, "trust": 0 },
+            "deepsleep/goggle": { "rel": 0, "trust": 0 },
+            "bytejump/goggle": { "rel": 0, "trust": 0 },
+            "deepsleep/xai": { "rel": 0, "trust": 0 },
+            "bytejump/xai": { "rel": 0, "trust": 0 },
+            "bytejump/deepsleep": { "rel": 0, "trust": 0 }
+          },
+          "pacts": [],
+          "invites": {},
+          "bids": [],
+          "people": {},
+          "guards": {},
+          "losses": [],
+          "betrayed": {},
+          "memory": [],
+          "counts": {},
+          "playerMonth": 0
+        }
+      },
+      "camera": {
+        "projection": "perspective",
+        "target": [0, 0.9, 0],
+        "position": [42.01923, 41.554258, 42.01923],
+        "zoom": 1,
+        "fov": 22,
+        "near": 14.4,
+        "far": 2400,
+        "center": [0.5, 0.5]
+      }
+    },
+    {
+      "id": "diplomacy",
+      "save": "garage-january.json",
+      "month": 12,
+      "hook": "diplomacy",
+      "target": "misan",
+      "action": "",
+      "patch": {
+        "t": 12,
+        "rivals": [
+          {
+            "id": "openbi",
+            "name": "OpenBI",
+            "boss": "山姆·奥特慢",
+            "model": "GTP",
+            "budget": 6,
+            "trust": 40,
+            "signed": true,
+            "moves": {},
+            "color": "#10a37f",
+            "off": 0.14439806248992682,
+            "drift": 0,
+            "cheat": 2,
+            "ver": 4,
+            "cap": 56.63113607137457,
+            "bench": 58.63113607137457,
+            "hype": 40,
+            "rel": 25,
+            "next": 3
+          },
+          {
+            "id": "misan",
+            "name": "厌世智能",
+            "boss": "达里欧",
+            "model": "Clod",
+            "budget": 6,
+            "trust": 20,
+            "moves": {},
+            "color": "#d97757",
+            "off": -0.7105209575966001,
+            "drift": 0,
+            "cheat": 0,
+            "ver": 3,
+            "cap": 55.77621705128804,
+            "bench": 55.77621705128804,
+            "hype": 40,
+            "rel": 16,
+            "next": 7
+          },
+          {
+            "id": "goggle",
+            "name": "Goggle 深矿",
+            "boss": "哈萨比萨",
+            "model": "Gemimi",
+            "budget": 6,
+            "trust": 1,
+            "moves": {},
+            "color": "#4285f4",
+            "off": -0.15193138178437948,
+            "drift": 0,
+            "cheat": 1,
+            "ver": 3,
+            "cap": 56.334806627100264,
+            "bench": 57.334806627100264,
+            "hype": 40,
+            "rel": 0,
+            "next": 6
+          },
+          {
+            "id": "xai",
+            "name": "叉AI",
+            "boss": "马一龙",
+            "model": "Grook",
+            "budget": 6,
+            "trust": -25,
+            "moves": {},
+            "color": "#555",
+            "off": -0.6231014160439372,
+            "drift": 0,
+            "cheat": 4,
+            "ver": 4,
+            "cap": 55.863636592840706,
+            "bench": 59.863636592840706,
+            "hype": 40,
+            "rel": -50,
+            "next": 5
+          },
+          {
+            "id": "deepsleep",
+            "name": "深度摸鱼",
+            "boss": "梁老板",
+            "model": "DeepSleep",
+            "budget": 6,
+            "trust": 2,
+            "moves": {},
+            "color": "#4d6bfe",
+            "off": -2.6561716506257653,
+            "drift": 0,
+            "cheat": 0,
+            "ver": 4,
+            "cap": 53.83056635825888,
+            "bench": 53.83056635825888,
+            "hype": 40,
+            "rel": 0,
+            "next": 7
+          },
+          {
+            "id": "bytejump",
+            "name": "字跳",
+            "boss": "张老板",
+            "model": "豆沙包",
+            "budget": 6,
+            "trust": 0,
+            "moves": {},
+            "color": "#fe2c55",
+            "off": -3.700639528222382,
+            "drift": 0,
+            "cheat": 3,
+            "ver": 3,
+            "cap": 52.78609848066226,
+            "bench": 55.78609848066226,
+            "hype": 40,
+            "rel": 0,
+            "next": 5
+          }
+        ],
+        "diplomacy": {
+          "edges": {
+            "misan/openbi": { "rel": 0, "trust": 0 },
+            "goggle/openbi": { "rel": 0, "trust": 0 },
+            "openbi/xai": { "rel": 0, "trust": 0 },
+            "deepsleep/openbi": { "rel": 0, "trust": 0 },
+            "bytejump/openbi": { "rel": 0, "trust": 0 },
+            "goggle/misan": { "rel": 0, "trust": 0 },
+            "misan/xai": { "rel": -50, "trust": -20 },
+            "deepsleep/misan": { "rel": 0, "trust": 0 },
+            "bytejump/misan": { "rel": 0, "trust": 0 },
+            "goggle/xai": { "rel": 0, "trust": 0 },
+            "deepsleep/goggle": { "rel": 25, "trust": 40, "signed": true },
+            "bytejump/goggle": { "rel": 0, "trust": 0 },
+            "deepsleep/xai": { "rel": 0, "trust": 0 },
+            "bytejump/xai": { "rel": 0, "trust": 0 },
+            "bytejump/deepsleep": { "rel": 0, "trust": 0 }
+          },
+          "pacts": [
+            { "members": ["player", "openbi"], "term": "compact", "until": 18 },
+            { "members": ["goggle", "deepsleep"], "term": "bloc", "until": 20, "target": "xai", "method": "gpu" }
+          ],
+          "invites": {},
+          "bids": [
+            { "person": "bytejump.res", "from": "player", "to": "bytejump", "high": "bytejump", "next": "player", "round": 2, "price": 2, "at": 11 }
+          ],
+          "people": {},
+          "guards": {},
+          "losses": [],
+          "betrayed": {},
+          "memory": [],
+          "counts": {},
+          "playerMonth": 0
+        }
+      },
+      "camera": {
+        "projection": "perspective",
+        "target": [0, 0.9, 0],
+        "position": [42.01923, 41.554258, 42.01923],
+        "zoom": 1,
+        "fov": 22,
+        "near": 14.4,
+        "far": 2400,
+        "center": [0.5, 0.5]
+      }
+    },
+    {
+      "id": "side-chain",
+      "save": "garage-january.json",
+      "month": 12,
+      "rtab": "chain",
+      "action": "",
+      "patch": {
+        "t": 12,
+        "projects": [
+          {
+            "uid": "p1",
+            "id": "redteam_probe",
+            "chain": "redteam",
+            "name": "测谎仪",
+            "desc": "用嵌套测试判断模型是否在故意装乖",
+            "kind": "res",
+            "done": 2,
+            "need": 4,
+            "due": 16,
+            "ok": "redteam_2",
+            "fail": "redteam_lost"
+          }
+        ],
+        "chains": {
+          "redteam": {
+            "id": "redteam",
+            "t": 10,
+            "done": false,
+            "notes": []
+          }
+        }
+      },
+      "camera": {
+        "projection": "perspective",
+        "target": [0, 0.9, 0],
+        "position": [42.01923, 41.554258, 42.01923],
+        "zoom": 1,
+        "fov": 22,
+        "near": 14.4,
+        "far": 2400,
+        "center": [0.5, 0.5]
+      }
+    },
+    {
+      "id": "side-team",
+      "save": "garage-january.json",
+      "month": 1,
+      "rtab": "team",
+      "action": "",
+      "camera": {
+        "projection": "perspective",
+        "target": [0, 0.9, 0],
+        "position": [42.01923, 41.554258, 42.01923],
+        "zoom": 1,
+        "fov": 22,
+        "near": 14.4,
+        "far": 2400,
+        "center": [0.5, 0.5]
+      }
+    },
+    {
+      "id": "side-safe",
+      "save": "garage-january.json",
+      "month": 10,
+      "rtab": "safe",
+      "action": "",
+      "patch": {
+        "t": 10,
+        "exposed": 12,
+        "exposedCrime": 6,
+        "dirt": [
+          { "uid": "d1", "type": "bench_overfit", "name": "刷榜过拟合", "sev": 14, "t": 7 },
+          { "uid": "d2", "type": "scrape", "name": "违规爬数据", "sev": 24, "t": 9 }
+        ]
+      },
+      "camera": {
+        "projection": "perspective",
+        "target": [0, 0.9, 0],
+        "position": [42.01923, 41.554258, 42.01923],
+        "zoom": 1,
+        "fov": 22,
+        "near": 14.4,
+        "far": 2400,
+        "center": [0.5, 0.5]
+      }
+    },
+    {
+      "id": "side-perks",
+      "save": "garage-january.json",
+      "month": 10,
+      "rtab": "perks",
+      "action": "",
+      "patch": {
+        "t": 10,
+        "perks": ["academician", "law_team"],
+        "feats": ["voice"],
+        "temp": [{ "key": "growthMult", "mult": 1.15, "until": 14 }]
+      },
+      "camera": {
+        "projection": "perspective",
+        "target": [0, 0.9, 0],
+        "position": [42.01923, 41.554258, 42.01923],
+        "zoom": 1,
+        "fov": 22,
+        "near": 14.4,
+        "far": 2400,
+        "center": [0.5, 0.5]
+      }
+    },
+    {
+      "id": "side-fin",
+      "save": "garage-january.json",
+      "month": 10,
+      "rtab": "fin",
+      "action": "",
+      "patch": {
+        "t": 10,
+        "stage": 1,
+        "users": 42,
+        "vam": { "due": 18, "target": 120 }
+      },
+      "camera": {
+        "projection": "perspective",
+        "target": [0, 0.9, 0],
+        "position": [42.01923, 41.554258, 42.01923],
+        "zoom": 1,
+        "fov": 22,
+        "near": 14.4,
+        "far": 2400,
+        "center": [0.5, 0.5]
+      }
+    },
+    {
+      "id": "side-log",
+      "save": "garage-january.json",
+      "month": 6,
+      "rtab": "log",
+      "action": "",
+      "patch": { "t": 6 },
+      "camera": {
+        "projection": "perspective",
+        "target": [0, 0.9, 0],
+        "position": [42.01923, 41.554258, 42.01923],
+        "zoom": 1,
+        "fov": 22,
+        "near": 14.4,
+        "far": 2400,
+        "center": [0.5, 0.5]
+      }
+    },
+    {
+      "id": "office-lift",
+      "save": "garage-january.json",
+      "month": 18,
+      "action": "",
+      "patch": {
+        "t": 18,
+        "co": { "office": 5 }
+      },
+      "camera": {
+        "projection": "perspective",
+        "target": [0, 0.9, 0],
+        "position": [42.01923, 41.554258, 42.01923],
+        "zoom": 1,
+        "fov": 22,
+        "near": 14.4,
+        "far": 2400,
+        "center": [0.5, 0.5]
+      }
+    },
+    {
+      "id": "dlg-furnace",
+      "save": "garage-january.json",
+      "month": 4,
+      "action": "furnace",
+      "patch": { "t": 4, "ap": 2 },
+      "camera": {
+        "projection": "perspective",
+        "target": [0, 0.9, 0],
+        "position": [42.01923, 41.554258, 42.01923],
+        "zoom": 1,
+        "fov": 22,
+        "near": 14.4,
+        "far": 2400,
+        "center": [0.5, 0.5]
+      }
+    },
+    {
+      "id": "dlg-raise",
+      "save": "garage-january.json",
+      "month": 6,
+      "action": "raise",
+      "patch": { "t": 6, "ap": 3, "stage": 0, "lastRaiseT": -9 },
+      "camera": {
+        "projection": "perspective",
+        "target": [0, 0.9, 0],
+        "position": [42.01923, 41.554258, 42.01923],
+        "zoom": 1,
+        "fov": 22,
+        "near": 14.4,
+        "far": 2400,
+        "center": [0.5, 0.5]
+      }
+    },
+    {
+      "id": "dlg-wash",
+      "save": "garage-january.json",
+      "month": 8,
+      "action": "wash",
+      "patch": {
+        "t": 8,
+        "ap": 3,
+        "dirt": [
+          { "uid": "d1", "type": "bench_overfit", "name": "刷榜过拟合", "sev": 14, "t": 6 }
+        ]
+      },
+      "camera": {
+        "projection": "perspective",
+        "target": [0, 0.9, 0],
+        "position": [42.01923, 41.554258, 42.01923],
+        "zoom": 1,
+        "fov": 22,
+        "near": 14.4,
+        "far": 2400,
+        "center": [0.5, 0.5]
+      }
+    },
+    {
+      "id": "dlg-event",
+      "save": "garage-january.json",
+      "month": 3,
+      "event": "chepole_1",
+      "action": "",
+      "patch": { "t": 3 },
+      "camera": {
+        "projection": "perspective",
+        "target": [0, 0.9, 0],
+        "position": [42.01923, 41.554258, 42.01923],
+        "zoom": 1,
+        "fov": 22,
+        "near": 14.4,
+        "far": 2400,
+        "center": [0.5, 0.5]
+      }
+    },
+    {
+      "id": "dlg-ideo",
+      "save": "garage-january.json",
+      "month": 12,
+      "event": "ideo_1",
+      "action": "",
+      "patch": {
+        "t": 12,
+        "stage": 1,
+        "ideo": {
+          "v": "us",
+          "on": 1,
+          "n": 0,
+          "red": 20,
+          "cap": 30,
+          "heat": 10,
+          "picks": [],
+          "used": {},
+          "shown": {},
+          "t0": 12,
+          "result": null,
+          "goal": null,
+          "full": null,
+          "fired": 0
+        }
+      },
+      "camera": {
+        "projection": "perspective",
+        "target": [0, 0.9, 0],
+        "position": [42.01923, 41.554258, 42.01923],
+        "zoom": 1,
+        "fov": 22,
+        "near": 14.4,
+        "far": 2400,
+        "center": [0.5, 0.5]
+      }
+    },
+    {
+      "id": "dlg-draft",
+      "save": "garage-january.json",
+      "month": 4,
+      "draft": true,
+      "action": "",
+      "patch": { "t": 4 },
+      "camera": {
+        "projection": "perspective",
+        "target": [0, 0.9, 0],
+        "position": [42.01923, 41.554258, 42.01923],
+        "zoom": 1,
+        "fov": 22,
+        "near": 14.4,
+        "far": 2400,
+        "center": [0.5, 0.5]
+      }
+    },
+    {
+      "id": "dlg-result",
+      "save": "garage-january.json",
+      "month": 3,
+      "event": "chepole_4",
+      "choose": 1,
+      "action": "",
+      "patch": { "t": 3 },
+      "camera": {
+        "projection": "perspective",
+        "target": [0, 0.9, 0],
+        "position": [42.01923, 41.554258, 42.01923],
+        "zoom": 1,
+        "fov": 22,
+        "near": 14.4,
+        "far": 2400,
+        "center": [0.5, 0.5]
+      }
+    },
+    {
+      "id": "toast-change",
+      "save": "garage-january.json",
+      "month": 1,
+      "hook": "toast-change",
+      "action": "",
+      "patch": { "ap": 2 },
+      "camera": {
+        "projection": "perspective",
+        "target": [0, 0.9, 0],
+        "position": [42.01923, 41.554258, 42.01923],
+        "zoom": 1,
+        "fov": 22,
+        "near": 14.4,
+        "far": 2400,
+        "center": [0.5, 0.5]
+      }
+    },
+    {
+      "id": "toast-month",
+      "save": "garage-january.json",
+      "month": 2,
+      "hook": "toast-month",
+      "action": "",
+      "patch": {
+        "t": 2,
+        "ap": 3,
+        "last": { "rev": 12.4, "cost": 9.2, "net": 3.2 }
+      },
+      "camera": {
+        "projection": "perspective",
+        "target": [0, 0.9, 0],
+        "position": [42.01923, 41.554258, 42.01923],
+        "zoom": 1,
+        "fov": 22,
+        "near": 14.4,
+        "far": 2400,
+        "center": [0.5, 0.5]
+      }
+    },
+    {
+      "id": "tutor-tip",
+      "save": "garage-january.json",
+      "month": 1,
+      "hook": "tutor-tip",
+      "action": "",
+      "patch": {
+        "tut": {
+          "on": true,
+          "open": { "start": 1, "team": 1, "product": 1, "pr": 1, "model": 1, "cap": 1, "dirt": 1, "policy": 1 },
+          "queue": ["start"]
+        }
+      },
+      "camera": {
+        "projection": "perspective",
+        "target": [0, 0.9, 0],
+        "position": [42.01923, 41.554258, 42.01923],
+        "zoom": 1,
+        "fov": 22,
+        "near": 14.4,
+        "far": 2400,
+        "center": [0.5, 0.5]
+      }
+    },
+    {
+      "id": "local-menu",
+      "save": "garage-january.json",
+      "month": 1,
+      "hook": "menu",
+      "action": "",
+      "camera": {
+        "projection": "perspective",
+        "target": [0, 0.9, 0],
+        "position": [42.01923, 41.554258, 42.01923],
+        "zoom": 1,
+        "fov": 22,
+        "near": 14.4,
+        "far": 2400,
+        "center": [0.5, 0.5]
+      }
+    },
+    {
+      "id": "local-fire",
+      "save": "garage-january.json",
+      "month": 1,
+      "hook": "fire:e1",
+      "action": "",
+      "camera": {
+        "projection": "perspective",
+        "target": [0, 0.9, 0],
+        "position": [42.01923, 41.554258, 42.01923],
+        "zoom": 1,
+        "fov": 22,
+        "near": 14.4,
+        "far": 2400,
+        "center": [0.5, 0.5]
+      }
+    },
+    {
+      "id": "local-focus-prompt",
+      "save": "garage-january.json",
+      "month": 1,
+      "hook": "focus-prompt",
+      "action": "",
+      "camera": {
+        "projection": "perspective",
+        "target": [0, 0.9, 0],
+        "position": [42.01923, 41.554258, 42.01923],
+        "zoom": 1,
+        "fov": 22,
+        "near": 14.4,
+        "far": 2400,
+        "center": [0.5, 0.5]
+      }
+    },
+    {
+      "id": "local-next",
+      "save": "garage-january.json",
+      "month": 2,
+      "hook": "next",
+      "action": "",
+      "patch": { "t": 2, "ap": 2 },
+      "camera": {
+        "projection": "perspective",
+        "target": [0, 0.9, 0],
+        "position": [42.01923, 41.554258, 42.01923],
+        "zoom": 1,
+        "fov": 22,
+        "near": 14.4,
+        "far": 2400,
+        "center": [0.5, 0.5]
+      }
+    },
+    {
+      "id": "slots",
+      "save": "garage-january.json",
+      "month": 1,
+      "hook": "slots",
+      "action": "",
+      "camera": {
+        "projection": "perspective",
+        "target": [0, 0.9, 0],
+        "position": [42.01923, 41.554258, 42.01923],
+        "zoom": 1,
+        "fov": 22,
+        "near": 14.4,
+        "far": 2400,
+        "center": [0.5, 0.5]
+      }
+    },
+    {
+      "id": "settings",
+      "save": "garage-january.json",
+      "month": 1,
+      "hook": "settings",
+      "action": "",
+      "camera": {
+        "projection": "perspective",
+        "target": [0, 0.9, 0],
+        "position": [42.01923, 41.554258, 42.01923],
+        "zoom": 1,
+        "fov": 22,
+        "near": 14.4,
+        "far": 2400,
+        "center": [0.5, 0.5]
+      }
+    },
+    {
+      "id": "ending-prelude",
+      "screen": "prelude",
+      "save": "garage-january.json",
+      "month": 36,
+      "action": "",
+      "patch": {
+        "t": 36,
+        "stage": 3,
+        "users": 120,
+        "over": { "id": "ipo", "t": 36, "val": 500, "users": 120 },
+        "endingJournal": {
+          "expenses": [],
+          "rounds": [{ "t": 6, "stage": 1, "val": 100, "equity": 85 }],
+          "scandals": [],
+          "releases": [{ "t": 5, "ver": 1, "cap": 45, "bench": 45 }],
+          "profits": [],
+          "press": [],
+          "safety": { "strict": 2, "std": 10, "loose": 0 }
+        },
+        "endingComplete": false
+      },
+      "camera": {
+        "projection": "perspective",
+        "target": [0, 0.9, 0],
+        "position": [42.01923, 41.554258, 42.01923],
+        "zoom": 1,
+        "fov": 22,
+        "near": 14.4,
+        "far": 2400,
+        "center": [0.5, 0.5]
+      }
+    },
+    {
+      "id": "ending-end",
+      "screen": "end",
+      "save": "garage-january.json",
+      "month": 36,
+      "action": "",
+      "patch": {
+        "t": 36,
+        "stage": 3,
+        "users": 120,
+        "over": { "id": "ipo", "t": 36, "val": 500, "users": 120 },
+        "stats": { "maxUsers": 120, "raised": 80, "events": 14 },
+        "perks": ["academician", "law_team"],
+        "endingComplete": true
+      },
+      "camera": {
+        "projection": "perspective",
+        "target": [0, 0.9, 0],
+        "position": [42.01923, 41.554258, 42.01923],
+        "zoom": 1,
+        "fov": 22,
+        "near": 14.4,
+        "far": 2400,
+        "center": [0.5, 0.5]
       }
     }
   ]

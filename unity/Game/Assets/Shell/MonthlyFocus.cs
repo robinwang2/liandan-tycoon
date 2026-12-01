@@ -1,3 +1,4 @@
+using System;
 using System.Text.Json.Nodes;
 using UnityEngine.UIElements;
 
@@ -25,8 +26,6 @@ namespace Liandan.Shell
 
         private void DrawFocusPrompt(VisualElement panel)
         {
-            Label(panel, Text("focus.setting"), "heading");
-            Label(panel, Text("focus.ask"));
             void Answer(int enabled)
             {
                 SetPref("monthlyFocus", enabled);
@@ -35,8 +34,10 @@ namespace Liandan.Shell
                 Store.SaveGame(State);
                 Page("main");
             }
-            Button(panel,"focus:keep",Text("focus.keep"),()=>Answer(1));
-            Button(panel,"focus:off",Text("focus.off"),()=>Answer(0));
+            DrawPdxLocal(panel, "sys", Text("ui.next.icon") + " " + Text("focus.setting"), Text("focus.ask"), new[] {
+                ("focus:keep", Text("focus.keep"), (string?)null, (Action)(() => Answer(1)), true),
+                ("focus:off", Text("focus.off"), (string?)null, (Action)(() => Answer(0)), true),
+            }, false, "back", () => Answer(1));
         }
 
         private bool briefingExpanded=true;
@@ -78,13 +79,6 @@ namespace Liandan.Shell
             Tab = card["go"]?["ltab"]?.ToString() ?? Tab;
             Side = card["go"]?["rtab"]?.ToString() ?? Side;
             Draw();
-            if (target.StartsWith("hire:")) Controls["recruit"]();
-            if (target.StartsWith("gpu:")) Controls["gpu"]();
-            if (target.StartsWith("pol:")) {
-                var pieces = target.Split(':');
-                Controls["policy:" + pieces[1]]();
-                target = "pol:" + pieces[2];
-            }
             var button = Root.Q<Button>(target);
             if (button == null) return;
             button.Focus();

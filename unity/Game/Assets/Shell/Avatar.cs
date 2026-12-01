@@ -3,6 +3,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using UnityEngine.Rendering;
+using UnityEngine.Rendering.Universal;
 using UnityEngine;
 using UnityEngine.UIElements;
 
@@ -138,6 +139,129 @@ namespace Liandan.Shell
             foreach(var image in portraits.Values)Release(image);
             portraits.Clear();
         }
+
+        GameObject? previewRig,previewActor;
+        Camera? previewCamera;
+        RenderTexture? previewTarget;
+        string? previewOutfit;
+        float previewYaw=22f;
+
+        internal Texture? FounderPreview(string outfit)
+        {
+            if(!Look.FounderOutfits.ContainsKey(outfit))outfit="turtleneck";
+            if(previewTarget==null)
+            {
+                previewTarget=new RenderTexture(256,300,24,RenderTextureFormat.ARGB32){name="FounderPreview",hideFlags=HideFlags.DontSave};
+                previewTarget.Create();
+            }
+            // Room rebuilds release the shared mesh cache, which leaves the studio actor without geometry; rebuild it then.
+            bool previewBroken=previewActor!=null && previewActor.GetComponentsInChildren<MeshFilter>(true).Any(filter=>!filter.sharedMesh);
+            if(previewRig==null || previewOutfit!=outfit || previewBroken)
+            {
+                if(previewCamera!=null)previewCamera.targetTexture=null;
+                Remove(previewRig);
+                previewRig=new GameObject("Founder preview studio");
+                previewRig.transform.position=new Vector3(0,-5000,0);
+                var look=Look.Founder(outfit);
+                var key=actorModels.ContainsKey(look.ModelKey)?look.ModelKey:actorModels.Keys.First();
+                previewActor=AddModel(actorModels[key],"FounderSubject",previewRig.transform,look);
+                previewActor.transform.SetLocalPositionAndRotation(Vector3.zero,Quaternion.identity);
+                foreach(var node in previewActor.GetComponentsInChildren<Transform>())node.gameObject.layer=PortraitLayer;
+                var renderers=previewActor.GetComponentsInChildren<Renderer>();
+                var bounds=renderers[0].bounds;
+                foreach(var r in renderers)bounds.Encapsulate(r.bounds);
+                var focus=bounds.center+Vector3.up*(bounds.size.y*.03f);
+                var keyLight=Child("Preview key light",previewRig.transform).AddComponent<Light>();
+                keyLight.type=LightType.Point;
+                keyLight.color=new Color(1f,.96f,.90f);
+                keyLight.intensity=2.4f;
+                keyLight.range=10f;
+                keyLight.shadows=LightShadows.None;
+                keyLight.transform.position=focus+new Vector3(-.85f,.65f,-1.9f)*bounds.size.y;
+                var rimLight=Child("Preview rim light",previewRig.transform).AddComponent<Light>();
+                rimLight.type=LightType.Point;
+                rimLight.color=new Color(.68f,.84f,1f);
+                rimLight.intensity=1.1f;
+                rimLight.range=10f;
+                rimLight.shadows=LightShadows.None;
+                rimLight.transform.position=focus+new Vector3(1.05f,.45f,1.4f)*bounds.size.y;
+                previewCamera=Child("Founder preview camera",previewRig.transform).AddComponent<Camera>();
+                previewCamera.enabled=false;
+                previewCamera.orthographic=false;
+                previewCamera.fieldOfView=26f;
+                previewCamera.aspect=previewTarget.width/(float)previewTarget.height;
+                previewCamera.nearClipPlane=.1f;
+                previewCamera.farClipPlane=20f;
+                float halfH=bounds.size.y*.60f;
+                float dist=halfH/Mathf.Tan(previewCamera.fieldOfView*Mathf.Deg2Rad*.5f);
+                previewCamera.transform.position=focus+new Vector3(0f,bounds.size.y*.14f,-dist);
+                previewCamera.transform.LookAt(focus);
+                previewCamera.cullingMask=1<<PortraitLayer;
+                previewCamera.clearFlags=CameraClearFlags.SolidColor;
+                previewCamera.backgroundColor=new Color(14f/255f,19f/255f,29f/255f,1f);
+                previewCamera.allowHDR=false;
+                previewCamera.allowMSAA=false;
+                previewCamera.useOcclusionCulling=false;
+                // Keep the studio camera out of the backdrop depth-of-field and other global volumes used behind the wizard.
+                var previewData=previewCamera.GetUniversalAdditionalCameraData();
+                previewData.renderPostProcessing=false;
+                previewData.volumeLayerMask=0;
+                previewData.renderShadows=false;
+                previewOutfit=outfit;
+            }
+            if(previewActor!=null)previewActor.transform.localRotation=Quaternion.Euler(0f,previewYaw,0f);
+            RenderFounderPreview();
+            return previewTarget;
+        }
+
+        void RenderFounderPreview()
+        {
+            if(previewCamera==null || previewTarget==null || !previewTarget.IsCreated())return;
+            previewCamera.targetTexture=previewTarget;
+            try
+            {
+#if UNITY_6000_0_OR_NEWER || LIANDAN_URP
+                var request=new UnityEngine.Rendering.Universal.UniversalRenderPipeline.SingleCameraRequest{destination=previewTarget};
+#else
+                var request=new RenderPipeline.StandardRequest{destination=previewTarget};
+#endif
+                RenderPipeline.SubmitRenderRequest(previewCamera,request);
+            }
+            finally { previewCamera.targetTexture=null; }
+        }
+
+        void UpdateFounderPreview(float dt)
+        {
+            if(previewActor==null || previewCamera==null || previewTarget==null || dt<=0f)return;
+            previewYaw=(previewYaw+dt*28f)%360f;
+            previewActor.transform.localRotation=Quaternion.Euler(0f,previewYaw,0f);
+            RenderFounderPreview();
+        }
+
+        internal void ResetFounderPreviewAngle(float yaw=22f)
+        {
+            previewYaw=yaw;
+            if(previewActor!=null)
+            {
+                previewActor.transform.localRotation=Quaternion.Euler(0f,previewYaw,0f);
+                RenderFounderPreview();
+            }
+        }
+
+        internal void HideFounderPreview()
+        {
+            if(previewCamera!=null)previewCamera.targetTexture=null;
+            Remove(previewRig);
+            previewRig=previewActor=null;
+            previewCamera=null;
+            previewOutfit=null;
+            if(previewTarget!=null)
+            {
+                previewTarget.Release();
+                Release(previewTarget);
+                previewTarget=null;
+            }
+        }
     }
 
     public sealed partial class GameShell
@@ -148,6 +272,16 @@ namespace Liandan.Shell
             image.AddToClassList("avatar");
             image.style.width=size; image.style.height=size; image.style.flexShrink=0;
             parent.Add(image);
+            return image;
+        }
+
+        internal Image FounderPreviewImage(VisualElement parent,string outfit)
+        {
+            var image=new Image{image=office?.FounderPreview(outfit),scaleMode=ScaleMode.ScaleToFit,pickingMode=PickingMode.Ignore};
+            image.AddToClassList("wizard-avatar-image");
+            parent.Add(image);
+            // The preview texture can be released when the shell redraws between wizard steps; re-acquire it while visible.
+            image.schedule.Execute(()=>{ if(image.panel==null || ScreenId!="wizard")return; var tex=office?.FounderPreview(outfit); if(image.image!=tex)image.image=tex; }).Every(200);
             return image;
         }
     }

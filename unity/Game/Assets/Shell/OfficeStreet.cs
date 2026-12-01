@@ -20,10 +20,19 @@ namespace Liandan.Shell
                 return new Vector3(Mathf.Lerp(points[n],points[n+3],u),0,Mathf.Lerp(points[n+1],points[n+4],u));
             }
         }
+        [Serializable] public class BuildingCutaway
+        {
+            public string kind="building",model="";
+            public float x,z,r,h,baseY;
+            public Item[] items=Array.Empty<Item>();
+        }
         [Serializable] public class Street
         {
             public string key="";
+            public float lotR;
             public Lane[] lanes=null!;
+            public Item[] props=Array.Empty<Item>();
+            public BuildingCutaway[] cutaways=Array.Empty<BuildingCutaway>();
             public Item[] cars=null!;
             public string[] walkers=null!;
             public Footprint[] obstacles=Array.Empty<Footprint>(),grove=Array.Empty<Footprint>();
@@ -45,6 +54,7 @@ namespace Liandan.Shell
         }
         Car[] cars=Array.Empty<Car>();
         Transform[] pedestrians=Array.Empty<Transform>();
+        GameObject? streetTrafficRoot;
         GameObject? van,parcel;
         Transform rearDoor=null!;
         Rotation[] vanWheels=Array.Empty<Rotation>();
@@ -56,7 +66,8 @@ namespace Liandan.Shell
         {
             street=catalog.traffic.First(s=>s.key==active.traffic);
             delivery=catalog.deliveries.FirstOrDefault(d=>d.key==active.delivery);
-            var parent=Child("Street traffic",room.transform).transform;
+            streetTrafficRoot=Child("Street traffic",room.transform);
+            var parent=streetTrafficRoot.transform;
             cars=new Car[street.cars.Length];
             for(int i=0;i<cars.Length;i++)
             {

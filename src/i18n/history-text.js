@@ -1,7 +1,7 @@
 import { playerName } from '../data/player-names.js';
 import { RAISE_OFFERS } from '../data/actions.js';
 import { NAMES, START_YEAR } from '../data/defs.js';
-import { dateStr, calendarMonths } from '../data/text.js';
+import { dateStr, calendarMonths, eraYearNumber } from '../data/text.js';
 import { getLang, english, units } from './index.js';
 import { savedTemplates, sourceField } from './tables.js';
 
@@ -45,11 +45,14 @@ function historyCatalog(lang) {
 }
 
 function historicalDate(value) {
+  // 旧存档里存的是公历（2023年10月）或「大模型历N年」，新存档是「元年 / 二年……」；统一换成当前纪年显示。
+  const era = /^((?:元|[一二三四五六七八九十]+)年)(\d{1,2})月$/.exec(value);
+  if (era) { const y = eraYearNumber(era[1]), m = +era[2]; return y > 0 && m > 0 && m <= 12 ? dateStr((y - 1) * 12 + m) : value; }
   const zh = /^(大模型历)?(\d+)年(\d{1,2})月$/.exec(value);
-  const en = /^([A-Z][a-z]{2})(, MY | )(\d+)$/.exec(value);
+  const en = /^([A-Z][a-z]{2})(, MY |, Year | )(\d+)$/.exec(value);
   if (!zh && !en) return value;
   const year = zh ? +zh[2] : +en[3], month = zh ? +zh[3] : calendarMonths.indexOf(en[1]) + 1;
-  const firstYear = zh?.[1] || en?.[2] === ', MY ' ? 1 : START_YEAR;
+  const firstYear = zh?.[1] || en?.[2] === ', MY ' || en?.[2] === ', Year ' ? 1 : START_YEAR;
   return month > 0 && month <= 12 ? dateStr((year - firstYear) * 12 + month) : value;
 }
 

@@ -16,7 +16,7 @@ const art=JSON.parse(await readFile(join(root,'src/data/tables/art.json'),'utf8'
 for(const row of art.ART.filter(row=>row.uses>0))await save('art-'+row.id+'.jpg',await sharp(join(root,row.file)).jpeg({quality:90}).toBuffer());
 const manifest={colors:BRAND_COLORS};
 const colors=[...BRAND_COLORS];for(const region of ['cn','us'])colors.push(JSON.parse(await readFile(join(root,`src/data/tables/ideology_${region}.json`),'utf8')).VER.brand);
-for(const [region,marks] of Object.entries(LOGOS)){manifest[region]=marks.map(({id,name})=>({id,name}));for(const {id} of marks)for(const color of colors)await svg(`logo-${id}-${color.slice(1)}`,logoSVG(id,color,64));}
+for(const [region,marks] of Object.entries(LOGOS)){manifest[region]=marks.map(({id,name,desc})=>({id,name,desc}));for(const {id} of marks)for(const color of colors)await svg(`logo-${id}-${color.slice(1)}`,logoSVG(id,color,64));}
 // 员工和创始人头像由 Unity 的 Avatar.cs 按 uid 现场画，不再出图；旧的 avatar-/founder- 图片由下方清理删掉。
 for(const key of ['settings','building','board','pin','team','safe','cards','ledger','news','flask','people','coins','megaphone','gear','flag','cash','valuation','users','trophy','pie','code','rocket','swap','puzzle','paper'])await svg('icon-'+key,icon(key,48).replaceAll('currentColor','#e7e9ef'));
 await svg('icon-next',icon('next',48).replaceAll('currentColor','#0c0f16'));

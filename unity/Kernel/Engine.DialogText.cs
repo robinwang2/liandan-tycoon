@@ -59,6 +59,8 @@ namespace Liandan.Kernel
             string Signed(double n) => (n > 0 ? "+" : "") + (RoundJs(n * 10) / 10 + 0.0);
             void Line(string key, bool? good, params (string, object)[] vars) => result.Add(new JsonArray(Tx("fx." + key, vars), good));
             void Gauge(string key, double n, bool? good) => Line("gauge", good, ("名称", ChipName(key)), ("值", Signed(n)));
+            // 好坏按 平衡参数.xlsx 的 fx.pol.<指标>：1 越高越好，-1 越低越好，0 中性
+            bool? Good(string key, double n) { double pol = tables.Parameters["fx.pol." + key] != null ? P("fx.pol." + key) : 1; return pol == 0 ? null : n * pol > 0; }
             foreach (var pair in fx.Entries())
             {
                 string k = pair.Key;
@@ -66,17 +68,17 @@ namespace Liandan.Kernel
                 double n = fx.N(k);
                 switch (k)
                 {
-                    case "cash": case "cashAbs": Line("cash", n > 0, ("值", Money(k == "cash" ? n * Unit : n, true))); break;
-                    case "rep": case "hype": case "morale": case "quality": case "tech": Gauge(k, n, n > 0); break;
-                    case "heat": case "reg": Gauge(k, n, n < 0); break;
-                    case "bubble": Gauge(k, n, null); break;
+                    case "cash": case "cashAbs": Line("cash", Good("cash", n), ("值", Money(k == "cash" ? n * Unit : n, true))); break;
+                    case "rep": case "hype": case "morale": case "quality": case "tech": Gauge(k, n, Good(k, n)); break;
+                    case "heat": case "reg": Gauge(k, n, Good(k, n)); break;
+                    case "bubble": Gauge(k, n, Good(k, n)); break;
                     case "usersPct":
                     case "equity":
                     case "ap":
                     case "quota":
                     case "bench":
-                        Line(k == "usersPct" ? "users" : k, k == "bench" ? (bool?)null : n > 0, ("值", Signed(n))); break;
-                    case "attr": foreach (var a in v.Entries()) Line("attr", (double)a.Value! > 0, ("属性", AttrName(a.Key)), ("值", Signed((double)a.Value!))); break;
+                        Line(k == "usersPct" ? "users" : k, Good(k == "usersPct" ? "users" : k, n), ("值", Signed(n))); break;
+                    case "attr": foreach (var a in v.Entries()) Line("attr", Good("attr", (double)a.Value!), ("属性", AttrName(a.Key)), ("值", Signed((double)a.Value!))); break;
                     case "dirt":
                         string type = v is JsonObject ? v.Str("type") : v.ToString();
                         Line(k, false, ("黑料", v is JsonObject && v.On("name") ? v.Str("name") : D("DIRT")[type].Str("name", type))); break;

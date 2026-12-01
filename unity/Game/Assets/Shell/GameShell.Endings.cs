@@ -1,3 +1,4 @@
+using System;
 using System.Collections;
 using System.Text.Json.Nodes;
 using UnityEngine;
@@ -12,11 +13,24 @@ namespace Liandan.Shell
         void DrawEndingPrelude(VisualElement panel)
         {
             var card = View.EndingCard();
-            Label(panel, card["title"]!.ToString(), "heading");
-            Label(panel, card["intro"]!.ToString());
-            if (card["choice"]!.ToString().Length > 0) Label(panel, card["choice"]!.ToString());
-            foreach (var line in card["history"]!.AsArray()) Label(panel, line!.ToString());
-            Button(panel, "advance", Text("ui.dlg.continue"), StartMovie);
+            panel.AddToClassList("endc-prelude");
+            var scroll = Scroll(panel);
+            scroll.AddToClassList("endc-scroll");
+            var body = Box(scroll, "endc-body");
+            double month = Math.Min(Number(State.Snapshot["t"]!), Tables.Parameter("MONTHS"));
+            Label(body, Language.CompanyName(State) + " · " + View.DateText(month), "endc-sub");
+            var heading = Label(body, card["title"]!.ToString(), "heading");
+            heading.AddToClassList("endc-title");
+            var introBox = Box(body, "etext");
+            Label(introBox, card["intro"]!.ToString(), "etext-copy");
+            if (card["choice"]!.ToString().Length > 0) Label(body, card["choice"]!.ToString(), "endc-choice");
+            var history = Box(body, "endc-history");
+            foreach (var line in card["history"]!.AsArray()) Label(history, "• " + line!.ToString(), "endc-history-item");
+            var actions = Box(panel, "endc-actions");
+            var langBtn = Button(actions, "language", Language.English ? "中" : "EN", () => SetLanguage(!Language.English));
+            langBtn.AddToClassList("wizard-lang-btn");
+            var cont = Button(actions, "advance", Text("ui.dlg.continue"), StartMovie);
+            cont.AddToClassList("endc-primary");
         }
         void StartMovie()
         {

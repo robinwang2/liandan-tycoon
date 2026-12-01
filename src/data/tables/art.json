@@ -293,7 +293,12 @@
    "status":"程序生成",
    "src":"程序生成 · 0 积分",
    "note":"第 7 批：三级 LOD、FBX 回读见素材来源 batch7_elevator_car。"
-  }
+  },
+  {"id":"desk_mug","w":0.14,"d":0.12,"h":0.13,"tris":480,"budget":6000,"mats":2,"status":"程序生成","note":"工位饰品：陶瓷马克杯"},
+  {"id":"desk_figure","w":0.11,"d":0.11,"h":0.17,"tris":520,"budget":6000,"mats":5,"status":"程序生成","note":"工位饰品：桌面潮玩手办"},
+  {"id":"desk_trophy","w":0.16,"d":0.12,"h":0.16,"tris":640,"budget":6000,"mats":2,"status":"程序生成","note":"工位饰品：极客小奖杯"},
+  {"id":"desk_books","w":0.16,"d":0.13,"h":0.1,"tris":240,"budget":6000,"mats":5,"status":"程序生成","note":"工位饰品：叠放技术书与便签"},
+  {"id":"desk_thermos","w":0.08,"d":0.08,"h":0.19,"tris":360,"budget":6000,"mats":3,"status":"程序生成","note":"工位饰品：金属保温杯"}
  ],
  "ART":[
   {"id":"anomaly","file":"src/assets/art/anomaly.webp","uses":6},
@@ -1327,5 +1332,24 @@
    "qc":"FBX 回读通过；LOD 7998/3358/1118；宽×深×高 0.20568×0.32083×0.45 m；四向最低 IoU 0.9944/0.9863",
    "status":"已进引擎"
   }
+ ],
+ "TRINKET_CFG":{"monthlyOdds":0.35,"maxCount":5,"prefBoost":2.2},
+ "TRINKET_CFG_DOC":{"monthlyOdds":"员工在岗每满一个月获得 1 个新工位饰品的概率（0~1）","maxCount":"单张工位桌面最多摆放的饰品数量","prefBoost":"命中地区 / 赛道 / 性格偏好时的抽取权重倍率"},
+ "TRINKETS":[
+  {"id":"mug","name":"马克杯","prop":"desk_mug","scale":1,"weight":14},
+  {"id":"figure","name":"桌面手办","prop":"desk_figure","scale":1,"weight":12,"track":"code","quirk":"genius"},
+  {"id":"rubber_duck","name":"调试小黄鸭","prop":"rubber_duck","scale":0.16,"weight":12,"track":"code"},
+  {"id":"plant_small","name":"桌面小盆栽","prop":"plant_small","scale":0.24,"weight":13,"quirk":"moyu"},
+  {"id":"lucky_cat","name":"招财猫","prop":"lucky_cat","scale":0.28,"weight":10,"region":"sz","quirk":"guanxi"},
+  {"id":"plush_bear","name":"陪伴小熊","prop":"plush_bear","scale":0.15,"weight":10,"track":"companion"},
+  {"id":"pizza_stack","name":"加班披萨盒","prop":"pizza_stack","scale":0.26,"weight":9,"region":"bay","quirk":"juan"},
+  {"id":"mini_trophy","name":"极客小奖杯","prop":"desk_trophy","scale":1,"weight":8,"quirk":"genius"},
+  {"id":"desk_books","name":"技术工具书","prop":"desk_books","scale":1,"weight":10,"quirk":"juan"},
+  {"id":"thermos","name":"保温杯","prop":"desk_thermos","scale":1,"weight":11,"region":"sz","quirk":"loyal"},
+  {"id":"money_tree","name":"迷你发财树","prop":"money_tree","scale":0.13,"weight":8,"region":"sz"},
+  {"id":"skateboard","name":"指尖滑板","prop":"skateboard","scale":0.2,"weight":8,"region":"bay","quirk":"moyu"},
+  {"id":"traffic_cone","name":"迷你路锥","prop":"traffic_cone","scale":0.28,"weight":7,"track":"video","quirk":"dazui"},
+  {"id":"mini_gong","name":"桌面小铜锣","prop":"gong","scale":0.14,"weight":7,"track":"chat","quirk":"dazui"},
+  {"id":"kombucha","name":"康普茶杯桶","prop":"kombucha","scale":0.16,"weight":8,"region":"bay"}
  ]
 }

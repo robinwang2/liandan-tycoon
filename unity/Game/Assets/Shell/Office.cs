@@ -33,6 +33,12 @@ namespace Liandan.Shell
         [Serializable] public class Seat : Pose { public string role="",pose=""; public int slot; }
         [Serializable] public class ActorModel { public string key="",model=""; }
         [Serializable] public class Pivot { public string resource="",node=""; public float x,z; }
+        [Serializable] public class ShellDrop
+        {
+            public string axis="z",model="";
+            public float min,y0;
+            public Item[] items=Array.Empty<Item>();
+        }
         [Serializable] public class Layout
         {
             public string region="",district="",track="",shell="",street="",cable="",eggCable="";
@@ -41,6 +47,7 @@ namespace Liandan.Shell
             public float floorHeight,groundY;
             public string traffic="",delivery="";
             public Item egg=null!;
+            public ShellDrop[] drops=Array.Empty<ShellDrop>();
             public Item[] instances=null!;
             public Seat[] actors=null!;
         }
@@ -55,6 +62,7 @@ namespace Liandan.Shell
             public Street[] traffic=null!;
             public Delivery[] deliveries=null!;
             public Binding[] bindings=null!;
+            public TrinketCatalog trinkets=null!;
         }
 
         string Folder => Path.Combine(Application.streamingAssetsPath,"office");
@@ -70,21 +78,39 @@ namespace Liandan.Shell
         readonly Dictionary<string,Texture2D> textures=new();
         readonly List<(GameObject obj,int index)> racks=new();
         GameObject room=null!,team=null!,cables=null!,core=null!;
+        GameObject? streetBaseRoot;
+        readonly List<Transform> floorLabels=new();
         Layout active=null!;
         public int Floors => active.floors;
         object? currentSession;
-        bool ownModel,title;
+        bool ownModel,title,wizard,endingView,dragging;
         Rect viewport=new Rect(0,0,1,1);
+        Material? skyMaterial;
 
-        public void Initialize(Camera camera)
+        internal void AttachSky()
+        {
+            var shader=Resources.Load<Shader>("OfficeSky");
+            view.backgroundColor=new Color(.14f,.34f,.64f);
+            if(!shader)return;
+            if(skyMaterial)Release(skyMaterial);
+            skyMaterial=new Material(shader);
+            var skybox=view.GetComponent<Skybox>(); if(!skybox) skybox=view.gameObject.AddComponent<Skybox>();
+            skybox.material=skyMaterial;
+            view.clearFlags=CameraClearFlags.Skybox;
+        }
+
+        internal void SetDragging(bool active) => dragging=active;
+
+        public void Initialize(Camera camera,Light? sun=null)
         {
             view=camera;
+            sunLight=sun;
             view.cullingMask &= ~(1<<PortraitLayer);
             block=new MaterialPropertyBlock();
             string file=Path.Combine(Folder,"layouts.json");
             if(!File.Exists(file))throw new FileNotFoundException("缺少办公室场景包，请运行 node tools/unity/export-office.mjs",file);
             catalog=JsonUtility.FromJson<Catalog>(File.ReadAllText(file));
-            if(catalog.version!=5)throw new InvalidDataException("办公室场景包版本不匹配，请重新导出");
+            if(catalog.version!=5 && catalog.version!=6)throw new InvalidDataException("办公室场景包版本不匹配，请重新导出");
             models=catalog.models.ToDictionary(model=>model.key);
             actorModels=catalog.actorModels.ToDictionary(row=>row.key,row=>row.model);
             pivots=catalog.pivots.ToDictionary(row=>row.resource);
@@ -230,6 +256,10 @@ namespace Liandan.Shell
                         prefab.turn=point.x*probe.x+point.z*probe.z<0;
                     }
                 }
+                else if(item.id=="office_chair")
+                {
+                    prefab.turn=NeedsChairFlip(prefab.asset!,fallbackWhenUnreadable:true);
+                }
                 stock[item.resource]=prefab;
             }
             // Keep the web placement separate from the imported FBX axis correction.
@@ -255,7 +285,8 @@ namespace Liandan.Shell
         }
 
         public void Show(string region,int level,string district,string track,int floor,int rackCount,string[] roles,bool own=true,bool titleView=false,
-            string[]? ids=null,float[]? moods=null,float heat=.7f,string outfit="turtleneck",object? session=null,bool animateRacks=true)
+            string[]? ids=null,float[]? moods=null,float heat=.7f,string outfit="turtleneck",object? session=null,bool animateRacks=true,bool wizardView=false,
+            bool endingView=false,int month=1,bool nightPolicy=false,bool alert=false,int[]? since=null,string[]? quirks=null)
         {
             if(level>2)district="";
             else if(!catalog.layouts.Any(entry=>entry.region==region && entry.district==district && entry.level==1))
@@ -265,33 +296,43 @@ namespace Liandan.Shell
             var layout=catalog.layouts.FirstOrDefault(entry=>entry.region==region && entry.level==level &&
                 entry.district==district && entry.track==track && entry.floor==floor)
                 ?? throw new InvalidDataException($"未知办公室 {region}/{level}/{district}/{track}/{floor}");
-            bool sameSession=ReferenceEquals(session,currentSession) && title==titleView;
+            bool sameSession=ReferenceEquals(session,currentSession) && title==titleView && wizard==wizardView && this.endingView==endingView;
             bool changed=active!=layout || !sameSession;
             bool ride=changed && sameSession && active!=null && active.region==region && active.level==level && active.floor!=floor;
             float previousLift=liftFloor,previousTarget=cameraTarget,previousHeight=cameraHeight;
-            if(!sameSession){ClearPortraits();motionTime=0;orbit=0;zoom=1;pan=Vector3.zero;}
+            if(!sameSession){ClearPortraits();motionTime=0;orbitTime=0;orbit=0;zoom=1;pan=Vector3.zero;dragging=false;snapCamera=true;}
             currentSession=session;
             title=titleView;
+            wizard=wizardView;
+            this.endingView=endingView;
             targetHeat=own?Mathf.Clamp01(heat):0;
             if(changed)
             {
                 ClearRoom();
                 room=new GameObject($"Office {region} {level} F{floor+1}");
                 active=layout;
-                AddModel(layout.shell,"Shell",room.transform);
-                AddModel(layout.street,"Street",room.transform);
+                var shellObj=AddModel(layout.shell,"Shell",room.transform);
+                foreach(var node in shellObj.GetComponentsInChildren<Transform>(true))
+                    if(node.name.StartsWith("floor-label-",StringComparison.Ordinal))floorLabels.Add(node);
+                streetBaseRoot=AddModel(layout.street,"Street",room.transform);
                 foreach(var item in layout.instances)
                 {
                     if(item.id=="furnace")continue;
                     var obj=AddItem(item,room.transform);
                     BindProp(item,obj);
+                    if(item.id=="office_chair")RegisterChair(obj.transform,item.seed);
                     if(item.id=="server_rack")racks.Add((obj,item.seed));
                     if(item.id=="elevator_car")BindLift(obj,ride,previousLift,previousTarget,previousHeight);
                 }
+                BindChairsToDesks();
                 if(layout.cable!="")cables=AddModel(layout.cable,"Rack cables",room.transform);
                 BuildStreet();
+                BuildStreetProps();
                 PlaceTrees();
+                BuildCutaways();
+                EnsureIndoorLamps();
                 team=Child("Staff",room.transform);
+                if(!ride)snapCamera=true;
             }
             bool routeChanged=ownModel!=own;
             if(!core || routeChanged)
@@ -313,34 +354,94 @@ namespace Liandan.Shell
             SyncRacks(own?rackCount:0,animateRacks && !changed && own && !title && level<5 && !routeChanged);
             endingRoles=roles; endingIds=ids; endingOutfit=outfit;
             SyncStaff(roles,ids,moods,outfit,!changed);
-            Frame();
+            SetTrinketContext(month,region,track,ids,since,quirks);
+            SyncTrinkets();
+            SyncEnvironmentState(region,month,nightPolicy,alert);
+            Frame(0f,immediate:changed || !enabled);
+            UpdateCutaways(0f,true);
             if(changed || routeChanged)AdvanceMotion(0);
         }
 
         public void Viewport(Rect rect)
         {
             viewport=rect;
-            Frame();
+            Frame(0f,immediate:!enabled);
         }
 
-        void Frame()
+        public void SnapCamera()
+        {
+            snapCamera=true;
+            Frame(0f,immediate:true);
+        }
+
+        public void Shake(float amount)
+        {
+            shake=Mathf.Max(shake,amount);
+        }
+
+        void Frame(float dt=0f,bool immediate=false)
         {
             if(active==null)return;
-            float el=title?.34f:.6f;
+            float targetEl=title?.34f:wizard?.50f:endingView?.45f:.6f;
+            float targetFov=title?28f:wizard?24f:endingView?24f:22f;
+            float modeZoom=title?.76f:wizard?.92f:endingView?.80f:1f;
+            float orbitAmp=title?.4f:wizard?.3f:endingView?.35f:.012f;
+            float orbitFreq=orbitAmp>.1f?.07f:.25f;
+
+            bool snap=snapCamera || immediate || curHalfHeight<=0f;
+            float kMode=snap?1f:dt>0f?1f-Mathf.Exp(-dt*2.6f):0f;
+            curEl=Mathf.Lerp(curEl,targetEl,kMode);
+            curFov=Mathf.Lerp(curFov,targetFov,kMode);
+
             float diag=Mathf.Sqrt(Mathf.Pow(active.w+6,2)+Mathf.Pow(active.d+6,2));
             float h=lift!=null?cameraHeight:active.h;
-            float halfHeight=.5f*Mathf.Max(diag/(viewport.width*view.aspect),
-                (diag*Mathf.Sin(el)+(h+3.4f)*Mathf.Cos(el))/viewport.height)/.9f/(title?.76f:1f)/zoom;
-            var target=pan+Vector3.up*((lift!=null?cameraTarget:active.target)+(title?5:0));
-            float fov=title?28:22, distance=halfHeight/Mathf.Tan(fov*Mathf.Deg2Rad*.5f);
-            float az=Mathf.PI/4+orbit;
-            var eye=new Vector3(Mathf.Sin(az)*Mathf.Cos(el),Mathf.Sin(el),-Mathf.Cos(az)*Mathf.Cos(el));
-            SetCamera(target+eye*distance,target,fov,Mathf.Max(8,distance*.2f),2400,viewport.center);
+            float targetHalfHeight=.5f*Mathf.Max(diag/(viewport.width*view.aspect),
+                (diag*Mathf.Sin(curEl)+(h+3.4f)*Mathf.Cos(curEl))/viewport.height)/.9f/modeZoom/zoom;
+            float kZoom=snap?1f:dt>0f?1f-Mathf.Exp(-dt*5f):0f;
+            curHalfHeight=Mathf.Lerp(curHalfHeight,targetHalfHeight,kZoom);
+            snapCamera=false;
+
+            float bounceOffset=liftBounce>0f?Mathf.Exp(-liftBounce*7f)*Mathf.Sin(liftBounce*22f)*.08f:0f;
+            float targetY=(lift!=null?cameraTarget:active.target)+(title?5:0)+bounceOffset;
+            var target=pan+Vector3.up*targetY;
+            float distance=curHalfHeight/Mathf.Tan(curFov*Mathf.Deg2Rad*.5f);
+            float idleOrbit=orbitTime>0f?Mathf.Sin(orbitTime*orbitFreq)*orbitAmp:0f;
+            float az=Mathf.PI/4+orbit+idleOrbit;
+            var eye=new Vector3(Mathf.Sin(az)*Mathf.Cos(curEl),Mathf.Sin(curEl),-Mathf.Cos(az)*Mathf.Cos(curEl));
+            var jitter=Vector3.zero;
+            if(shake>0f && dt>0f)
+            {
+                float sh=shake*.5f;
+                jitter=new Vector3(Mathf.Sin(motionTime*61f)*sh,Mathf.Cos(motionTime*73f)*sh,Mathf.Sin(motionTime*89f)*sh);
+                shake=Mathf.Max(0f,shake-dt*1.6f);
+            }
+            SetCamera(target+eye*distance+jitter,target,curFov,Mathf.Max(8,distance*.2f),2400,viewport.center,immediate);
         }
 
-        float orbit,zoom=1;
-        Vector3 pan;
+        internal void SetBackdropDof(bool enabled)
+        {
+            backdropDof=enabled;
+            UpdatePostProcess();
+        }
+
+        float orbit,orbitTime,zoom=1,shake;
+        float curEl=.6f,curFov=22f,curHalfHeight;
+        bool snapCamera=true;
+        float currentAz=Mathf.PI/4,currentEl=.6f,currentDist=72f;
+        Vector3 pan,currentTarget;
+
+        void UpdateBillboards()
+        {
+            if(floorLabels.Count==0 || !view)return;
+            var rot=view.transform.rotation;
+            for(int i=0;i<floorLabels.Count;i++)
+                if(floorLabels[i])floorLabels[i].rotation=rot;
+        }
+
         internal void SetCamera(Vector3 position,Vector3 target,float fov,float near,float far,Vector2 center)
+            => SetCamera(position,target,fov,near,far,center,true);
+
+        internal void SetCamera(Vector3 position,Vector3 target,float fov,float near,float far,Vector2 center,bool snapCutaway)
         {
             view.orthographic=false;
             view.fieldOfView=fov;
@@ -353,34 +454,59 @@ namespace Liandan.Shell
             projection.m02=1-2*center.x;
             projection.m12=1-2*center.y;
             view.projectionMatrix=projection;
+
+            var delta=position-target;
+            currentTarget=target;
+            currentDist=Mathf.Max(.001f,delta.magnitude);
+            currentAz=Mathf.Atan2(delta.x,-delta.z);
+            currentEl=Mathf.Asin(Mathf.Clamp(delta.y/currentDist,-1f,1f));
+            if(snapCutaway)UpdateCutaways(0f,true);
+            UpdateBillboards();
+            UpdateEnvironmentForCamera();
         }
 
         public void OrbitZoom(float angle,float magnification)
         {
             orbit=Mathf.Clamp(angle,-1.25f,1.25f);
             zoom=Mathf.Clamp(magnification,.5f,2.2f);
-            Frame();
+            snapCamera=true;
+            Frame(0f,immediate:true);
         }
 
         internal void Drag(Vector2 delta,bool translate,float height)
         {
+            if(active==null)return;
             if(translate)
             {
-                float perPixel=2*Vector3.Dot(pan+Vector3.up*active.target-view.transform.position,view.transform.forward)
+                float targetY=(lift!=null?cameraTarget:active.target)+(title?5:0);
+                float perPixel=2*Vector3.Dot(pan+Vector3.up*targetY-view.transform.position,view.transform.forward)
                     *Mathf.Tan(view.fieldOfView*Mathf.Deg2Rad/2)/height;
                 pan=Vector3.ClampMagnitude(pan+(-view.transform.right*delta.x+view.transform.up*delta.y)*perPixel,12);
-                Frame();
+                Frame(0f,immediate:false);
             }
-            else OrbitZoom(orbit-delta.x*.005f,zoom);
+            else
+            {
+                orbit=Mathf.Clamp(orbit-delta.x*.005f,-1.25f,1.25f);
+                Frame(0f,immediate:false);
+            }
         }
-        internal void Wheel(float dy)=>OrbitZoom(orbit,zoom*(dy>0?.92f:1.08f));
+        internal void Wheel(float dy)
+        {
+            zoom=Mathf.Clamp(zoom*(dy>0?.92f:1.08f),.5f,2.2f);
+            if(!enabled)Frame(0f,immediate:true);
+        }
 
         void ClearRoom()
         {
             StopEnding();
             ClearMotion();
+            ClearCutaways();
+            ClearEnvironmentRoom();
             Remove(room);
             room=team=cables=core=null!;
+            streetBaseRoot=null;
+            streetTrafficRoot=null;
+            floorLabels.Clear();
             racks.Clear();
             props.Clear();
             excludedTrees.Clear();
@@ -391,10 +517,14 @@ namespace Liandan.Shell
 
         void OnDestroy()
         {
+            HideFounderPreview();
             ClearPortraits();
             ClearRoom();
+            DisposeEnvironment();
             foreach(var mat in materials.Values)Release(mat);
             foreach(var tex in textures.Values)Release(tex);
+            if(skyMaterial)Release(skyMaterial);
+            skyMaterial=null;
         }
     }
 }

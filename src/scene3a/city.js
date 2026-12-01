@@ -480,13 +480,13 @@ export function createCity(stage, k, PROPS, artMat) {
     const leafM = k.mat('#ffffff', { rough: 0.92, tex: 'foliage' }), by = [[], [], []];
     trees.forEach((t, n) => { by[n % 3].push(t); TM.compose(TP.set(t[0], 0.18 + 1.15 * t[2], t[1]), TQ.setFromAxisAngle(UP, t[3]), TS.set(t[2], t[2], t[2])); trunkI.setMatrixAt(n, TM); });
     by.forEach((list, v) => {
-      const im = new THREE.InstancedMesh(tg[v], leafM, list.length); im.castShadow = im.receiveShadow = true;
+      const im = new THREE.InstancedMesh(tg[v], leafM, list.length); im.castShadow = im.receiveShadow = true; im.userData.treeCrown = v;
       list.forEach((t, n) => { TM.compose(TP.set(t[0], 0.18, t[1]), TQ.setFromAxisAngle(UP, t[3]), TS.set(t[2], t[2], t[2])); im.setMatrixAt(n, TM); im.setColorAt(n, cc.set(leafC[(t[3] * 7 | 0) % 4])); });
       root.add(im);
     });
     yield; addBake(ground, root, { cast: false }); yield; addBake(street); yield; addBake(far, root, { cast: false }).traverse(x => x.layers.set(FARL)); sea.layers.set(FARL); yield;
     const allBases = k.group(); for (const B of heroes) allBases.add(B.base); addBake(allBases); yield;
-    const uppers = []; for (const B of heroes) { uppers.push(k.bake(B.upper)); yield; }
+    const uppers = []; for (const B of heroes) { B.upper.userData.cutaway = { x: B.x, z: B.z, r: B.r, h: B.h, baseY: GF }; uppers.push(k.bake(B.upper)); yield; }
     const UB = batchGroups(uppers); root.add(UB.group); bakes.push(UB.group);
     heroes.forEach((B, i) => blds.push({ refs: UB.refs[i], x: B.x, z: B.z, r: B.r, h: B.h, s: 1, shown: -1 }));
     for (const g of tmpGeo) g.dispose(); tmpGeo.length = 0;
@@ -508,6 +508,7 @@ export function createCity(stage, k, PROPS, artMat) {
     body.castShadow = head.castShadow = true; root.add(body, head);
     peds = { body, head, N, a: hx + RW + 1.2, b: hz + RW + 1.2, M: new THREE.Matrix4() };
     frameInfo = { lotR: Math.hypot(hx, hz) };
+    root.userData.lotR = frameInfo.lotR;
   }
 
   const off = stage.onFrame((dt, t, env) => {
