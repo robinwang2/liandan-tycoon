@@ -1019,9 +1019,12 @@ namespace Liandan.Shell
                 Root.Query<VisualElement>().ForEach(e=>{e.focusable=false;e.tabIndex=-1;});
                 Controls.Clear();
             }
+            // Web prelude / ending pages keep the top bar under the dim (topbar() + .dim + .endc).
+            bool endingPage=State!=null && ScreenId is "prelude" or "end";
+            if(endingPage) TopBar.Draw(this);
             var overlay = Box(Root, "veil");
             overlay.style.backgroundImage = new StyleBackground(VeilTexture());
-            if(overHud)
+            if(overHud || endingPage)
             {
                 overlay.style.position=Position.Absolute;
                 overlay.style.top=overlay.style.bottom=overlay.style.left=overlay.style.right=0;
