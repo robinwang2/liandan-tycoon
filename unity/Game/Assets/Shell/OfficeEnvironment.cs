@@ -354,29 +354,6 @@ namespace Liandan.Shell
                 RenderSettings.ambientEquatorColor = Color.Lerp(Color.Lerp(dayEq, duskTint * 0.85f, dusk * 0.35f), nightEq, n);
                 RenderSettings.ambientGroundColor = Color.Lerp(dayGnd, nightGnd, n);
             }
-            else
-            {
-                // Restore calibrated Whitebox lighting whenever dynamic overrides are inactive
-                // so alert/night frames do not leak into subsequent visual-parity captures.
-                skyMaterial.SetColor(SkyZenithId, new Color(0.09f, 0.28f, 0.68f, 1f));
-                skyMaterial.SetColor(SkyHorizonId, new Color(0.34f, 0.56f, 0.84f, 1f));
-                skyMaterial.SetColor(SkyLowerId, new Color(0.18f, 0.30f, 0.48f, 1f));
-                skyMaterial.SetColor(SkySunColorId, new Color(1.0f, 0.88f, 0.68f, 1f));
-                skyMaterial.SetVector(SkySunDirId, new Vector4(-0.67f, 0.60f, -0.44f, 0f));
-                skyMaterial.SetVector(SkyMoonDirId, new Vector4(-0.40f, 0.75f, 0.50f, 0f));
-                skyMaterial.SetFloat(SkyNightId, 0f);
-                skyMaterial.SetFloat(SkyCloudId, 0.3f);
-                skyMaterial.SetFloat(SkyTimeId, 0f);
-                if (sunLight != null)
-                {
-                    sunLight.transform.rotation = Quaternion.Euler(48f, -30f, 0f);
-                    sunLight.color = new Color(1f, 0.94f, 0.85f);
-                    sunLight.intensity = 1.04f;
-                }
-                RenderSettings.ambientSkyColor = new Color(0.48f, 0.54f, 0.62f);
-                RenderSettings.ambientEquatorColor = new Color(0.36f, 0.37f, 0.40f);
-                RenderSettings.ambientGroundColor = new Color(0.24f, 0.21f, 0.19f);
-            }
 
             UpdateFog(hor, zen);
 
@@ -457,7 +434,7 @@ namespace Liandan.Shell
 
             if (volume.profile.TryGet<UnityEngine.Rendering.Universal.ColorAdjustments>(out var grade))
             {
-                float exposure = (title ? 0.85f : wizard ? 1.00f : 0.59f) + envNight * 0.14f;
+                float exposure = 0.55f + envNight * 0.14f + (title ? 0.3f : wizard ? 0.45f : 0f);
                 float sat = -12f + envNight * 6f + (title ? 40f : 0f);
                 grade.postExposure.Override(exposure);
                 grade.saturation.Override(sat);

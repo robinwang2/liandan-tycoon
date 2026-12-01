@@ -112,8 +112,8 @@ namespace Liandan.Shell
                         : d <= 0.80f ? Mathf.Lerp(0f, 0.30f, (d - 0.55f) / 0.25f)
                         : Mathf.Lerp(0.30f, 0.65f, Mathf.Clamp01((d - 0.80f) / 0.20f));
                     float edgeDist = Mathf.Min(Mathf.Min(u, 1f - u) * 1.7778f, edgeY);
-                    float inset = Mathf.Pow(1f - Mathf.Clamp01(edgeDist / 0.16f), 1.45f) * 0.68f;
-                    float alpha = (1f - (1f - radial) * (1f - inset)) * 0.68f;
+                    float inset = Mathf.Pow(1f - Mathf.Clamp01(edgeDist / 0.14f), 1.6f) * 0.55f;
+                    float alpha = (1f - (1f - radial) * (1f - inset)) * 0.60f;
                     pixels[y * size + x] = new Color(1f, 1f, 1f, alpha);
                 }
             }
@@ -1011,7 +1011,6 @@ namespace Liandan.Shell
                 return;
             }
             bool overHud=State!=null && State.Snapshot["over"]==null && ScreenId is "event" or "result" or "menu" or "focus-prompt" or "local" or "settings";
-            bool overTopbar=!overHud && State!=null && ScreenId is "prelude" or "end";
             if(overHud)
             {
                 DrawHud();
@@ -1020,21 +1019,15 @@ namespace Liandan.Shell
                 Root.Query<VisualElement>().ForEach(e=>{e.focusable=false;e.tabIndex=-1;});
                 Controls.Clear();
             }
-            else if(overTopbar)
-            {
-                TopBar.Draw(this);
-                Root.Query<VisualElement>().ForEach(e=>{e.focusable=false;e.tabIndex=-1;});
-                Controls.Clear();
-            }
             var overlay = Box(Root, "veil");
             overlay.style.backgroundImage = new StyleBackground(VeilTexture());
-            if(overHud || overTopbar)
+            if(overHud)
             {
                 overlay.style.position=Position.Absolute;
                 overlay.style.top=overlay.style.bottom=overlay.style.left=overlay.style.right=0;
             }
             var panel = Box(overlay, "panel");
-            if(overHud || overTopbar) overlay.AddToClassList("hud-veil");
+            if(overHud) overlay.AddToClassList("hud-veil");
             bool isDiplomacy = ScreenId == "local" && LocalId == "diplomacy";
             bool cardsDialog = ScreenId == "event" && Dialog?.View["kind"]?.ToString() == "cards";
             bool sprint = ScreenId == "event" && ActionId == "sprint";
@@ -1052,11 +1045,10 @@ namespace Liandan.Shell
             bool saves=ScreenId is "event" or "result" or "local" or "menu" or "prelude" or "end" or "focus-prompt" or "ceo-wait";
             if(settings || saves)
             {
-                bool cornerSave=saves && !(overHud || overTopbar);
-                VisualElement? tools=(settings && !panel.ClassListContains("sprint-panel")) || cornerSave ? Box(overlay,"corner-tools") : null;
-                if(settings && !panel.ClassListContains("sprint-panel")) IconButton(tools!,"settings","settings",Text("ui.set.h"),OpenSettings);
-                if(saves && (overHud || overTopbar)) Button(overlay,"slots",Text("slots.title"),OpenSlots).AddToClassList("save-corner");
-                else if(saves) IconButton(tools!,"slots","safe",Text("slots.title"),OpenSlots);
+                var tools=Box(overlay,"corner-tools");
+                if(settings && !panel.ClassListContains("sprint-panel")) IconButton(tools,"settings","settings",Text("ui.set.h"),OpenSettings);
+                if(saves && overHud) Button(overlay,"slots",Text("slots.title"),OpenSlots).AddToClassList("save-corner");
+                else if(saves) IconButton(tools,"slots","safe",Text("slots.title"),OpenSlots);
             }
             switch (ScreenId)
             {
