@@ -41,7 +41,7 @@ namespace Liandan.Shell
                 string note=data["sprint"] is JsonNode sprint?Text("ui.w.dev",("功能",DisplayTables.Feature(sprint["id"]!.ToString())["name"]!),("进度",Fixed(100*Number(sprint["done"]!)/Number(sprint["need"]!),0))):Text(!idle?"ui.w.allDone":now?"ui.w.idle":"ui.w.idleLater");
                 Widget("product",track["icon"]!.ToString(),Text("ui.w.product",("赛道",track["name"]!),("体验",Fixed(Number(data["quality"]!),0))),
                     "",note,()=>{if(now)Act("sprint");else{Tab="rd";Draw();}},idle);}
-            var projects=data["projects"]!.AsArray();if(projects.Count>0){var project=projects[0]!;Widget("project","📌",Text("ui.w.proj",("个数",projects.Count)),"",project["name"]+" "+Fixed(100*Number(project["done"]!)/Number(project["need"]!),0)+"%",()=>{Side="chain";Draw();},true);}
+            var projects=data["projects"]!.AsArray();if(projects.Count>0){var project=projects[0]!;Widget("project","📌",Text("ui.w.proj",("个数",projects.Count)),"",project["name"]+" "+Fixed(100*Number(project["done"]!)/Number(project["need"]!),0)+"%",()=>{Side="chain";Draw();},true);line.RegisterCallback<GeometryChangedEvent>(evt=>line.EnableInClassList("station-strip-compact",evt.newRect.width>0f&&evt.newRect.width<=620f));}
             var headlines=new[]{ActionHeadline}.Where(text=>text.Length>0).Concat(data["log"]!.AsArray().Take(3).Select(row=>Language.HistoryDates(row!["msg"]!.ToString()))).Take(3).ToArray();
             var ticker=Label(footer,headlines.FirstOrDefault()??"","ticker");
             if(headlines.Length>1)
