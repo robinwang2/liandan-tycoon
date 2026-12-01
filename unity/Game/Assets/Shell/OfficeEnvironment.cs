@@ -157,7 +157,7 @@ namespace Liandan.Shell
                 {
                     bool animate = lastEnvMonth != int.MinValue && enabled;
                     SetEnvironmentTime(TodOf(month, nightPolicy), animate ? 2.8f : 0f, animate);
-                    weatherName = WeatherOf(region, month);
+                    weatherName = enabled ? WeatherOf(region, month) : "clear";
                 }
                 else if (nightPolicy != lastEnvNight)
                 {
@@ -342,9 +342,9 @@ namespace Liandan.Shell
                 }
 
                 // Smoothly blend from calibrated daytime trilight to dusk/night/overcast ambient.
-                Color daySky = new Color(0.48f, 0.54f, 0.62f);
-                Color dayEq = new Color(0.36f, 0.37f, 0.40f);
-                Color dayGnd = new Color(0.24f, 0.21f, 0.19f);
+                Color daySky = new Color(0.48f, 0.54f, 0.62f) * Mathf.Lerp(1f, 1.25f, ov);
+                Color dayEq = new Color(0.36f, 0.37f, 0.40f) * Mathf.Lerp(1f, 1.25f, ov);
+                Color dayGnd = new Color(0.24f, 0.21f, 0.19f) * Mathf.Lerp(1f, 1.25f, ov);
                 Color nightSky = new Color(0.14f, 0.18f, 0.30f);
                 Color nightEq = new Color(0.10f, 0.12f, 0.18f);
                 Color nightGnd = new Color(0.06f, 0.07f, 0.10f);
@@ -435,7 +435,7 @@ namespace Liandan.Shell
             if (volume.profile.TryGet<UnityEngine.Rendering.Universal.ColorAdjustments>(out var grade))
             {
                 float exposure = 0.55f + envNight * 0.14f + (title ? 0.3f : wizard ? 0.45f : 0f);
-                float sat = -12f + envNight * 6f - envAlert * 24f + (title ? 40f : 0f);
+                float sat = -12f + envNight * 6f + (title ? 40f : 0f);
                 grade.postExposure.Override(exposure);
                 grade.saturation.Override(sat);
                 grade.colorFilter.Override(Color.Lerp(Color.white, new Color(1.06f, 0.88f, 0.86f, 1f), envAlert * 0.45f));
@@ -450,9 +450,18 @@ namespace Liandan.Shell
                 {
                     if (backdropDof)
                     {
-                        dof.gaussianStart.Override(55f);
-                        dof.gaussianEnd.Override(145f);
-                        dof.gaussianMaxRadius.Override(0.65f);
+                        if (wizard)
+                        {
+                            dof.gaussianStart.Override(55f);
+                            dof.gaussianEnd.Override(145f);
+                            dof.gaussianMaxRadius.Override(0.65f);
+                        }
+                        else
+                        {
+                            dof.gaussianStart.Override(1f);
+                            dof.gaussianEnd.Override(35f);
+                            dof.gaussianMaxRadius.Override(0.85f);
+                        }
                     }
                     else if (active != null)
                     {

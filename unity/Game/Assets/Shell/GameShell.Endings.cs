@@ -14,8 +14,9 @@ namespace Liandan.Shell
         {
             var card = View.EndingCard();
             panel.AddToClassList("endc-prelude");
-            var body = Scroll(panel);
-            body.AddToClassList("endc-scroll");
+            var scroll = Scroll(panel);
+            scroll.AddToClassList("endc-scroll");
+            var body = Box(scroll, "endc-body");
             double month = Math.Min(Number(State.Snapshot["t"]!), Tables.Parameter("MONTHS"));
             Label(body, Language.CompanyName(State) + " · " + View.DateText(month), "endc-sub");
             var heading = Label(body, card["title"]!.ToString(), "heading");

@@ -24,10 +24,11 @@ namespace Liandan.Shell
             Label(brandHead,game.DisplayTables.Definition("STAGES")[(int)Number(data["stage"]!)]!["name"]!.ToString(),"brand-stage");
             Label(brandText,state.MonthHeading(),"brand-date");
             var chips = Box(bar,"metric-chips");
-            void Chip(string key,string value,Func<string> detail)
+            void Chip(string key,string value,Func<string> detail,string? statusClass=null)
             {
                 if(key=="rank" ? !game.Open("model") : !game.Allows("chip",key)) return;
                 var chip=Box(chips,"metric-chip");
+                if(!string.IsNullOrEmpty(statusClass)) chip.AddToClassList(statusClass);
                 string icon=key switch {"val"=>"valuation","rank"=>"trophy","equity"=>"pie",_=>key};
                 game.Picture(chip,"icon-"+icon,19,19);
                 var lines=Box(chip,"metric-lines");
@@ -37,19 +38,22 @@ namespace Liandan.Shell
                 Label(lines,detail(),"metric-note");
                 game.Hover(chip,()=>value+"\n"+detail());
             }
+            double cashRunway=state.ReadBotValue("runway"),cashNet=Number(state.Revenue()["total"]!)-Number(state.Costs()["total"]!);
+            string? cashStatus=cashNet<0 && cashRunway<game.Tables.Parameter("advice.cash.runway")?"chip-bad":cashNet>=0?"chip-good":null;
             Chip("cash",state.Currency(Number(data["cash"]!)),()=>{
-                double runway=state.ReadBotValue("runway"),net=Number(state.Revenue()["total"]!)-Number(state.Costs()["total"]!);
+                double runway=cashRunway,net=cashNet;
                 string months=runway<1?game.Text("ui.top.runway.lt1"):Fixed(Math.Floor(runway),0);
                 string note=runway>=99?game.Text("ui.top.profit"):game.Text("ui.top.runway",("月数",months));
                 return game.Text("ui.top.net",("净",state.Currency(net,true)),("续航",note));
-            });
+            },cashStatus);
             double users=Number(data["users"]!),fake=Number(data["fake"]!),equity=Number(data["equity"]!);
             Chip("val",state.Currency(state.Valuation()),()=>game.Text("ui.top.perf",("业绩",Fixed(state.Performance(),2))));
             Chip("users",state.UsersText(users+fake),()=>fake>.5?game.Text("ui.top.fake",("假用户",state.UsersText(fake))):game.Text("ui.top.share",("份额",Fixed(users/state.Market*100,1))));
             if(data["model"] is JsonObject model)
                 Chip("rank",game.Text("ui.top.rankN",("名次",state.Rank)),()=>game.Text("ui.top.bench",("模型",model["name"]!),("跑分",Fixed(Number(model["bench"]!),1))));
             else Chip("rank",game.Text("ui.top.wrapper"),()=>game.Text("ui.top.model"));
-            Chip("equity",Fixed(equity,0)+"%",()=>game.Text(equity<game.DisplayTables.Parameter("coup.equity")?"ui.top.equity.warn":"ui.top.equity.ok"));
+            Chip("equity",Fixed(equity,0)+"%",()=>game.Text(equity<game.DisplayTables.Parameter("coup.equity")?"ui.top.equity.warn":"ui.top.equity.ok"),
+                equity<game.Tables.Parameter("ui.equityBad")?"chip-bad":null);
             game.Button(bar,"language",game.Language.English?"中文":"EN",()=>game.SetLanguage(!game.Language.English));
             int ap=(int)Number(data["ap"]!);
             var points=Label(bar,new string('●',Math.Max(0,ap))+new string('○',Math.Max(0,(int)state.MonthlyActionPoints-ap)),"ap-dots");
@@ -174,7 +178,7 @@ namespace Liandan.Shell
                 if(!cards && view["art"] is JsonNode key)
                 {
                     var art=Box(body,"pdx-art");
-                    game.Picture(art,"art-"+key,0,190,"art-slot");
+                    game.Picture(art,"art-"+key,0,247,"art-slot");
                     if(art.Q<Image>("art-slot")!=null)
                     {
                         hasArt=true;
@@ -277,11 +281,12 @@ namespace Liandan.Shell
             bool good=ending["good"]!=null && Number(ending["good"]!)!=0;
             panel.AddToClassList(good?"endc-good":"endc-bad");
             string key=endId switch {"ipo"=>"bell","agi_good" or "agi_bad"=>"awakening","acquired"=>"handshake","sellout"=>"headhunt","giant"=>"launch","unicorn"=>"pitch","small"=>"party","zombie"=>"office_night","bankrupt"=>"crash","jail"=>"police","banned"=>"ministry",_=>"boardroom"};
-            var body=Scroll(panel);
-            body.AddToClassList("endc-scroll");
-            var artBox=Box(body,"endart");
+            var scroll=Scroll(panel);
+            scroll.AddToClassList("endc-scroll");
+            var artBox=Box(scroll,"endart");
             game.Picture(artBox,"art-"+key,0,130,"endart-img");
             if(artBox.childCount==0) artBox.RemoveFromHierarchy();
+            var body=Box(scroll,"endc-body");
             Label(body,ending["icon"]!.ToString(),"endc-icon");
             double months=Math.Min(Number(over["t"]!),game.Tables.Parameter("MONTHS"));
             Label(body,game.Text("ui.end.sub",("公司",game.Language.CompanyName(game.State)),("日期",game.View.DateText(months))),"endc-sub");

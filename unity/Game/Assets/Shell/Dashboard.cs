@@ -143,6 +143,7 @@ namespace Liandan.Shell
         {
             string uid=person["uid"]!.ToString(); var role=Def("ROLES")[person["role"]!.ToString()]!;
             var card=Box(list,"cand-row");
+            card.name="who-row:"+uid;
             if(game.ActivePersonUid==uid) card.AddToClassList("cand-on");
             var salary=State.Currency(State.MonthlySalary(person)); string quirk=person["quirk"]?.ToString()??"";
             var look=Look.Of(uid,person["role"]!.ToString());

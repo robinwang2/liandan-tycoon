@@ -51,7 +51,9 @@ namespace Liandan.Shell
             }
             Hover(ticker,()=>string.Join("\n",headlines));
             int office=(int)View.Company.Office;if(floorOffice!=office){floorOffice=office;floor=-1;}if(DisplayTables.Definition("FLOOR_PLANS")[office.ToString()] is JsonArray plan){
-                var lift=Box(middle,"lift-panel");
+                var liftWrap=Box(middle,"lift-wrap");
+                liftWrap.pickingMode=PickingMode.Ignore;
+                var lift=Box(liftWrap,"lift-panel");
                 var lcd=Box(lift,"lift-lcd");
                 Label(lcd,"●","lift-arr");
                 Label(lcd,floor<0||floor>=plan.Count?Text("ui.lift.lcd"):(floor+1)+"F","lift-lcd-num");

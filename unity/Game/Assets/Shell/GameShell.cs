@@ -50,7 +50,7 @@ namespace Liandan.Shell
         private static readonly string[] TitleRoles={"res","eng","eng","ops","biz","legal","res"};
         private static readonly string[] TitleStaffIds={"t0","t1","t2","t3","t4","t5","t6"};
         private static readonly float[] TitleStaffMoods={60,65,70,75,80,85,90};
-        private Texture2D? titleScrim;
+        private Texture2D? titleScrim, veilTexture, crisisEdgeTexture;
         private Texture2D TitleScrimTexture()
         {
             if (titleScrim != null) return titleScrim;
@@ -69,6 +69,57 @@ namespace Liandan.Shell
             texture.SetPixels(pixels);
             texture.Apply(false, true);
             return titleScrim = texture;
+        }
+        private Texture2D VeilTexture()
+        {
+            if (veilTexture != null) return veilTexture;
+            const int size = 128;
+            var texture = new Texture2D(size, size, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Bilinear };
+            var pixels = new Color[size * size];
+            for (int y = 0; y < size; y++)
+            {
+                float cssY = 1f - y / (float)(size - 1);
+                float dy = (cssY - 0.4f) / 0.6f;
+                for (int x = 0; x < size; x++)
+                {
+                    float u = x / (float)(size - 1);
+                    float dx = (u - 0.5f) / 0.5f;
+                    float t = Mathf.Clamp01(Mathf.Sqrt(dx * dx + dy * dy) / 1.41421356f);
+                    pixels[y * size + x] = new Color(0f, 0f, 0f, Mathf.Lerp(0.35f, 0.68f, t));
+                }
+            }
+            texture.SetPixels(pixels);
+            texture.Apply(false, true);
+            return veilTexture = texture;
+        }
+        private Texture2D CrisisEdgeTexture()
+        {
+            if (crisisEdgeTexture != null) return crisisEdgeTexture;
+            const int size = 128;
+            var texture = new Texture2D(size, size, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Bilinear };
+            var pixels = new Color[size * size];
+            for (int y = 0; y < size; y++)
+            {
+                float v = y / (float)(size - 1);
+                float dy = (v - 0.5f) / 0.68f;
+                float edgeY = Mathf.Min(v, 1f - v);
+                for (int x = 0; x < size; x++)
+                {
+                    float u = x / (float)(size - 1);
+                    float dx = (u - 0.5f) / 0.72f;
+                    float d = Mathf.Sqrt(dx * dx + dy * dy);
+                    float radial = d <= 0.55f ? 0f
+                        : d <= 0.80f ? Mathf.Lerp(0f, 0.30f, (d - 0.55f) / 0.25f)
+                        : Mathf.Lerp(0.30f, 0.65f, Mathf.Clamp01((d - 0.80f) / 0.20f));
+                    float edgeDist = Mathf.Min(Mathf.Min(u, 1f - u) * 1.7778f, edgeY);
+                    float inset = Mathf.Pow(1f - Mathf.Clamp01(edgeDist / 0.14f), 1.6f) * 0.55f;
+                    float alpha = (1f - (1f - radial) * (1f - inset)) * 0.60f;
+                    pixels[y * size + x] = new Color(1f, 1f, 1f, alpha);
+                }
+            }
+            texture.SetPixels(pixels);
+            texture.Apply(false, true);
+            return crisisEdgeTexture = texture;
         }
         internal double RandomValue() => GameState.NextRandom(ref Seed);
         internal static double Number(JsonNode value) => double.Parse(value.ToString(), System.Globalization.CultureInfo.InvariantCulture);
@@ -162,7 +213,7 @@ namespace Liandan.Shell
         internal static ScrollView Scroll(VisualElement parent)
         {
             var scroll = new ScrollView(ScrollViewMode.Vertical);
-            bool fit=parent.ClassListContains("left") || parent.ClassListContains("content-panel") && !parent.ClassListContains("sprint-panel") && !parent.ClassListContains("pdx-wide");
+            bool fit=parent.ClassListContains("left") || parent.ClassListContains("content-panel") && !parent.ClassListContains("sprint-panel") && !parent.ClassListContains("pdx-wide") && !parent.ClassListContains("settings-panel");
             scroll.style.flexGrow=fit?0:1;
             if(fit)
             {
@@ -213,11 +264,11 @@ namespace Liandan.Shell
             if (ActivePersonUid == uid) { ActivePersonUid = ""; Draw(); return; }
             ActivePersonUid = uid;
             activePersonSide = inLeft ? "left" : "right";
-            if (anchor != null && Root != null)
+            if (anchor != null && Root != null && anchor.worldBound.height > 0 && Root.worldBound.height > 0)
             {
                 float top = anchor.worldBound.yMin - Root.worldBound.yMin - 30f;
                 float maxTop = Mathf.Max(92f, Root.worldBound.height - 300f);
-                activePersonTop = Mathf.Clamp(top, 92f, maxTop);
+                activePersonTop = Mathf.Round(Mathf.Clamp(top, 92f, maxTop));
             }
             else activePersonTop = 96f;
             Draw();
@@ -237,6 +288,20 @@ namespace Liandan.Shell
             pop.style.top = activePersonTop;
             if (activePersonSide == "left") pop.style.left = 328f;
             else pop.style.right = 346f;
+            var row = Root.Q("who-row:" + ActivePersonUid);
+            if (row != null)
+            {
+                void PlacePop()
+                {
+                    if (row.panel == null || pop.panel == null || row.worldBound.height <= 0 || Root.worldBound.height <= 0) return;
+                    float top = row.worldBound.yMin - Root.worldBound.yMin - 30f;
+                    float maxTop = Mathf.Max(92f, Root.worldBound.height - 300f);
+                    activePersonTop = Mathf.Round(Mathf.Clamp(top, 92f, maxTop));
+                    pop.style.top = activePersonTop;
+                }
+                if (row.worldBound.height > 0) PlacePop();
+                row.RegisterCallback<GeometryChangedEvent>(_ => PlacePop());
+            }
             var head = Box(pop, "pop-head");
             Avatar(head, Look.Of(ActivePersonUid, roleId), 76);
             var info = Box(head, "pop-head-info");
@@ -418,7 +483,7 @@ namespace Liandan.Shell
                 office!.Show(Wizard.Region,1,Wizard.District,Wizard.Track,-1,Wizard.OwnModel?1:0,Array.Empty<string>(),Wizard.OwnModel,
                     outfit:Wizard.Outfit,session:Wizard,animateRacks:false,wizardView:true);
             else if(State==null)
-                office!.Show("bay",3,"","",-1,4,TitleRoles,titleView:true,ids:TitleStaffIds,moods:TitleStaffMoods);
+                office!.Show("bay",3,"","",-1,4,TitleRoles,titleView:ScreenId!="meta",ids:TitleStaffIds,moods:TitleStaffMoods,wizardView:ScreenId=="meta");
             else
             {
                 var snapshot=State.Snapshot;
@@ -448,7 +513,9 @@ namespace Liandan.Shell
                 if(officeRelease && own)office.PlayRelease();
             }
             officeRelease=false;
-            office!.SetBackdropDof(ScreenId=="wizard" && effectiveTier>=3);
+            bool modalBackdrop = ScreenId is "event" or "result" or "menu" or "focus-prompt" or "local" or "settings" or "slots" or "prelude" or "end" or "ach" or "ends" or "ai-settings" or "ceo-wait"
+                || (ScreenId == "meta" && State != null);
+            office!.SetBackdropDof((ScreenId=="wizard" && effectiveTier>=3) || modalBackdrop);
             if(ScreenId!="wizard") office!.HideFounderPreview();
             if(ScreenId!="main" && ScreenId!="title" && ScreenId!="wizard")office!.Viewport(new Rect(0,0,1,1));
         }
@@ -701,6 +768,29 @@ namespace Liandan.Shell
                 Label(toastBtn, monthToastText, "toast-copy").pickingMode = PickingMode.Ignore;
                 toastBtn.schedule.Execute(() => { if (toastBtn.panel != null) { monthToastText = ""; toastBtn.RemoveFromHierarchy(); } }).StartingIn(ms);
             }
+            if(ScreenId=="main" && State!=null && State.Snapshot["over"]==null)
+            {
+                int crisisLv=State.AudioCrisis(State.ReadBotValue("runway"));
+                if(crisisLv>=1)
+                {
+                    var edge=Box(Root,"crisis-edge");
+                    edge.pickingMode=PickingMode.Ignore;
+                    edge.style.backgroundImage=new StyleBackground(CrisisEdgeTexture());
+                    var tint=theme switch {
+                        "soviet"=>new Color(1f,196f/255f,64f/255f,1f),
+                        "rose"=>new Color(1f,40f/255f,64f/255f,1f),
+                        "cold"=>new Color(1f,64f/255f,88f/255f,1f),
+                        _=>new Color(1f,46f/255f,46f/255f,1f)
+                    };
+                    edge.style.unityBackgroundImageTintColor=tint;
+                    if(crisisLv>=2)
+                    {
+                        edge.AddToClassList("crisis-edge-lv2");
+                        var border=new Color(tint.r,tint.g,tint.b,0.85f*0.85f);
+                        edge.style.borderLeftColor=edge.style.borderRightColor=edge.style.borderTopColor=edge.style.borderBottomColor=border;
+                    }
+                }
+            }
             if(office)
             {
                 stage.RegisterCallback<GeometryChangedEvent>(_=>FrameStage(stage));
@@ -818,6 +908,7 @@ namespace Liandan.Shell
             {
                 layer.style.position = Position.Absolute;
                 layer.style.top = layer.style.bottom = layer.style.left = layer.style.right = 0;
+                layer.style.backgroundImage = new StyleBackground(VeilTexture());
             }
             else layer.pickingMode = PickingMode.Ignore;
             var panel = Box(layer, "panel");
@@ -929,6 +1020,7 @@ namespace Liandan.Shell
                 Controls.Clear();
             }
             var overlay = Box(Root, "veil");
+            overlay.style.backgroundImage = new StyleBackground(VeilTexture());
             if(overHud)
             {
                 overlay.style.position=Position.Absolute;
@@ -941,11 +1033,10 @@ namespace Liandan.Shell
             bool sprint = ScreenId == "event" && ActionId == "sprint";
             bool pdxLocal = !isDiplomacy && (ScreenId is "menu" or "focus-prompt" || (ScreenId == "local" && !localFooterBack));
             if (isDiplomacy) panel.AddToClassList("dip-modal");
-            if (ScreenId is "result" or "event" or "prelude" or "end" or "settings" || ScreenId=="local" && scrollLocal) panel.AddToClassList("content-panel");
-            else if (!isDiplomacy) panel.AddToClassList("scroll-panel");
+            if (ScreenId is "result" or "event" or "prelude" or "end" || ScreenId=="local" && scrollLocal || pdxLocal) panel.AddToClassList("content-panel");
+            else if (!isDiplomacy && ScreenId != "settings") panel.AddToClassList("scroll-panel");
             if(sprint) panel.AddToClassList("sprint-panel");
             if((ScreenId is "event" or "result") && !sprint || pdxLocal) panel.AddToClassList("pdx-panel");
-            if(pdxLocal) panel.AddToClassList("pdx-compact");
             if(cardsDialog && !sprint) panel.AddToClassList("pdx-wide");
             if(ScreenId is "prelude" or "end") panel.AddToClassList("endc-panel");
             if(ScreenId=="slots") panel.AddToClassList("slots-panel");

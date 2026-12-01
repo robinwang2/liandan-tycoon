@@ -255,19 +255,26 @@ namespace Liandan.Shell
             var slot = State == null ? Store.Inspect(0) : null;
             bool muted = Pref("mute", 0) != 0;
             Action close = () => Page(State == null ? "title" : "main");
-            var options = new List<(string id, string label, string? hint, Action click, bool enabled)>
-            {
-                ("resume", Language.Tr("继续"), null, () => { if (State != null) Page("main"); else LoadSlot(slot!); }, State != null || slot?.State != null),
-                ("new", Text("ui.title.new"), null, NewWizard, true),
-                ("slots", Text("slots.title"), null, OpenSlots, true),
-                ("settings", Text("ui.set.h"), null, OpenSettings, true),
-                ("mute", Text(muted ? "ui.menu.unmute" : "ui.menu.mute"), null, () => { SetPref("mute", muted ? 0 : 1); ApplyVolume(); Draw(); }, true),
-                ("meta", Text("ui.meta.shop"), null, () => { metaReturn = "menu"; Page("meta"); }, true),
-                ("ach", Text("ui.meta.ach"), null, () => Page("ach"), true),
-                ("ends", Text("ui.meta.ends"), null, () => Page("ends"), true),
-                ("title", Text("ui.end.title"), null, () => { if (State != null) Store.SaveGame(State); Title(); }, true),
-                ("quit", Language.Tr("退出游戏"), null, () => Application.Quit(), true),
-            };
+            var options = State != null
+                ? new List<(string id, string label, string? hint, Action click, bool enabled)>
+                {
+                    ("resume", Text("ui.menu.resume"), null, () => Page("main"), true),
+                    ("settings", Text("ui.menu.settings"), null, OpenSettings, true),
+                    ("mute", Text(muted ? "ui.menu.unmute" : "ui.menu.mute"), null, () => { SetPref("mute", muted ? 0 : 1); ApplyVolume(); Draw(); }, true),
+                    ("title", Text("ui.menu.quit"), null, () => { Store.SaveGame(State); Title(); }, true),
+                }
+                : new List<(string id, string label, string? hint, Action click, bool enabled)>
+                {
+                    ("resume", Language.Tr("继续"), null, () => LoadSlot(slot!), slot?.State != null),
+                    ("new", Text("ui.title.new"), null, NewWizard, true),
+                    ("slots", Text("slots.title"), null, OpenSlots, true),
+                    ("settings", Text("ui.set.h"), null, OpenSettings, true),
+                    ("mute", Text(muted ? "ui.menu.unmute" : "ui.menu.mute"), null, () => { SetPref("mute", muted ? 0 : 1); ApplyVolume(); Draw(); }, true),
+                    ("meta", Text("ui.meta.shop"), null, () => { metaReturn = "menu"; Page("meta"); }, true),
+                    ("ach", Text("ui.meta.ach"), null, () => Page("ach"), true),
+                    ("ends", Text("ui.meta.ends"), null, () => Page("ends"), true),
+                    ("quit", Language.Tr("退出游戏"), null, () => Application.Quit(), true),
+                };
             DrawPdxLocal(panel, "sys", Text("ui.menu.icon") + " " + Text("ui.menu.title"), Text("ui.menu.text"), options, true, "close", close);
         }
         private void DrawCatalogue(VisualElement panel)
@@ -472,7 +479,7 @@ namespace Liandan.Shell
             theme=next;Root.AddToClassList("theme-"+next);ThemeChanged?.Invoke(next);
             if(audible)Cue(next=="cold"?"freeze":FxKind(next));
         }
-        private void OnDestroy(){ClearSlotImages();if(titleScrim!=null)Destroy(titleScrim);ceoTurn?.Dispose();ceoTurn=null;Transition?.Stop();auditDriver?.ReleaseAuditTargets();audit?.Dispose();if(soundSource!=null)soundSource.Stop();if(soundClip!=null)Destroy(soundClip);foreach(var texture in textures.Values)Destroy(texture);}
+        private void OnDestroy(){ClearSlotImages();if(titleScrim!=null)Destroy(titleScrim);if(veilTexture!=null)Destroy(veilTexture);if(crisisEdgeTexture!=null)Destroy(crisisEdgeTexture);ceoTurn?.Dispose();ceoTurn=null;Transition?.Stop();auditDriver?.ReleaseAuditTargets();audit?.Dispose();if(soundSource!=null)soundSource.Stop();if(soundClip!=null)Destroy(soundClip);foreach(var texture in textures.Values)Destroy(texture);}
         private bool NavigateBack(){
             if(pendingDisplay!=null){ RevertDisplayChange(); return true; }
             if(Controls.TryGetValue("back",out var back)) back();

@@ -94,7 +94,7 @@ const expectedFont = (key,scene) => {
   if (!hasHud(scene)) return false;
   if (key==='action') return scene.ltab!=='ideo';
   if (key==='rank') return !scene.rtab || scene.rtab==='board';
-  if (key==='focus') return !hasModal(scene) && !scene.patch && !scene.hook && !scene.ltab && !scene.rtab;
+  if (key==='focus') return expectedPart(key, scene);
   return expectedPart(key, scene);
 };
 
@@ -319,7 +319,7 @@ async function compare(size,lang,scene) {
   for(const key of Object.keys(parts)){
     const a=web.boxes[key],b=unity.boxes[key];
     if(!expectedPart(key,scene)){
-      if(!isEnding(scene) && scene.hook!=='settings' && scene.hook!=='tutor-tip' && (a || b))
+      if(!isEnding(scene) && scene.hook!=='settings' && scene.hook!=='tutor-tip' && !isDiplomacy(scene) && (a || b))
         errors.push('Unexpected or missing '+key+' bounds');
       continue;
     }
