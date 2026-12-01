@@ -5,11 +5,15 @@
   "version": "0.1.0",
   "type": "module",
   "imports": {
-    "#english-catalogs": { "browser": "./src/i18n/catalog.browser.js", "default": "./src/i18n/catalog.node.js" }
+    "#english-catalogs": {
+      "browser": "./src/i18n/catalog.browser.js",
+      "default": "./src/i18n/catalog.node.js"
+    }
   },
   "scripts": {
     "dev": "vite --host 127.0.0.1 --port 5173 --strictPort",
     "build": "node tools/tables/export.mjs && vite build --configLoader native && node tools/pack.mjs",
+    "obfuscate": "node tools/obfuscate.mjs",
     "sim": "node tools/sim.mjs",
     "check": "node tools/validate.mjs && npm run rebrand:check",
     "rebrand:check": "node tools/rebrand-check.mjs",
@@ -31,6 +35,7 @@
     "@gltf-transform/extensions": "4.5.1",
     "@gltf-transform/functions": "4.5.1",
     "exceljs": "^4.4.0",
+    "javascript-obfuscator": "^4.1.1",
     "jszip": "^3.10.1",
     "meshoptimizer": "1.3.0",
     "playwright-core": "1.62.1",

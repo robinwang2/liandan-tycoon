@@ -54,3 +54,6 @@ art-out/
 art-src/ficus/
 art-src/eggs/
 /shots/
+
+# 混淆/发布后处理输出
+web-obfuscated/
