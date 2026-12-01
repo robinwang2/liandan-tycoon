@@ -1350,7 +1350,7 @@
 
 /* 结局前奏 & 结局页 */
 .shell .endc-panel {
-    width: 620px; max-width: 94%; max-height: 94%; padding: 0; overflow: hidden;
+    width: 620px; max-width: 94%; max-height: 85%; padding: 0; overflow: hidden;
     background-color: var(--glass); border-width: 1px; border-color: rgba(242,196,109,.42); border-radius: 14px;
 }
 .endc-scroll { padding: 0; }
