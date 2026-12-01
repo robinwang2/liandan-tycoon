@@ -50,7 +50,13 @@ const cases=[
   {name:'sellout_probe',id:'sellout',key:'bay/model/chat/shady#10',mode:'sellout_probe'},
   {name:'small',id:'small',key:'sz/app/chat/clean#0',mode:'small'},
   {name:'zombie',id:'zombie',key:'bay/app/code/clean#1',mode:'zombie'},
-];
+].map(c=>c.mode?{...c,key:findKey(c)}:c);
+// 调平衡参数后，原来那一局不一定还打到同一个结局：先试记下的种子，不行就在同一开局里往后找第一局打到它的
+function findKey({id,key,mode}){
+  const base=key.split('#')[0],first=Number(key.split('#')[1]);
+  for(let i=0;i<400;i++){const k=base+'#'+((first+i)%400);if(play(k,false,mode).state.over.id===id){if(i)console.log(`${id}: ${key} 不再打到这个结局，改用 ${k}`);return k;}}
+  throw Error('找不到打到 '+id+' 的对局：'+base);
+}
 try {
   for(const {name,id,key,mode} of cases) {
     const {state,setup}=play(key,true,mode);

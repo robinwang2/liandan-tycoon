@@ -35,6 +35,7 @@ export function drain(S, first, shady, mode = null) {
       let pool = ok;
       if (!shady) { const clean = ok.filter(i => !/☠/.test(d.options[i].label + (d.options[i].hint || ''))); if (clean.length) pool = clean; }
       if (pool.some(i => !/接受邀请/.test(d.options[i].label))) pool = pool.filter(i => !/接受邀请/.test(d.options[i].label));
+      if (d.id === 'coup' && pool.some(i => !/体面退场/.test(d.options[i].label))) pool = pool.filter(i => !/体面退场/.test(d.options[i].label));   // 真人不会在董事会突袭时主动认输
       if (d.id === 'broke' || d.id === 'acq_offer' || d.id === 'probe') pool = pool.filter(i => !/认输|卖了|出国|抬价/.test(d.options[i].label)).length ? pool.filter(i => !/认输|卖了|出国|抬价/.test(d.options[i].label)) : pool;
       pickI = pool[Math.floor(rand() * pool.length)];
     }

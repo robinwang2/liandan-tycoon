@@ -90,6 +90,7 @@ namespace Liandan.Verification
                     }
                     if (!shady) Prefer(o => !(o.Str("label") + o.Str("hint")).Contains('☠'));
                     Prefer(o => !o.Str("label").Contains("接受邀请"));
+                    if (view.Str("id") == "coup") Prefer(o => !o.Str("label").Contains("体面退场"));   // 真人不会在董事会突袭时主动认输
                     if (view.Str("id") is "broke" or "acq_offer" or "probe")
                         Prefer(o => !Regex.IsMatch(o.Str("label"), "认输|卖了|出国|抬价"));
                     pick = allowed[Index(allowed.Length)];
