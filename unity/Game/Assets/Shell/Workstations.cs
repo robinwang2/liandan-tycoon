@@ -12,12 +12,12 @@ namespace Liandan.Shell
         private int floorOffice=-1,floor=-1;
         internal bool Open(string key)=>State.TutorialOpen(key);
         internal bool Allows(string group,string id)=>State.TutorialAllows(group,id);
-        private void PrepareTutorial(){State.AdvanceTutorial();var tip=State.TutorialTip;if(lastTip!=tip){lastTip=tip;switch(tip){case "team":Tab="team";Side="team";break;case "product":Tab="rd";Side="fin";break;case "model":Tab="ops";Side="board";break;case "cap":Tab="cap";break;case "dirt":Side="safe";break;case "policy":Tab="ops";break;case "chain":case "perks":Side=tip;break;}}
+        private void PrepareTutorial(){State.AdvanceTutorial();var tip=State.TutorialTip;if(lastTip!=tip){lastTip=tip;switch(tip){case "pr":Tab="pr";break;case "team":Tab="team";Side="team";break;case "product":Tab="rd";Side="fin";break;case "model":Tab="ops";Side="board";break;case "cap":Tab="cap";break;case "dirt":Side="safe";break;case "policy":Tab="ops";break;case "chain":case "perks":Side=tip;break;}}
             if(!Allows("left",Tab))Tab="rd";if(!Allows("right",Side))Side=new[]{"board","diplomacy","chain","team","safe","perks","fin","log"}.FirstOrDefault(key=>Allows("right",key))??"board";}
         private void DrawTutorial(VisualElement block){if(theme!="default")Label(block,(theme=="soviet"?"★  ":theme=="rose"?"❀  ":"◇  ")+View.CompanyGoal()["name"],"medal");string? tip=State.TutorialTip;if(tip==null)return;string key="tut."+(tip=="model" && !(bool)State.Snapshot["ownModel"]!?"model.app":tip);
             string Line(string suffix)=>Text(key+suffix,("流血线",Rows["raise"]["p"]!["流血线"]!),("监管线",Tables.Parameter("reg.high")));
             Label(block,Text("ui.tutor.h",("标题",Line(".title"))),"section");Label(block,Line(".text"));
-            string? highlight=tip switch {"start"=>"act:code","team"=>"tab:team","product"=>"act:sprint","pr"=>"tab:pr","model" or "policy"=>"tab:ops","cap"=>"tab:cap",_=>null};if(highlight!=null)Root.Q<Button>(highlight)?.AddToClassList("highlight");}
+            string? highlight=tip switch {"start"=>"act:code","team"=>"tab:team","product"=>"act:sprint","pr"=>"act:hype","model" or "policy"=>"tab:ops","cap"=>"tab:cap",_=>null};if(highlight!=null)Root.Q<Button>(highlight)?.AddToClassList("highlight");}
         private void DrawFooter(VisualElement middle){var data=View.Snapshot;var footer=Box(middle,"footer");var line=Box(footer,"station-strip");
             footer.pickingMode=line.pickingMode=PickingMode.Ignore;
             string Fixed(double value,int digits)=>GameState.DisplayFixed(value,digits);

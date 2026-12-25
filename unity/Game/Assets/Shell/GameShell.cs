@@ -734,7 +734,7 @@ namespace Liandan.Shell
             stage.pickingMode=middle.pickingMode=PickingMode.Ignore;
             DrawFooter(middle);
             if(ScreenId=="main") DrawBriefing(middle);
-            if(Open("team")) SidePanel.Draw(this,Box(body,"right"));
+            if(State.TutorialRightOpen) SidePanel.Draw(this,Box(body,"right"));
             if(ScreenId=="main") Button(Root,"slots",Text("slots.title"),OpenSlots).AddToClassList("save-corner");
             if(ScreenId=="main") DrawPersonPopup();
             if(ActionHeadline!="" && (changeChips?.Count>0 || changeLine!="") && changeUntil>Time.unscaledTime)

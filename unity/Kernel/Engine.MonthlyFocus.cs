@@ -95,7 +95,7 @@ namespace Liandan.Kernel
                     };
                 } else {
                     if (target == "" || h.On("later") || (go.On("ltab") && !TutorialAllows("left",go.Str("ltab")))
-                        || (go.On("rtab") && (!TutorialOpen("team") || !TutorialAllows("right",go.Str("rtab"))))) continue;
+                        || (go.On("rtab") && (!TutorialRightOpen || !TutorialAllows("right",go.Str("rtab"))))) continue;
                     if (target.StartsWith("pol:") && !TutorialOpen("policy")) continue;
                     if (id == "hire") {
                         var candidate = Rows("cands").FirstOrDefault(c => "who:" + c.Str("uid") == target);
