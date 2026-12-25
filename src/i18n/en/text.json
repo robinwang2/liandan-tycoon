@@ -749,7 +749,7 @@
  "决定你在榜单上的名次": "Sets your place on the leaderboard",
  "{日期}过完了，看看结果": "{日期} is over. Here's how it went",
  "收入 {收入}，支出 {支出}，最大一笔是{大头} {金额}": "Earned {收入}, spent {支出}. Biggest cost: {大头}, {金额}",
- "其中约 {人数} 是你这个月的操作带来的": "About {人数} of the change came from your moves this month",
+ "你这个月的操作多带来了约 {人数}": "Your moves this month brought in about {人数} more",
  "热度每个月会自己凉一点": "Hype cools a little every month",
  "右上角的圆点是「行动点」，做一件事花一个。先点左边的「亲自写代码」。": "The dots at the top right are Action Points. One move costs one. Start with “Write Code” on the left.",
  "涨得不多，但每次都算数。想快一点？看下一招。": "Not a lot, but it adds up. Want something faster? That's next.",

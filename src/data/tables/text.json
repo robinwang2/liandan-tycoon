@@ -683,7 +683,7 @@
   "impact.why.bench":{"text":"决定你在榜单上的名次"},
   "recap.h":{"text":"{日期}过完了，看看结果"},
   "recap.cash":{"text":"收入 {收入}，支出 {支出}，最大一笔是{大头} {金额}"},
-  "recap.mine":{"text":"其中约 {人数} 是你这个月的操作带来的"},
+  "recap.mine":{"text":"你这个月的操作多带来了约 {人数}"},
   "recap.hype":{"text":"热度每个月会自己凉一点"},
   "recap.go":{"text":"继续"},
   "impact.if":{"text":"点了会怎样"},

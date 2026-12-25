@@ -672,8 +672,8 @@ function markChanges() {
 }
 // 玩家的操作有了结果。target 是这个操作的 data-a；教学里出结果卡，平时出一条短提示
 function showImpact(target, a, name, { result = {}, note, silent, b = look(S) } = {}) {
-  const lesson = result.ok === false || result.err ? null : learn(S, target), mine = V.mine?.t === S.t ? V.mine : (V.mine = { t: S.t, users: 0 });
-  mine.users += b.users - a.users + b.next.grow - a.next.grow;
+  const lesson = result.ok === false || result.err ? null : learn(S, target), mine = V.mine?.t === S.t ? V.mine : (V.mine = { t: S.t, users: 0, now: 0 });
+  mine.now += b.users - a.users; mine.users += b.users - a.users + b.next.grow - a.next.grow;     // now = 当场就到的（买量）；users 再加上月底因此多来的
   V.recap = null;
   if (S.tut?.on) {
     // 连着点几下租卡：还是同一张卡，从第一下之前算起
@@ -1052,7 +1052,8 @@ async function enterEnding() {
 function localDialog(title, text, icon, options, closable = true) { V.res = null; V.dlg = { kind: 'event', cat: 'sys', icon, title, text, options, closable, local: true }; render(); }
 function nextMonth() {
   sfx('turn');
-  const a = look(S), lesson = S.tut?.on, mine = V.mine?.t === S.t ? V.mine.users : 0;
+  const lesson = S.tut?.on, my = V.mine?.t === S.t ? V.mine : { users: 0, now: 0 }, mine = my.users;
+  const a = look({ ...S, users: S.users - my.now });                             // 用户从月初算起：当场买来的也算这个月涨的，和「你的操作带来的」是同一段时间
   V.impact = V.recap = V.pending = null;
   G.endMonth(S);
   const feat = S.featDone?.t === S.t - 1 ? FEAT[S.featDone.id] : null;
