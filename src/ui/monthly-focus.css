@@ -16,3 +16,39 @@
 #ui .focus-card small { color: var(--gold); }
 #ui .focus-card p { margin: 0; color: var(--ink-1); }
 #ui .focus-card button + button { margin-inline-start: 6px; }
+
+/* 操作的即时结果：教学里的结果卡和月末回顾、平时短提示和事件结果里的「下个月」 */
+#ui .impact { display: grid; gap: 6px; padding: 11px 14px; border-color: var(--gold-line); background: var(--glass); }
+#ui .impact h3 { margin: 0; font-size: 14px; color: var(--gold); }
+#ui .impact .ir { display: grid; grid-template-columns: 74px 150px 1fr; align-items: baseline; gap: 8px; }
+#ui .impact .ir > b { font-size: 12.5px; color: var(--ink-1); }
+#ui .impact .ir > small { font-size: 11.5px; color: var(--ink-2); }
+#ui .impact p { margin: 0; font-size: 12px; line-height: 1.6; color: var(--ink-1); }
+#ui .impact footer { display: flex; align-items: center; gap: 10px; }
+#ui .impact footer p { flex: 1; }
+#ui .impact .tface { font-size: 24px; }
+#ui .flow { font-size: 12.5px; white-space: nowrap; font-variant-numeric: tabular-nums; color: var(--ink-2); }
+#ui .flow s { text-decoration: none; }
+#ui .flow b { font-size: 15px; color: var(--ink-1); }
+#ui .flow.good b { color: var(--good); }
+#ui .flow.bad b { color: var(--bad); }
+#ui .after { display: flex; flex-wrap: wrap; gap: 4px 16px; align-items: baseline; padding: 6px 9px; border-radius: 8px; background: var(--recess); font-size: 12px; color: var(--ink-1); text-align: start; }
+#ui .after > small { flex-basis: 100%; color: var(--gold); font-size: 11px; }
+#ui .pdx > .after { margin: 0 18px 8px; }
+#ui .toast .after { margin-top: 6px; }
+#ui .toast.change-notice.low { top: auto; bottom: 128px; }          /* 上面是本月要事，别压在它的字上 */
+.lang-en #ui .impact .ir { grid-template-columns: 112px 150px 1fr; }
+#ui .tutor .after { margin-top: 6px; }
+#ui .foresee { position: absolute; z-index: 7; max-width: 330px; padding: 6px; border-color: var(--gold-line); background: var(--glass); pointer-events: none; }
+/* 变了的数字旁边挂 +N */
+#ui .changed { position: relative; overflow: visible; outline: 1px solid var(--gold-line); }
+#ui .g.changed { outline-offset: 3px; border-radius: 4px; }
+#ui .delta { position: absolute; right: 4px; top: -9px; padding: 0 6px; border-radius: 8px; font: 700 11px/16px var(--font); background: var(--surface); border: 1px solid currentColor; color: var(--ink-1); pointer-events: none; }
+#ui .g .delta { top: 0; right: 28px; }          /* 盖在进度条上，别挡住数字 */
+#ui .delta.good { color: var(--good); }
+#ui .delta.bad { color: var(--bad); }
+@media (prefers-reduced-motion: no-preference) {
+  #ui .impact { animation: hud-enter .25s ease-out both; }
+  #ui .delta { animation: delta-in .5s cubic-bezier(.2, 1.6, .4, 1) both; }
+  @keyframes delta-in { from { transform: translateY(10px) scale(.4); opacity: 0; } }
+}

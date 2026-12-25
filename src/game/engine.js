@@ -417,6 +417,14 @@ function diff(S, a, b) {
   });
   return out;
 }
+// 界面用：存一份各项数值；拿两份比出变化，带上改前、改后各是多少
+export const statSnap = snap;
+export const statDiff = (S, a, b) => diff(S, a, b).map(c => {
+  const i = SNAP.findIndex(r => r[0] === c.k), f = SNAP[i][4];
+  const show = v => (f === 'money' ? money(S, v) : f === 'users' ? v : f === 'pct' ? v.toFixed(0) + '%' : f === 'f1' ? v.toFixed(1) : Math.round(v));
+  const from = show(a[i]), to = show(b[i]);
+  return { ...c, from, to, v: f ? c.v : (to > from ? '+' : '') + (to - from) };       // 整数类的：前后和差值按同一次取整算，免得「18 → 16」旁边写着 -3
+}).filter(c => c.from !== c.to);
 // 执行一段会改状态的逻辑，并算出「变化小标签」
 export function measure(S, fn) {
   const before = snap(S), res = fn() || {};
@@ -500,6 +508,19 @@ function growUsers(S) {
   const seed = (P['users.seed0'] + S.hype / P['users.seedHype'] + O / P['users.seedOps'] + S.quality / P['users.seedQ']) * gm * (P['users.seedT0'] + S.t / P['users.seedTMonths']) * (1 - S.outage);
   S.users = Math.max(0, S.users * (1 + attract * gm * room * (1 - S.outage) - churn) + seed * room);
   S.fake *= P['users.fakeDecay'];
+}
+
+// 照现在的样子过一个月会怎样（只看，不改状态，也不碰随机数）：界面拿操作前后的两份一比，就能说清「这一下带来了什么」
+export function forecast(S) {
+  const probe = { ...S }, train = S.ownModel && S.furnace?.on ? Math.max(0, S.gpu + brainGpu(S) - inferNeed(S)) * researchEff(S) * DATA_SOURCES[S.furnace.data].mult : 0;
+  const need = inferNeed(S), have = S.gpu + brainGpu(S);
+  probe.outage = need > have ? 1 - have / need : 0;
+  growUsers(probe);
+  return {
+    grow: probe.users - S.users, rev: revenue(S).total, cost: costs(S).total, runway: runway(S), val: valuation(S),
+    polish: power(S, 'eng') * P['quality.engK'] * mod(S, 'devMult') * Math.max(0, 1 - S.quality / qCeil(S)) - P['quality.decay'],
+    train: capOf(baseE(S.t) + S.E + train) - myCap(S), outage: probe.outage,
+  };
 }
 
 function pickRandomEvent(S) {

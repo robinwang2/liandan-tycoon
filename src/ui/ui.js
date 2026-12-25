@@ -21,7 +21,8 @@ import * as IDEO from '../game/ideology.js';
 import { LOGOS, BRAND_COLORS, logoSVG, logoDataURL } from './logos.js';
 import { artURL, ENDING_ART } from './art.js';
 import { avatarSVG } from './avatar.js';
-import { advanceTutorial, currentTip, dismissTip, isOpen, actOpen, ltabOpen, rtabOpen, gaugeOpen, chipOpen, rightOpen } from './tutorial.js';
+import { look, nextRows, statRows, people, preview } from './impact.js';
+import { advanceTutorial, currentTip, dismissTip, learn, afterText, isOpen, actOpen, ltabOpen, rtabOpen, gaugeOpen, chipOpen, rightOpen } from './tutorial.js';
 import { icon } from './icons.js';
 import { playThemeFx, stopThemeFx } from './themefx.js';
 import { createAudio } from '../audio/audio.js';
@@ -147,7 +148,7 @@ function metaScreen() {
 }
 
 // ───────── 经营主界面 ─────────
-const chip = (ic, label, val, sub, cls = '') => `<div class="chip ${cls}"><span class="ci">${ic}</span><div><b><label>${label}</label>${val}</b><small>${sub}</small></div></div>`;
+const chip = (ic, label, val, sub, cls = '', k = '') => `<div class="chip ${cls}" data-k="${k}"><span class="ci">${ic}</span><div><b><label>${label}</label>${val}</b><small>${sub}</small></div></div>`;
 function personPicture(id,role,size,style='avatar') {
   const image=office?.portrait?.(id,role);
   return image ? `<img class="${style}" width="${size}" height="${size}" src="${image}" alt="">` : avatarSVG(id,role,size);
@@ -156,11 +157,11 @@ const skillDots = n => `<span class="dots">${'<i class="on"></i>'.repeat(n)}${'<
 function topbar() {
   const net = G.revenue(S).total - G.costs(S).total, rw = G.runway(S), apm = Math.max(G.apMax(S), S.ap);
   return `<header class="top panel"><div class="brand"><span class="logo" data-a="menu" title="${uh('ui.top.menu')}">${brandLogo(S.co, 36)}</span><div><b>${esc(playerName(S, 'coName'))}</b><span class="stage">${STAGES[S.stage].name}</span><br><small>${uh('ui.top.when', { 日期: G.dateStr(Math.min(S.t, MONTHS)), 月: Math.min(S.t, MONTHS), 总: MONTHS, 地区: REGIONS[S.co.region].name, 办公室: (getLang() === 'en' ? ' · ' : '') + officeName(S) })}</small></div></div>
-  <div class="chips">${chip(icon('cash', 20), uh('ui.top.cash'), G.money(S, S.cash), uh('ui.top.net', { 净: G.money(S, net, true), 续航: rw >= 99 ? uh('ui.top.profit') : uh('ui.top.runway', { 月数: rw < 1 ? uh('ui.top.runway.lt1') : Math.floor(rw) }) }), net < 0 && rw < P['advice.cash.runway'] ? 'bad' : net >= 0 ? 'good' : '')}
-  ${chipOpen(S, 'val') ? chip(icon('valuation', 20), uh('ui.top.val'), G.money(S, G.valuation(S)), uh('ui.top.perf', { 业绩: G.perf(S).toFixed(2) })) : ''}
-  ${!chipOpen(S, 'users') ? '' : chip(icon('users', 20), uh('ui.top.users'), G.fmtUsers(S.users + S.fake), S.fake > 0.5 ? uh('ui.top.fake', { 假用户: G.fmtUsers(S.fake) }) : uh('ui.top.share', { 份额: (S.users / G.market(S) * 100).toFixed(1) }))}
-  ${!chipOpen(S, 'rank') ? '' : S.model ? chip(icon('trophy', 20), uh('ui.top.rank'), uh('ui.top.rankN', { 名次: G.rank(S) }), uh('ui.top.bench', { 模型: esc(playerModel(S)), 跑分: S.model.bench.toFixed(1) })) : chip(icon('flask', 20), uh('ui.top.model'), uh('ui.top.wrapper'), uh('ui.top.api', { 上游: esc(G.rivalName(G.rivalOf(S, S.upstream))) }))}
-  ${!chipOpen(S, 'equity') ? '' : chip(icon('pie', 20), uh('ui.top.equity'), S.equity.toFixed(0) + '%', S.equity < P['coup.equity'] ? uh('ui.top.equity.warn') : uh('ui.top.equity.ok'), S.equity < P['ui.equityBad'] ? 'bad' : '')}</div>
+  <div class="chips">${chip(icon('cash', 20), uh('ui.top.cash'), G.money(S, S.cash), uh('ui.top.net', { 净: G.money(S, net, true), 续航: rw >= 99 ? uh('ui.top.profit') : uh('ui.top.runway', { 月数: rw < 1 ? uh('ui.top.runway.lt1') : Math.floor(rw) }) }), net < 0 && rw < P['advice.cash.runway'] ? 'bad' : net >= 0 ? 'good' : '', 'cash')}
+  ${chipOpen(S, 'val') ? chip(icon('valuation', 20), uh('ui.top.val'), G.money(S, G.valuation(S)), uh('ui.top.perf', { 业绩: G.perf(S).toFixed(2) }), '', 'val') : ''}
+  ${!chipOpen(S, 'users') ? '' : chip(icon('users', 20), uh('ui.top.users'), G.fmtUsers(S.users + S.fake), S.fake > 0.5 ? uh('ui.top.fake', { 假用户: G.fmtUsers(S.fake) }) : uh('ui.top.share', { 份额: (S.users / G.market(S) * 100).toFixed(1) }), '', 'users')}
+  ${!chipOpen(S, 'rank') ? '' : S.model ? chip(icon('trophy', 20), uh('ui.top.rank'), uh('ui.top.rankN', { 名次: G.rank(S) }), uh('ui.top.bench', { 模型: esc(playerModel(S)), 跑分: S.model.bench.toFixed(1) }), '', 'bench') : chip(icon('flask', 20), uh('ui.top.model'), uh('ui.top.wrapper'), uh('ui.top.api', { 上游: esc(G.rivalName(G.rivalOf(S, S.upstream))) }))}
+  ${!chipOpen(S, 'equity') ? '' : chip(icon('pie', 20), uh('ui.top.equity'), S.equity.toFixed(0) + '%', S.equity < P['coup.equity'] ? uh('ui.top.equity.warn') : uh('ui.top.equity.ok'), S.equity < P['ui.equityBad'] ? 'bad' : '', 'equity')}</div>
   <div class="turn">${langButton()}<div class="ap" title="${uh('ui.top.ap')}">${'<i class="on"></i>'.repeat(Math.max(0, S.ap))}${'<i></i>'.repeat(Math.max(0, apm - S.ap))}</div><button class="btn icon" data-a="settings" title="${uh('ui.title.settings')}">${icon('settings', 18)}</button><button class="btn big next" data-a="next">${uh('ui.top.next')} ${icon('next', 18)}</button></div></header>`;
 }
 function actCard(a) {
@@ -572,7 +573,7 @@ function rightPanel() {
   if (!rightOpen(S)) return '';                                             // 教学第一个月：右边先不出现
   const tabs = rightTabs().filter(([id]) => rtabOpen(S, id));
   if (!tabs.some(([id]) => id === V.rtab)) V.rtab = tabs[0]?.[0] || 'team';
-  const g = (id, ic, name, v, color, tip) => !gaugeOpen(S, id) ? '' : `<div class="g" title="${tip}"><span>${ic} ${name}</span><div class="bar"><i style="width:${Math.round(v)}%;background:${color}"></i></div><b>${Math.round(v)}</b></div>`;
+  const g = (id, ic, name, v, color, tip) => !gaugeOpen(S, id) ? '' : `<div class="g" data-k="${id}" title="${tip}"><span>${ic} ${name}</span><div class="bar"><i style="width:${Math.round(v)}%;background:${color}"></i></div><b>${Math.round(v)}</b></div>`;
   const badge = id => (id === 'safe' && S.dirt.length ? ` ${S.dirt.length}` : id === 'chain' && S.projects.length ? ` ${S.projects.length}` : '');
   return `<aside class="right panel"><div class="gauges">${g('hype', icon('flame', 14), uh('ui.gauge.hype'), S.hype, '#ff6b4a', uh('ui.gauge.hype.tip'))}${g('rep', icon('star', 14), uh('ui.gauge.rep'), S.rep, '#e0a100', uh('ui.gauge.rep.tip'))}${g('morale', icon('smile', 14), uh('ui.gauge.morale'), S.morale, '#2ec4a6', uh('ui.gauge.morale.tip'))}${g('reg', icon('bank', 14), uh('ui.gauge.reg'), S.reg, '#3a4460', uh('ui.gauge.reg.tip', { 过高: P['reg.high'] }))}${g('bubble', icon('bubble', 14), uh('ui.gauge.bubble'), S.bubble, '#7b5cff', uh('ui.gauge.bubble.tip'))}${g('dirt', icon('bomb', 14), uh('ui.gauge.dirt'), Math.min(100, G.dirtTotal(S)), '#111', uh('ui.gauge.dirt.tip'))}</div>
   <nav class="tabs">${tabs.map(([id, ic, n]) => `<button class="tab ${V.rtab === id ? 'on' : ''}" data-a="rtab:${id}">${ic}<span>${n}${badge(id)}</span></button>`).join('')}</nav><div class="scroll" data-sc="r-${V.rtab}">${rightBody()}</div></aside>`;
@@ -584,12 +585,12 @@ function bottom() {
     // 模型达标时点这里发布，集群空闲时点这里租卡
     const rel = actOpen(S, 'release') && !A.actionState(S, A.ACT.release).why, cold = gain <= 0 && ltabOpen(S, 'ops');
     const link = rel ? ` data-a="act:release" title="${uh('ui.w.release.tip')}"` : cold ? ` data-a="ltab:ops" title="${uh('ui.w.cold.tip')}"` : '';
-    items.push(`<div class="w furnace ${gain > 0 ? 'on' : ''}${rel ? ' ready' : ''}"${link}><span class="big">${gain > 0 ? '🖥️' : '⏸'}</span><div><b>${uh('ui.w.furnace', { 火候: cur.toFixed(1) })}</b> <small>${rel ? uh('ui.w.ready') : gain > 0 ? uh('ui.w.gain', { 涨: (nxt - cur).toFixed(2) }) : uh('ui.w.cold')}</small><br><small>${uh('ui.w.stats', { 现役: S.model ? S.model.cap.toFixed(1) : '—', 榜首: Math.max(...S.rivals.map(r => r.bench)).toFixed(1), 数据: DATA_SOURCES[S.furnace?.data || 'open'].name })}</small></div></div>`);
+    items.push(`<div data-k="tech" class="w furnace ${gain > 0 ? 'on' : ''}${rel ? ' ready' : ''}"${link}><span class="big">${gain > 0 ? '🖥️' : '⏸'}</span><div><b>${uh('ui.w.furnace', { 火候: cur.toFixed(1) })}</b> <small>${rel ? uh('ui.w.ready') : gain > 0 ? uh('ui.w.gain', { 涨: (nxt - cur).toFixed(2) }) : uh('ui.w.cold')}</small><br><small>${uh('ui.w.stats', { 现役: S.model ? S.model.cap.toFixed(1) : '—', 榜首: Math.max(...S.rivals.map(r => r.bench)).toFixed(1), 数据: DATA_SOURCES[S.furnace?.data || 'open'].name })}</small></div></div>`);
   }
-  if (isOpen(S, 'product')) {                                                // 研发空着：点一下直接开下一个功能冲刺
+  {                                                                          // 体验从第一个月就摆出来（第一课改的就是它）；研发空着：点一下直接开下一个功能冲刺
     const idle = !S.sprint && actOpen(S, 'sprint') && !A.ACT.sprint.block(S), now = idle && S.ap >= A.ACT.sprint.ap;
     const link = idle ? ` data-a="${now ? 'act:sprint' : 'ltab:rd'}" title="${now ? uh('ui.w.sprint.tip') : uh('ui.w.noAp.tip')}"` : '';
-    items.push(`<div class="w${idle ? ' ready' : ''}"${link}><span class="big">${TRACKS[S.co.track].icon}</span><div><b>${uh('ui.w.product', { 赛道: TRACKS[S.co.track].name, 体验: S.quality.toFixed(0) })}</b><br><small>${S.sprint ? uh('ui.w.dev', { 功能: FEAT[S.sprint.id].name, 进度: Math.round(S.sprint.done / S.sprint.need * 100) }) : idle ? (now ? uh('ui.w.idle') : uh('ui.w.idleLater')) : uh('ui.w.allDone')}</small></div></div>`);
+    items.push(`<div data-k="quality" class="w${idle ? ' ready' : ''}"${link}><span class="big">${TRACKS[S.co.track].icon}</span><div><b>${uh('ui.w.product', { 赛道: TRACKS[S.co.track].name, 体验: S.quality.toFixed(0) })}</b><br><small>${S.sprint ? uh('ui.w.dev', { 功能: FEAT[S.sprint.id].name, 进度: Math.round(S.sprint.done / S.sprint.need * 100) }) : idle ? (now ? uh('ui.w.idle') : uh('ui.w.idleLater')) : actOpen(S, 'sprint') ? uh('ui.w.allDone') : uh('impact.why.quality')}</small></div></div>`);
   }
   if (S.projects.length) { const p = S.projects[0]; items.push(`<div class="w" data-a="rtab:chain" style="cursor:pointer"><span class="big">📌</span><div><b>${uh('ui.w.proj', { 个数: S.projects.length })}</b><br><small>${esc(tr(p.name))} ${Math.round(pct(p.done, p.need))}%</small></div></div>`); }
   return `<footer class="bottom"><div class="widgets">${items.join('')}</div><div class="ticker panel">${[V.actionLine?.month === S.t && V.actionLine.text, ...S.log.slice(0, 3).map(l => rivalLogText(S, l))].filter(Boolean).slice(0, 3).map(text => `<span>${esc(text)}</span>`).join('')}</div></footer>`;
@@ -597,8 +598,91 @@ function bottom() {
 const chipsHTML = cs => (cs || []).map(c => `<span class="chg ${c.good == null ? '' : c.good ? 'good' : 'bad'}">${esc(c.name)} ${esc(c.v)}</span>`).join('');
 function toastHTML() {
   const t = V.toast;
-  if (t?.compact) return t.chips?.length ? `<div class="toast change-notice panel" role="status">${chipsHTML(t.chips)}</div>` : '';
+  if (t?.compact) {
+    const next = t.looks ? nextHTML(t.looks) : '';
+    return t.chips?.length || next ? `<div class="toast change-notice ${t.looks ? 'low' : ''} panel" role="status">${chipsHTML(t.chips)}${next}</div>` : '';
+  }
   return t ? `<div class="toast panel" data-a="toast">${t.ok != null ? `<span class="${t.ok ? 'ok' : 'no'}">${t.ok ? uh('ui.toast.ok') : uh('ui.toast.fail')}　</span>` : ''}${nl(t.text)}<div>${chipsHTML(t.chips)}</div></div>` : '';
+}
+// ───────── 操作的即时结果 ─────────
+const flow = r => `<span class="flow ${r.good == null ? '' : r.good ? 'good' : 'bad'}"><s>${esc(r.from)}</s> → <b>${esc(r.to)}</b></span>`;
+const nextHTML = ({ a, b }) => {
+  const rows = nextRows(S, a, b);
+  return rows.length ? `<div class="after"><small>${uh('impact.next')}</small>${rows.map(r => `<span>${esc(r.name)} ${flow(r)}</span>`).join('')}</div>` : '';
+};
+const teaching = () => !!(S?.tut?.on);
+// 点之前先看：这个按钮点下去会怎样。悬停时冒在旁边，教学里直接写在老周那句话下面
+const gpuStep = () => Math.max(P['ui.gpuStepMin'], Math.round(G.quota(S) * P['ui.gpuStep']));
+const gpuTo = k => (k === 'max' ? G.quota(S) : k === 'min' ? 0 : S.gpu + (k === '+' ? gpuStep() : -gpuStep()));
+function foresee(target) {
+  const [cmd, x, y] = target.split(':');
+  const act = { act: s => (A.ACT[x].check ? null : A.perform(s, x)), hire: s => A.hire(s, x), gpu: s => { A.setGpu(s, gpuTo(x)); return {}; }, pol: s => { A.setPolicy(s, x, y); return {}; } }[cmd];
+  const p = act && x && preview(S, act);
+  if (!p) return '';
+  const rows = [...statRows(S, p.a, p.b).filter(taught).filter(c => c.k !== 'cash' && c.k !== 'staff'), ...nextRows(S, p.a, p.b)];
+  return rows.length ? `<div class="after"><small>${uh('impact.if')}</small>${rows.map(r => `<span>${esc(r.name)} ${flow(r)}</span>`).join('')}</div>` : '';
+}
+function showForesee(el) {
+  ui.querySelector('.foresee')?.remove();
+  if (!el || V.screen !== 'play' || V.dlg || V.wait || V.pop || V.settings || V.slots || !S || S.over) return;
+  if (cardNow() === 'tip' && currentTip(S).hl === el.dataset.a) return;                 // 老周那句话下面已经写着了
+  const html = foresee(el.dataset.a), z = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--z')) || 1, panel = el.closest('.left');
+  if (!html || !panel) return;
+  const r = el.getBoundingClientRect(), below = ui.querySelector('.focus-stack')?.getBoundingClientRect().bottom || 0;       // 别盖住中间的卡片
+  const x = Math.round((panel.getBoundingClientRect().right + 12) / z);
+  ui.insertAdjacentHTML('beforeend', `<div class="foresee panel" style="left:${x}px;top:${Math.round(G.clamp(Math.max(r.top, below + 8) / z, 92, innerHeight / z - 150))}px">${html}</div>`);
+}
+// 教学期间的一张结果卡：改了什么（前 → 后）、这个数有什么用、下个月会怎样、老周的点评。留到玩家点「知道了」为止
+function impactHTML() {
+  const c = V.impact, rows = statRows(S, c.a, c.b).filter(taught), said = afterText(S, c.lesson), note = c.note?.();
+  return `<section class="impact panel" role="status"><h3>${uh('impact.h', { 行动: esc(c.name()) })}</h3>
+    ${rows.map(r => `<div class="ir"><b>${esc(r.name)}</b>${flow(r)}<small>${esc(r.why)}</small></div>`).join('')}
+    ${note ? `<p>${esc(note)}</p>` : ''}${nextHTML(c)}
+    <footer>${said ? `<span class="tface">${uh('ui.tutor.face')}</span><p>${esc(said)}</p>` : '<p></p>'}<button class="btn go sm" data-a="card">${uh('ui.tutor.ok')}</button></footer></section>`;
+}
+// 教学期间每个月结束后的回顾：钱、用户、体验各变成多少，其中多少是这个月的操作换来的
+function recapHTML() {
+  const r = V.recap, cs = r.cs, rows = statRows(S, r.a, r.b).filter(c => RECAP.includes(c.k) && taught(c)).sort((x, y) => RECAP.indexOf(x.k) - RECAP.indexOf(y.k));
+  const top = ['salary', 'rent', 'gpu', 'api', 'misc'].sort((x, y) => cs[y] - cs[x])[0], NAME = { salary: 'ui.fin.salary', rent: 'ui.fin.rent', gpu: 'ui.fin.gpu', api: 'ui.fin.upstream', misc: 'ui.fin.misc' };
+  const why = c => (c.k === 'cash' ? uh('recap.cash', { 收入: G.money(S, r.rev), 支出: G.money(S, r.cost), 大头: uh(NAME[top]), 金额: G.money(S, cs[top]) })
+    : c.k === 'users' && r.mine > 0.005 ? uh('recap.mine', { 人数: people(r.mine) })
+    : c.k === 'hype' && !c.good ? uh('recap.hype') : esc(c.why));
+  return `<section class="impact recap panel" role="status"><h3>${uh('recap.h', { 日期: G.dateStr(r.t) })}</h3>
+    ${rows.map(c => `<div class="ir"><b>${esc(c.name)}</b>${flow(c)}<small>${why(c)}</small></div>`).join('')}
+    ${r.feat ? `<p>${uh('ui.month.feat', { 图标: r.feat.icon, 功能: r.feat.name })}</p>` : ''}
+    <footer><p></p><button class="btn go sm" data-a="card">${uh('recap.go')}</button></footer></section>`;
+}
+// 还没教到的数先不提
+const taught = c => (!GAUGES.has(c.k) || gaugeOpen(S, c.k)) && (c.k !== 'tech' || isOpen(S, 'model'));
+const RECAP = ['users', 'cash', 'quality', 'tech', 'hype', 'rep', 'morale'], GAUGES = new Set(['hype', 'rep', 'morale', 'reg', 'bubble', 'dirt']);
+// 一次只摆一张卡：上月回顾 → 刚才那一下的结果 → 老周的下一课 → 本月要事
+const cardNow = () => (!teaching() || V.dlg || V.wait ? null : V.recap ? 'recap' : V.impact ? 'impact' : currentTip(S) ? 'tip' : null);
+function stackHTML() {
+  const card = cardNow();
+  return card === 'recap' ? recapHTML() : card === 'impact' ? impactHTML() : card === 'tip' ? tutorHTML() : tutorHTML() + alertsHTML();
+}
+// 顶栏、仪表、底栏上变了的数字旁边挂一个 +N，告诉玩家往哪看
+function markChanges() {
+  const card = cardNow(), c = card === 'recap' ? V.recap : card === 'impact' ? V.impact : null;
+  if (!c) return;
+  for (const r of G.statDiff(S, c.a.stats, c.b.stats)) {
+    const el = ui.querySelector(`[data-k="${r.k}"]`);
+    if (el) { el.classList.add('changed'); el.insertAdjacentHTML('beforeend', `<i class="delta ${r.good == null ? '' : r.good ? 'good' : 'bad'}">${esc(r.v)}</i>`); }
+  }
+}
+// 玩家的操作有了结果。target 是这个操作的 data-a；教学里出结果卡，平时出一条短提示
+function showImpact(target, a, name, { result = {}, note, silent, b = look(S) } = {}) {
+  const lesson = result.ok === false || result.err ? null : learn(S, target), mine = V.mine?.t === S.t ? V.mine : (V.mine = { t: S.t, users: 0 });
+  mine.users += b.users - a.users + b.next.grow - a.next.grow;
+  V.recap = null;
+  if (S.tut?.on) {
+    // 连着点几下租卡：还是同一张卡，从第一下之前算起
+    const prev = V.impact?.t === S.t && V.impact.target === target ? V.impact : null;
+    V.impact = { t: S.t, target, a: prev && target.startsWith('gpu') ? prev.a : a, b, name, note, lesson: lesson || (prev?.lesson ?? null) };
+    const c = V.impact;                                                       // 加了又退回原样：没什么可说的，收起来
+    if (!c.lesson && !note && !statRows(S, c.a, b).some(taught) && !nextRows(S, c.a, b).length) V.impact = null;
+    clearTimeout(toastTimer); V.toast = null;
+  } else if (!silent) toast({ chips: G.statDiff(S, a.stats, b.stats), looks: { a, b }, compact: true });
 }
 // P 社式事件窗：顶部插画 + 正文 + 选项（悬停看效果）
 const tipLines = ls => ls.map(([t, good]) => `<span class="${good == null ? '' : good ? 'good' : 'bad'}">${esc(t)}</span>`).join('');
@@ -617,7 +701,7 @@ function modal() {
   const head = bar + (img ? `<div class="pdx-art" style="background-image:url('${img}')">${d.portrait ? personPicture(d.portrait, 'biz', 118, 'art') : ''}${ttl}</div>` : ttl) + ideoStrip(d);
   if (V.res) {
     const fx = (result.chips || []).map(c => `<span class="fxl ${c.good == null ? '' : c.good ? 'good' : 'bad'}">${esc(c.name)} ${esc(c.v)}</span>`).join('');
-    return `<div class="veil"><div class="pdx">${head}<div class="pdx-text">${V.res.ok != null ? `<span class="stamp ${V.res.ok ? 'ok' : 'no'}">${V.res.ok ? uh('ui.ok') : uh('ui.fail')}</span>` : ''}${nl(result.text)}</div>${fx ? `<div class="pdx-fx">${fx}</div>` : ''}<div class="pdx-opts"><button class="opt go" data-a="res">${uh('ui.dlg.continue')}</button></div></div></div>`;
+    return `<div class="veil"><div class="pdx">${head}<div class="pdx-text">${V.res.ok != null ? `<span class="stamp ${V.res.ok ? 'ok' : 'no'}">${V.res.ok ? uh('ui.ok') : uh('ui.fail')}</span>` : ''}${nl(result.text)}</div>${fx ? `<div class="pdx-fx">${fx}</div>` : ''}${V.resLooks ? nextHTML(V.resLooks) : ''}<div class="pdx-opts"><button class="opt go" data-a="res">${uh('ui.dlg.continue')}</button></div></div></div>`;
   }
   const opts = d.options.map((o, i) => (d.kind === 'cards'
     ? `<button class="pcard r${o.card.r || 1}" data-a="dlg:${i}"><span class="pi">${o.card.icon}</span><b>${esc(o.card.name)}</b><small>${nl(o.card.desc)}</small></button>`
@@ -733,7 +817,7 @@ function sceneAudio() {
 // 学长老周的教学卡片：当前这一步讲什么
 function tutorHTML() {
   const tip = S && !S.over && !V.dlg && !V.wait ? currentTip(S) : null;
-  return tip ? `<div class="tutor panel"><span class="tface">${uh('ui.tutor.face')}</span><div><b>${uh('ui.tutor.h', { 标题: tip.title })}</b><p>${esc(tip.text)}</p></div><button class="btn sm" data-a="tip">${uh('ui.tutor.ok')}</button></div>` : '';
+  return tip ? `<div class="tutor panel"><span class="tface">${uh('ui.tutor.face')}</span><div><b>${uh('ui.tutor.h', { 标题: tip.title })}</b><p>${esc(tip.text)}</p>${tip.hl ? foresee(tip.hl) : ''}</div><button class="btn sm" data-a="tip">${uh('ui.tutor.ok')}</button></div>` : '';
 }
 const focusVisible = () => S && !S.over && (S.tut?.on || !V.hintsOff);
 function hintsNow() {
@@ -796,7 +880,7 @@ function render() {
     advanceTutorial(S);
     if (S.tut?.focusPrompt && !V.dlg && !V.wait && !V.res) return reminderPrompt();
     const tip = currentTip(S);
-    if (tip && tip.key !== V.tipKey) { V.tipKey = tip.key; if (tip.go?.ltab) V.ltab = tip.go.ltab; if (tip.go?.rtab) V.rtab = tip.go.rtab; }
+    if (tip && cardNow() === 'tip' && tip.key !== V.tipKey) { V.tipKey = tip.key; if (tip.go?.ltab) V.ltab = tip.go.ltab; if (tip.go?.rtab) V.rtab = tip.go.rtab; }
   }
   V.hints = V.screen === 'play' ? hintsNow() : [];
   V.recActs = new Set(V.hints.filter(h => h.act && !h.later).map(h => h.act));
@@ -817,7 +901,7 @@ function render() {
   V.crisis = lv;
   ui.innerHTML = richMarks(V.screen === 'title' ? title() : V.screen === 'wizard' ? wizard() : V.screen === 'meta' ? metaScreen()
     : V.screen === 'settlementError' ? `<section class="endc panel"><h1>${esc(ENDINGS[S.over.id].name)}</h1><p>${esc(V.settlementError)}</p><button class="btn" data-a="retryEnding">${uh('ui.dlg.continue')}</button></section>`
-    : V.screen === 'play' ? topbar() + emblemHTML() + leftPanel() + rightPanel() + bottom() + liftHTML() + '<div class="focus-stack">' + tutorHTML() + alertsHTML() + '</div>' + toastHTML() + popHTML() + modal() + diplomacyModalHTML()
+    : V.screen === 'play' ? topbar() + emblemHTML() + leftPanel() + rightPanel() + bottom() + liftHTML() + '<div class="focus-stack">' + stackHTML() + '</div>' + toastHTML() + popHTML() + modal() + diplomacyModalHTML()
       : topbar() + '<div class="dim"></div>' + (V.screen === 'prelude' ? endingPrelude() : endScreen()));
   if (V.autoProblem && V.screen === 'play') ui.insertAdjacentHTML('beforeend',`<small class="slot-warning">${uh('slots.protected')}</small>`);
   if (['play','end','prelude'].includes(V.screen) && !V.settings)
@@ -826,8 +910,11 @@ function render() {
   if (V.fps && V.screen === 'play') ui.insertAdjacentHTML('beforeend', `<div class="fps">${fpsText()}</div>`);
   audio.setMusic(moodOf());
   for (const [k, v] of keep) { const e = ui.querySelector(`[data-sc="${k}"]`); if (e) e.scrollTop = v; }
-  const hl = V.screen === 'play' && S && !V.dlg ? currentTip(S)?.hl : null;
-  if (hl) ui.querySelector(`[data-a="${hl}"]`)?.classList.add('hl');
+  if (V.screen === 'play' && S && !S.over && teaching() && !V.dlg) {
+    const card = cardNow(), hl = card === 'tip' ? currentTip(S).hl : !card && !V.hints.length ? 'next' : null;     // 手头没事了：指一指「下个月」
+    if (hl) ui.querySelector(hl.endsWith(':') ? `[data-a^="${hl}"]:not([disabled])` : `[data-a="${hl}"]`)?.classList.add('hl');
+    markChanges();
+  }
   if (V.flash && V.screen === 'play' && performance.now() < V.flash.until) {     // 行动提示点过来的：闪几下，必要时滚到看得见
     const el = ui.querySelector(`[data-a="${V.flash.sel}"]`);
     if (el) { el.classList.add('hl'); if (V.flash.scroll) { V.flash.scroll = false; el.scrollIntoView({ block: 'nearest' }); } }
@@ -915,19 +1002,20 @@ function liftLoop() {
   };
   liftRaf = requestAnimationFrame(tick);
 }
-function actionFeedback(result) {
+function actionFeedback(result, target, a, name, note) {
   V.actionLine = { month: S.t, text: result.text || result.err || '' };
-  toast({ ...result, compact: true });
+  if (a && !result.err) showImpact(target, a, name, { result, note });
+  else toast({ ...result, compact: true });
 }
 function toast(t) {
-  if (!t || (!t.text && !(t.chips || []).length)) return;
+  if (!t || (!t.text && !(t.chips || []).length && !t.looks)) return;
   V.toast = t; clearTimeout(toastTimer); if (t.ok == null) sfx('toast');
-  toastTimer = setTimeout(() => { V.toast = null; ui.querySelector('.toast')?.remove(); }, t.compact ? 2500 : 5200);
+  toastTimer = setTimeout(() => { V.toast = null; ui.querySelector('.toast')?.remove(); }, t.looks ? 4500 : t.compact ? 2500 : 5200);
 }
 
 // ───────── 流程 ─────────
 function openDialog(d) {
-  V.res = null;
+  V.res = V.resLooks = null;
   const snd = d.kind === 'cards' ? 'card' : 'open';
   if (d.delay) { const owner = S; V.dlg = null; V.wait = true; render(); setTimeout(() => { if (owner !== S) return; V.wait = false; V.dlg = d; sfx(snd); render(); }, d.delay); }
   else { V.dlg = d; sfx(snd); render(); }
@@ -942,7 +1030,8 @@ function pump() {
   const d = V.dialogView ? V.dialogView.original : G.nextDialog(S);
   playFx();
   if (d) return openDialog(d);
-  V.dlg = null; V.res = null;
+  V.dlg = null; V.res = V.resLooks = null;
+  if (V.pending?.done) { const p = V.pending; V.pending = null; showImpact(p.target, p.a, p.name, { result: p.result, note: p.note, b: p.b, silent: true }); }
   saveAuto();
   render();
 }
@@ -963,12 +1052,16 @@ async function enterEnding() {
 function localDialog(title, text, icon, options, closable = true) { V.res = null; V.dlg = { kind: 'event', cat: 'sys', icon, title, text, options, closable, local: true }; render(); }
 function nextMonth() {
   sfx('turn');
+  const a = look(S), lesson = S.tut?.on, mine = V.mine?.t === S.t ? V.mine.users : 0;
+  V.impact = V.recap = V.pending = null;
   G.endMonth(S);
   const feat = S.featDone?.t === S.t - 1 ? FEAT[S.featDone.id] : null;
-  if (!S.over) toast({ text: ut('ui.month.toast', { 日期: G.dateStr(S.t - 1), 收入: G.money(S, S.last.rev), 支出: G.money(S, S.last.cost), 净: G.money(S, S.last.net, true) }) + (feat ? '\n' + ut('ui.month.feat', { 图标: feat.icon, 功能: feat.name }) : '') });
+  if (lesson && !S.over) V.recap = { t: S.t - 1, a, b: look(S), mine, feat, rev: S.last.rev, cost: S.last.cost, cs: S.last.cs };
+  else if (!S.over) toast({ text: ut('ui.month.toast', { 日期: G.dateStr(S.t - 1), 收入: G.money(S, S.last.rev), 支出: G.money(S, S.last.cost), 净: G.money(S, S.last.net, true) }) + (feat ? '\n' + ut('ui.month.feat', { 图标: feat.icon, 功能: feat.name }) : '') });
+  if (V.recap) { playFx(); saveAuto(); return render(); }                       // 先看上个月的结果，点「继续」再放这个月的事件
   pump();
 }
-const resetView = () => { V.actionLine = null; V.focusAction = null; sceneSession++; previewRacks = null; V.theme = undefined; V.crisis = 0; V.summary = null; V.toast = null; V.pop = null; V.dip = null; V.tipKey = null; V.hintSeen = {}; V.floorLv = null; V.hintsReady = false; V.flash = null; };
+const resetView = () => { V.impact = V.recap = V.pending = V.mine = V.resLooks = null; V.actionLine = null; V.focusAction = null; sceneSession++; previewRacks = null; V.theme = undefined; V.crisis = 0; V.summary = null; V.toast = null; V.pop = null; V.dip = null; V.tipKey = null; V.hintSeen = {}; V.floorLv = null; V.hintsReady = false; V.flash = null; };
 function saveAuto() { V.autoProblem = !G.saveGame(S); }
 function startGame(setup) { S = G.newGame(setup, meta); beginEndingJournal(S); saveAuto(); V.screen = 'play'; V.ltab = 'rd'; V.rtab = 'board'; resetView(); pump(); }
 
@@ -1073,6 +1166,7 @@ const CMD = {
     if (S.staff.some(e => e.uid === uid)) office?.play('say', { who: uid, text: rnd(lines('ui.say.staff')) });
     render();
   },
+  card() { if (V.recap) { V.recap = null; pump(); } else { V.impact = null; render(); } },
   tip() {
     const teaching = S.tut?.on;
     dismissTip(S);
@@ -1119,11 +1213,11 @@ const CMD = {
   fpscap(v) { office?.setFpsCap?.(v === 'auto' ? null : +v); render(); },
   act(id) {
     if (V.dlg || V.wait) return;
-    const ap = S.ap;
-    V.focusAction = null;
+    const ap = S.ap, a = look(S), name = () => A.actName(S, A.ACT[id]);
+    V.focusAction = V.pending = null;
     let r;
     const view = dialogView(S, state => { const action = A.perform(state, id); if (state === S) r = action; return action?.dialog; }, id);
-    if (r?.dialog) { V.dialogView = view; V.focusAction = id; }
+    if (r?.dialog) { V.dialogView = view; V.focusAction = id; V.pending = { target: 'act:' + id, a, name }; }
     if (S.ap < ap) finishFocus(S, 'act:' + id);
     if (!r) return;
     if (S.over) return pump();
@@ -1136,44 +1230,47 @@ const CMD = {
       V.dlg = { cat:'sys', title:A.actName(S,A.ACT[id]), icon:A.ACT[id].icon, options:[] };
       V.res = r; render(); return;
     }
-    actionFeedback(r); pump();
+    actionFeedback(r, 'act:' + id, a, name); pump();
   },
   push(uid) {
     if (V.dlg || V.wait) return;
-    const before = S.ap, result = G.pushProject(S, uid);
+    const before = S.ap, a = look(S), project = S.projects.find(p => p.uid === uid), result = G.pushProject(S, uid);
     if (!result) return;
     if (S.ap < before) finishFocus(S, 'push:' + uid);
     saveAuto();
-    actionFeedback(result);
+    actionFeedback(result, 'push:' + uid, a, () => tr(project.name), () => result.text);
     render();
   },
   hire(uid) {
     if (V.dlg || V.wait) return;
-    const result = A.hire(S, uid);
+    const a = look(S), result = A.hire(S, uid);
     if (!result) return;
     if (!result.err) finishFocus(S, 'hire:' + uid);
     saveAuto();
     sfx(result.err ? 'error' : 'hire');
-    actionFeedback(result);
+    const who = S.staff.find(e => e.uid === uid);
+    actionFeedback(result, 'hire:' + uid, a, () => ut('focus.hire', { 姓名: who.name }), () => G.staffImpact(S, who).lines[0]);
     render();
   },
   fire(uid) {
     if (V.dlg || V.wait) return;
     const e = S.staff.find(x => x.uid === uid);
     V.reopen = () => CMD.fire(uid);
-    if (e) localDialog(ut('ui.fire.title', { 名字: e.name }), ut('ui.fire.text', { 月数: P['fire.payMonths'], 金额: G.money(S, P['fire.payMonths'] * e.salary * G.mod(S, 'salaryMult')) }), ut('ui.fire.icon'), [{ label: ut('ui.fire.ok'), fn() { sfx('fire'); actionFeedback(A.fire(S, uid)); render(); } }, { label: ut('ui.fire.no'), fn() { render(); } }]);
+    if (e) localDialog(ut('ui.fire.title', { 名字: e.name }), ut('ui.fire.text', { 月数: P['fire.payMonths'], 金额: G.money(S, P['fire.payMonths'] * e.salary * G.mod(S, 'salaryMult')) }), ut('ui.fire.icon'), [{ label: ut('ui.fire.ok'), fn() { sfx('fire'); const a = look(S); actionFeedback(A.fire(S, uid), 'fire:' + uid, a, () => ut('impact.fire', { 名字: e.name })); render(); } }, { label: ut('ui.fire.no'), fn() { render(); } }]);
   },
   gpu(k) {
-    const q = G.quota(S), step = Math.max(P['ui.gpuStepMin'], Math.round(q * P['ui.gpuStep']));
-    const before = S.gpu;
-    A.setGpu(S, k === 'max' ? q : k === 'min' ? 0 : S.gpu + (k === '+' ? step : -step));
+    const before = S.gpu, a = look(S);
+    A.setGpu(S, gpuTo(k));
     if (S.gpu > before) finishFocus(S, 'gpu:+');
+    if (S.gpu !== before) showImpact('gpu:+', a, () => ut('impact.gpu', { 张数: S.gpu }));
     saveAuto();
     render();
   },
   pol(k, v) {
+    const a = look(S), same = String(S.policies[k]) === String(v);
     A.setPolicy(S, k, v);
     finishFocus(S, `pol:${k}:${v}`);
+    if (!same) showImpact(`pol:${k}`, a, () => POLICIES[k].name + ' · ' + POLICIES[k].opts[v].name);
     saveAuto();
     render();
   },
@@ -1192,9 +1289,9 @@ const CMD = {
   dlg(i) {
     const d = V.dlg;
     if (!d || V.res) return;
-    if (i === 'close') { if (d.closable) { V.dlg = null; V.focusAction = null; render(); } return; }
+    if (i === 'close') { if (d.closable) { V.dlg = null; V.focusAction = V.pending = null; render(); } return; }
     if (d.local) { V.dlg = null; return d.options[+i]?.fn(); }
-    const ap = S.ap;
+    const ap = S.ap, a = V.pending && !V.pending.done ? V.pending.a : look(S);
     const r = G.choose(S, d, +i);
     if (V.focusAction && S.ap < ap) finishFocus(S, 'act:' + V.focusAction);
     if (!r?.dialog) V.focusAction = null;
@@ -1205,11 +1302,17 @@ const CMD = {
     if (r.dialog) return openDialog(r.dialog);
     if (!r.text && !r.chips.length) return pump();
     if (r.ok != null) { sfx('stamp'); sfx(r.ok ? 'good' : 'bad'); }
-    V.res = r; render();
+    V.res = r; V.resLooks = { a, b: look(S) };
+    if (V.pending && !V.pending.done) {                                                         // 弹窗里选定的行动：关掉窗口以后，教学里再出结果卡
+      const sprint = S.sprint && V.pending.target === 'act:sprint' && S.sprint.id;
+      Object.assign(V.pending, { done: true, b: V.resLooks.b, result: { ok: r.ok }, note: sprint ? () => ut('impact.sprint', { 功能: FEAT[sprint].name, 说明: FEAT[sprint].desc, 月: Math.max(1, Math.ceil((S.sprint.need - S.sprint.done) / Math.max(0.1, G.power(S, 'eng') * G.mod(S, 'devMult')))) }) : null });
+    }
+    render();
   },
   res() { if (V.res) pump(); },
 };
 
+const EVENTS_FIRST = new Set(['act', 'hire', 'fire', 'push', 'gpu', 'pol', 'next', 'dipOpen', 'diplomacy']);
 export function boot(root, scene) {
   ui = root; office = scene;
   // 手机竖屏放不下这套界面：盖一层「请横过来」（只在竖屏窄屏时由 CSS 显示）
@@ -1246,6 +1349,7 @@ export function boot(root, scene) {
     if (!el || el.disabled) return;
     const [cmd, ...args] = el.dataset.a.split(':');
     if (V.pop && cmd !== 'who') V.pop = null;
+    if (V.recap && S?.q.length && EVENTS_FIRST.has(cmd)) return CMD.card();      // 回顾还开着、这个月的事件还没放：先放事件，再让玩家动手
     lastEl = el; const snd = CLICK_SND[cmd]; if (snd !== null) sfx(snd || 'click'); CMD[cmd]?.(...args);
   });
   // 点别处时收起员工气泡（只摘掉元素，不重绘，免得吃掉这次点击）
@@ -1263,6 +1367,7 @@ export function boot(root, scene) {
     if (V.settings) { if (e.key === 'Escape') CMD.settings('close'); return; }
     if (V.dip?.open) { if (e.key === 'Escape') CMD.dipClose(); return; }
     if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT' || V.screen !== 'play') return;
+    if (!V.dlg && (V.recap || V.impact) && cardNow() && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); return CMD.card(); }
     if (V.dlg) { if (V.res && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); CMD.res(); } else if (!V.res && /^[1-4]$/.test(e.key)) CMD.dlg(String(+e.key - 1)); else if (e.key === 'Escape') CMD.dlg('close'); }
     else if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); CMD.next(); }
     else if (plan() && ['ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Home'].includes(e.key)) {     // ↑↓ 换楼层，Home 看全楼
@@ -1274,10 +1379,12 @@ export function boot(root, scene) {
   // 声音要等玩家第一次点击或按键才能开（浏览器的规定）
   const unlock = () => audio.unlock();
   addEventListener('pointerdown', unlock, true); addEventListener('keydown', unlock, true);
-  let hoverEl = null;
+  let hoverEl = null, foreseeEl = null;
   ui.addEventListener('pointerover', e => {
     const el = e.target.closest?.('.opt, .act, .tab, .pcard, .dip-node, .dip-act-card .btn');
     if (el !== hoverEl) { hoverEl = el; if (el && !el.disabled) sfx('hover'); }
+    const can = e.target.closest?.('.act, [data-a^="hire:"], [data-a^="gpu:"], [data-a^="pol:"]');
+    if (can !== foreseeEl) { foreseeEl = can; showForesee(e.pointerType === 'touch' || can?.disabled ? null : can); }
     const node = e.target.closest?.('.dip-node');
     if (node) {
       const wrap = node.closest('.dip-graph-wrap'), id = node.dataset.node;
