@@ -56,7 +56,8 @@
 
 ## 对拍基线
 
-两份基线在云端用 Linux 版 Node 24.24 重录。`tools/parity/baseline.json` 144 局，JS 和 C# 全部一致。
-`tools/verify/baseline-768.json` 有 1 局（`sz/model/video/shady#6`，第 40 个月）JS 和 C# 在算力 `E` 的第 16 位有效数字上差 1：
-`2 ** x` 在 Linux 版 Node 里走系统数学库，而 C# 的 `JsMath.Pow` 照着 Windows 版 Node 写。要在 Windows 上重录这份基线：
+`tools/parity/baseline.json`（144 局）在云端用 Linux 版 Node 24.24 录制，在 Windows 版 Node 24.18.1 下复核，JS 和 C# 全部一致。
+`tools/verify/baseline-768.json`（768 局）于 2026-12-26 在 Windows 版 Node 24.18.1 下重录，C# 768/768 一致。
+和 Linux 录的那份相比只变了 1 局（`sz/model/video/shady#6`，第 40 个月）：算力 `E` 的第 16 位有效数字差 1，结局和月数不变。
+原因是 `2 ** x` 在 Linux 版 Node 里走系统数学库，而 C# 的 `JsMath.Pow` 照着 Windows 版 Node 写。以后重录也以 Windows 为准：
 `node tools/parity.mjs record tools/verify/baseline-768.json --seeds 16`。
